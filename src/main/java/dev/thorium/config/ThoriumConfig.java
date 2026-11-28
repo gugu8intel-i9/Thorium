@@ -1,0 +1,118 @@
+package dev.thorium.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.sun.management.OperatingSystemMXBean;
+import dev.thorium.Thorium;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.lang.management.ManagementFactory;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import net.fabricmc.loader.api.FabricLoader;
+
+public final class ThoriumConfig {
+   private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+   private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("thorium.json");
+   private static ThoriumConfig instance = new ThoriumConfig();
+   public boolean terrainRenderer = true;
+   public boolean faceCulling = true;
+   public boolean gpuCulling = true;
+   public String forceTier = "";
+   public boolean sectionOcclusion = true;
+   public boolean entityOcclusion = true;
+   public boolean entityFaceCulling = true;
+   public int blockEntityDistance = 64;
+   public int particleDistance = 48;
+   public int entityLodPixels = 2;
+   public int configVersion = 0;
+   static final int CURRENT_VERSION = 8;
+   public boolean fastTextureFiltering = true;
+   public int ramCacheMB = 0;
+   public int vramBudgetMB = 0;
+   public boolean fastRedstone = true;
+   public boolean rustWorldgen = true;
+   public boolean latencyControl = true;
+   public boolean nativeCore = true;
+   public boolean textureCache = true;
+   public boolean soundOptimiser = true;
+   public int pingTargetMs = 40;
+   public int unfocusedFps = 30;
+   public String terrainVariant = "";
+   public String tunedRenderer = "";
+   public boolean autoTune = true;
+   public boolean noErrorContext = true;
+   private static boolean loaded;
+
+   public static ThoriumConfig get() {
+      if (!loaded) {
+         load();
+      }
+
+      return instance;
+   }
+
+   public static synchronized void load() {
+      ThoriumConfig.loaded = true;
+      if (Files.exists(PATH)) {
+         try (Reader reader = Files.newBufferedReader(PATH)) {
+            ThoriumConfig loaded = (ThoriumConfig)GSON.fromJson(reader, ThoriumConfig.class);
+            if (loaded != null) {
+               instance = loaded;
+            }
+         } catch (Exception var5) {
+            Thorium.LOGGER.warn("Could not read {}, using defaults", PATH, var5);
+         }
+      }
+
+      instance.sanitize();
+      save();
+   }
+
+   public static void save() {
+      try {
+         Files.createDirectories(PATH.getParent());
+
+         try (Writer writer = Files.newBufferedWriter(PATH)) {
+            GSON.toJson(instance, writer);
+         }
+      } catch (IOException var5) {
+         Thorium.LOGGER.warn("Could not write {}", PATH, var5);
+      }
+   }
+
+   public long ramCacheBytes() {
+      if (this.ramCacheMB != 0) {
+         return Math.max(0, this.ramCacheMB) * 1024L * 1024L;
+      } else {
+         long total = 8589934592L;
+         if (ManagementFactory.getOperatingSystemMXBean() instanceof OperatingSystemMXBean os) {
+            total = os.getTotalMemorySize();
+         }
+
+         return Math.clamp(total / 8L, 536870912L, 4294967296L);
+      }
+   }
+
+   void migrate() {
+      if (this.configVersion < 5 && this.ramCacheMB == 1024) {
+         this.ramCacheMB = 0;
+      }
+
+      if (this.configVersion < 8) {
+         this.terrainVariant = "";
+         this.tunedRenderer = "";
+      }
+
+      this.configVersion = 8;
+   }
+
+   private void sanitize() {
+      this.migrate();
+      this.blockEntityDistance = Math.clamp((long)this.blockEntityDistance, 0, 512);
+      this.particleDistance = Math.clamp((long)this.particleDistance, 0, 512);
+      this.entityLodPixels = Math.clamp((long)this.entityLodPixels, 0, 16);
+      this.unfocusedFps = Math.clamp((long)this.unfocusedFps, 0, 1000);
+   }
+}

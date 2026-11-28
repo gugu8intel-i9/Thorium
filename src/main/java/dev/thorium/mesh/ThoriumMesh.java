@@ -1,0 +1,39 @@
+package dev.thorium.mesh;
+
+import java.util.List;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
+public final class ThoriumMesh {
+   public static final int SOLID = 0;
+   public static final int CUTOUT = 1;
+   public static final int TRANSLUCENT = 2;
+   public static final int GRID_INTS = 4;
+   public static final int FREE_INTS = 16;
+   public final int[][] grid = new int[2][];
+   public final int[][] gridDirCounts = new int[2][6];
+   public final int[][] free = new int[3][];
+   public float[] translucentCentroids = new float[0];
+   public final int[][] gridGroupCounts = new int[2][48];
+   public byte[] groupBoxes = MeshBounds.FULL_BOXES;
+   public float[] allBox = MeshBounds.FULL_UNION;
+   public int[] translucentOrder;
+   public double sortX = Double.NaN;
+   public double sortY;
+   public double sortZ;
+   public long visibility;
+   public int mergeInput;
+   public int mergeOutput;
+   public List<BlockEntity> blockEntities = List.of();
+
+   public int gridQuads(int layer) {
+      return this.grid[layer].length / 4;
+   }
+
+   public int freeQuads(int layer) {
+      return this.free[layer].length / 16;
+   }
+
+   public boolean isEmpty() {
+      return this.grid[0].length == 0 && this.grid[1].length == 0 && this.free[0].length == 0 && this.free[1].length == 0 && this.free[2].length == 0;
+   }
+}

@@ -1,0 +1,28 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base.archivesName = 'thorium'
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Sodium's config API, for the Thorium page in Sodium's settings (only used when Sodium is installed).
+	compileOnly files('libs/sodium-0.9.2.jar')
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+	filesMatching('fabric.mod.json') {
+		expand 'version': version
+	}
+}
+
+// The Rust native core, prebuilt per platform (native/prebuilt/<platform>/), packed under natives/.
+tasks.named('jar') {
+	from('native/prebuilt') { into 'natives' }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }

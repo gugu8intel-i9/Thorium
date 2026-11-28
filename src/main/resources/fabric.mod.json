@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"id": "thorium",
+	"version": "${version}",
+	"name": "Thorium",
+	"description": "Maximum FPS for Minecraft: its own chunk builder with greedy-merged faces, vertex pulling, GPU-driven two-pass occlusion culling, and dynamic resolution with FSR upscaling.",
+	"authors": [],
+	"license": "MIT",
+	"icon": "assets/thorium/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"client": [
+			"dev.thorium.Thorium"
+		],
+		"sodium:config_api_user": [
+			"dev.thorium.compat.SodiumOptions"
+		]
+	},
+	"mixins": [
+		"thorium.mixins.json",
+		"thorium.common.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"breaks": {
+		"embeddium": "*"
+	}
+}
