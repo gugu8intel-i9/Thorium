@@ -40,7 +40,7 @@ public final class HiZ {
 
    private static boolean enabled() {
       ThoriumConfig config = ThoriumConfig.get();
-      return config.sectionOcclusion || config.entityOcclusion;
+      return (config.sectionOcclusion || config.entityOcclusion) && config.occlusionPays;
    }
 
    public void beginFrame(CameraRenderState camera) {

@@ -22,12 +22,14 @@ public final class ThoriumConfig {
    public String forceTier = "";
    public boolean sectionOcclusion = true;
    public boolean entityOcclusion = true;
+   /** Set by the auto-tune: whether hiding things behind terrain saves more than it costs on this machine. */
+   public boolean occlusionPays = true;
    public boolean entityFaceCulling = true;
    public int blockEntityDistance = 64;
    public int particleDistance = 48;
    public int entityLodPixels = 2;
    public int configVersion = 0;
-   static final int CURRENT_VERSION = 8;
+   static final int CURRENT_VERSION = 9;
    public boolean fastTextureFiltering = true;
    public int ramCacheMB = 0;
    public int vramBudgetMB = 0;
@@ -100,7 +102,8 @@ public final class ThoriumConfig {
          this.ramCacheMB = 0;
       }
 
-      if (this.configVersion < 8) {
+      // 5.8: the tune also decides whether hiding chunks behind terrain pays off on this machine.
+      if (this.configVersion < 9) {
          this.terrainVariant = "";
          this.tunedRenderer = "";
       }

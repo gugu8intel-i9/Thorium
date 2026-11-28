@@ -29,6 +29,9 @@ public final class TerrainTuner {
    private long lastFrame;
    private boolean measuring;
    private boolean rebuilding;
+   /** 0, or the occlusion check after the search: 1 measures hiding on, 2 off. */
+   private int occlusionPhase;
+   private double occlusionOnMs;
    private boolean gpuTimed;
    private boolean autoChecked;
    private double[] samples = new double[4096];
@@ -121,15 +124,46 @@ public final class TerrainTuner {
          } else {
             double cpuDraw = pipeline.drawNanos / 1000000.0;
             pipeline.drawNanos = 0L;
-            double sample = this.gpuTimed ? Math.max(GpuProfiler.opaqueMs + GpuProfiler.translucentMs, cpuDraw) : interval / 1000000.0;
-            if ((this.gpuTimed || interval > 0L) && this.sampleCount < this.samples.length) {
+            // The occlusion check compares whole frames: hiding costs processor time and a depth copy, and saves drawing.
+            boolean frames = this.occlusionPhase > 0 || !this.gpuTimed;
+            double sample = frames ? interval / 1000000.0 : Math.max(GpuProfiler.opaqueMs + GpuProfiler.translucentMs, cpuDraw);
+            if ((!frames || interval > 0L) && this.sampleCount < this.samples.length) {
                this.samples[this.sampleCount++] = sample;
             }
 
-            if (now - this.phaseStart >= 2000000000L) {
-               search.report(median(this.samples, this.sampleCount));
-               if (search.done()) {
+            if (now - this.phaseStart >= (this.occlusionPhase > 0 ? 3000000000L : 2000000000L)) {
+               double ms = median(this.samples, this.sampleCount);
+               ThoriumConfig config = ThoriumConfig.get();
+               if (this.occlusionPhase == 1) {
+                  this.occlusionOnMs = ms;
+                  config.occlusionPays = false;
+                  this.occlusionPhase = 2;
+                  this.phaseStart = now;
+                  this.measuring = false;
+                  return;
+               }
+
+               if (this.occlusionPhase == 2) {
+                  // Off only when clearly faster: hiding also spares mobs and block entities behind hills.
+                  config.occlusionPays = !(ms < this.occlusionOnMs * 0.97);
+                  this.occlusionPhase = 0;
+                  this.say(this.output, String.format(java.util.Locale.ROOT, "  %6.2f ms  hiding things behind terrain: on (frame time)", this.occlusionOnMs));
+                  this.say(this.output, String.format(java.util.Locale.ROOT, "  %6.2f ms  hiding things behind terrain: off (frame time)", ms));
                   this.finish(pipeline, search);
+                  return;
+               }
+
+               search.report(ms);
+               if (search.done()) {
+                  if (config.sectionOcclusion || config.entityOcclusion) {
+                     config.occlusionPays = true;
+                     this.occlusionPhase = 1;
+                     this.apply(pipeline, search.best());
+                     this.phaseStart = now;
+                     this.measuring = false;
+                  } else {
+                     this.finish(pipeline, search);
+                  }
                } else {
                   this.apply(pipeline, search.current());
                   this.phaseStart = now;
@@ -142,6 +176,11 @@ public final class TerrainTuner {
          this.autoChecked = false;
          if (this.search != null) {
             this.search = null;
+            if (this.occlusionPhase > 0) {
+               // Left mid-check: back to the safe default.
+               ThoriumConfig.get().occlusionPays = true;
+               this.occlusionPhase = 0;
+            }
          }
       }
    }
@@ -186,7 +225,7 @@ public final class TerrainTuner {
          this.say(output, line);
       }
 
-      this.say(output, "Thorium: using " + best.describe() + ".");
+      this.say(output, "Thorium: using " + best.describe() + (ThoriumConfig.get().occlusionPays ? "" : ", no hiding behind terrain") + ".");
    }
 
    private void say(@Nullable Consumer<String> output, String line) {
