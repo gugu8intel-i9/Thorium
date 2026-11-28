@@ -63,6 +63,7 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
                toggle("entityOcclusion", c.entityOcclusion, v -> c.entityOcclusion = v),
                toggle("entityFaceCulling", c.entityFaceCulling, v -> c.entityFaceCulling = v),
                slider("blockEntityDistance", 0, 256, c.blockEntityDistance, ThoriumOptionsScreen::blocksOrOff, v -> c.blockEntityDistance = v),
+               slider("detailDistance", 0, 256, c.detailDistance, ThoriumOptionsScreen::blocksOrOff, v -> c.detailDistance = v),
                slider("particleDistance", 0, 256, c.particleDistance, ThoriumOptionsScreen::blocksOrOff, v -> c.particleDistance = v),
                slider(
                   "entityLodPixels",

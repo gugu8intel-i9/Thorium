@@ -336,6 +336,9 @@ public final class TerrainPipeline {
       }
 
       boolean faceCulling = ThoriumConfig.get().faceCulling;
+      // Small plants (grass, flowers) are skipped past this distance; they cost a lot to draw and are barely visible far away.
+      int detail = ThoriumConfig.get().detailDistance;
+      double detailSq = detail <= 0 ? Double.MAX_VALUE : (double)(detail + 8) * (detail + 8);
       this.segmentCount = 0;
       Arrays.fill(this.segmentsOfKind, 0);
       if (!this.gpuFrame) {
@@ -359,7 +362,7 @@ public final class TerrainPipeline {
                for (int n = this.regionBounds[r]; n < this.regionBounds[r + 1]; n++) {
                   this.gridRanges(order[n], layer, kind, faceCulling);
                   ThoriumSection s = order[n];
-                  if (layer == 1 && together && s.freeQuads[1] > 0 && s.kindOffset[3] >= 0L) {
+                  if (layer == 1 && together && s.freeQuads[1] > 0 && s.kindOffset[3] >= 0L && distanceSq(s, camera) <= detailSq) {
                      // Tier C: free cutout quads sit in the grid cutout arena (TerrainStorage.cutoutTogether).
                      this.addRange(s.kindOffset[3], s.kindOffset[3] + s.kindUnits[3] / 2L);
                   }
@@ -380,7 +383,7 @@ public final class TerrainPipeline {
                for (int n = this.regionBounds[r]; n < this.regionBounds[r + 1]; n++) {
                   ThoriumSection s = order[n];
                   int quads = s.freeQuads[layer];
-                  if (quads > 0 && !(layer == 1 && together)) {
+                  if (quads > 0 && !(layer == 1 && (together || distanceSq(s, camera) > detailSq))) {
                      long start = s.kindOffset[kind] / 2L;
                      this.addRange(start, start + s.kindUnits[kind] / 2L);
                   }
@@ -489,6 +492,13 @@ public final class TerrainPipeline {
             this.addRange(runFrom, cursor == dataEnd ? allocEnd : cursor);
          }
       }
+   }
+
+   static double distanceSq(ThoriumSection s, Vec3 camera) {
+      double x = camera.x - (s.minBlockX() + 8);
+      double y = camera.y - (s.minBlockY() + 8);
+      double z = camera.z - (s.minBlockZ() + 8);
+      return x * x + y * y + z * z;
    }
 
    static int visibleFaces(ThoriumSection s, Vec3 camera) {

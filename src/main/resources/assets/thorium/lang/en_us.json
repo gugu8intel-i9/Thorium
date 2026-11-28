@@ -9,6 +9,8 @@
 	"thorium.options.terrainRenderer.tooltip": "Thorium's own chunk builder and renderer: merged faces, half-size data, a few big draw calls. Needs a restart.",
 	"thorium.options.faceCulling": "Face Culling",
 	"thorium.options.faceCulling.tooltip": "Skips whole groups of block faces that point away from you.",
+	"thorium.options.detailDistance": "Plant Distance",
+	"thorium.options.detailDistance.tooltip": "Grass, flowers and crops further than this are not drawn. They cost a lot to draw and are hard to see far away.",
 	"thorium.options.sectionOcclusion": "Hide Covered Chunks",
 	"thorium.options.sectionOcclusion.tooltip": "Skips chunk pieces hidden behind hills and walls, using the GPU's depth buffer.",
 	"thorium.options.entityOcclusion": "Hide Covered Entities",

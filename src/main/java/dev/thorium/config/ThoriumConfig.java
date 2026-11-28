@@ -27,6 +27,8 @@ public final class ThoriumConfig {
    public boolean entityFaceCulling = true;
    public int blockEntityDistance = 64;
    public int particleDistance = 48;
+   /** Small plants (grass, flowers, crops) are not drawn beyond this many blocks; 0 draws them everywhere. */
+   public int detailDistance = 64;
    public int entityLodPixels = 2;
    public int configVersion = 0;
    static final int CURRENT_VERSION = 9;
@@ -115,6 +117,7 @@ public final class ThoriumConfig {
       this.migrate();
       this.blockEntityDistance = Math.clamp((long)this.blockEntityDistance, 0, 512);
       this.particleDistance = Math.clamp((long)this.particleDistance, 0, 512);
+      this.detailDistance = Math.clamp((long)this.detailDistance, 0, 512);
       this.entityLodPixels = Math.clamp((long)this.entityLodPixels, 0, 16);
       this.unfocusedFps = Math.clamp((long)this.unfocusedFps, 0, 1000);
    }
