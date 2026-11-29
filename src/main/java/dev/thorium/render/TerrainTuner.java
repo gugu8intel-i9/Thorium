@@ -314,12 +314,12 @@ public final class TerrainTuner {
 
       private List<TerrainVariant> options(int dimension) {
          TerrainVariant b = this.best;
-         if (!this.plainVertices || dimension != 0 && dimension < 4) {
+         if (!this.plainVertices || dimension != 0 && dimension != 4) {
             return switch (dimension) {
                case 0 -> List.of(b.withFlat(true), b.withFlat(false));
-               case 1 -> b.flat() == 1 && !this.plainVertices ? List.of() : List.of(b.withMergeGap(256), b.withMergeGap(4096), b.withMergeGap(-1));
+               case 1 -> b.flat() == 1 || this.plainVertices ? List.of() : List.of(b.withMergeGap(256), b.withMergeGap(4096), b.withMergeGap(0), b.withMergeGap(-1));
                case 2 -> List.of(b.withRegions(false), b.withRegions(true));
-               case 3 -> List.of(b.withSampling(0), b.withSampling(1), b.withSampling(2));
+               case 3 -> List.of(b.withSampling(0), b.withSampling(1), b.withSampling(2), b.withSampling(3));
                case 4 -> List.of(b.withDummyAttribute(false), b.withDummyAttribute(true));
                default -> List.of(b.withMerge(b.merge() != 1));
             };

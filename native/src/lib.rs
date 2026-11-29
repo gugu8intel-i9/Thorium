@@ -13,7 +13,7 @@ use std::ffi::c_void;
 use std::slice;
 use std::sync::atomic::Ordering;
 
-const ABI_VERSION: i32 = 6;
+const ABI_VERSION: i32 = 7;
 
 /// Runs `f`, turning a Rust panic into `fallback` instead of tearing down the game.
 fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
@@ -267,6 +267,7 @@ pub unsafe extern "C" fn thorium_mesh_blocks(
     fluid_height: *const f32,
     out: *mut i32,
     out_len: i32,
+    lod: i32,
 ) -> i32 {
     guard(-1, || {
         let cc = cell_count.max(0) as usize;
@@ -282,7 +283,7 @@ pub unsafe extern "C" fn thorium_mesh_blocks(
             height: sl(fluid_height, 5832),
         };
         let out = sl_mut(out, out_len.max(0) as usize);
-        KERNEL.with(|k| k.borrow_mut().run(&inputs, cc, fc, out))
+        KERNEL.with(|k| k.borrow_mut().run(&inputs, cc, fc, out, lod != 0))
     })
 }
 

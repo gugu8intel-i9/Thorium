@@ -110,7 +110,7 @@ pub fn visgraph(free_in: &[i32]) -> u64 {
             let mut candidates = free[r] & !visited[r] & mask;
             while candidates != 0 {
                 let bit = candidates & candidates.wrapping_neg();
-                region = [0; 256];
+                region.fill(0);
                 region[r] = bit;
                 vis_fill(&free, &mut region);
                 result |= connect_all(touched_faces(&region));
@@ -127,8 +127,12 @@ pub fn visgraph(free_in: &[i32]) -> u64 {
 // ---------------------------------------------------------------- greedy face merging
 
 /// Merges one 16x16 slice. Calls `sink(u, v, w, h, cell)` per rectangle, `cell` = u + v * 16 of its first cell.
-pub fn greedy_merge(keys: &[i64], mut sink: impl FnMut(i32, i32, i32, i32, usize)) {
-    if !MERGE_FACES.load(Ordering::Relaxed) {
+pub fn greedy_merge(keys: &[i64], sink: impl FnMut(i32, i32, i32, i32, usize)) {
+    greedy_merge_with(keys, MERGE_FACES.load(Ordering::Relaxed), sink)
+}
+
+pub fn greedy_merge_with(keys: &[i64], merge: bool, mut sink: impl FnMut(i32, i32, i32, i32, usize)) {
+    if !merge {
         for cell in 0..256 {
             if keys[cell] != 0 {
                 sink((cell & 15) as i32, (cell >> 4) as i32, 1, 1, cell);

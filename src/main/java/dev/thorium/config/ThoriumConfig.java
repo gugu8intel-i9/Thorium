@@ -29,9 +29,13 @@ public final class ThoriumConfig {
    public int particleDistance = 48;
    /** Small plants (grass, flowers, crops) are not drawn beyond this many blocks; 0 draws them everywhere. */
    public int detailDistance = 64;
+   /** Chunks further than this many blocks get a simpler mesh (flat shading, merged faces, outer leaves only); 0 is off. */
+   public int lodDistance = 48;
+   /** Skip leaf faces buried two leaf blocks deep inside tree tops. */
+   public boolean smartLeaves = true;
    public int entityLodPixels = 2;
    public int configVersion = 0;
-   static final int CURRENT_VERSION = 9;
+   static final int CURRENT_VERSION = 10;
    public boolean fastTextureFiltering = true;
    public int ramCacheMB = 0;
    public int vramBudgetMB = 0;
@@ -104,13 +108,13 @@ public final class ThoriumConfig {
          this.ramCacheMB = 0;
       }
 
-      // 5.8: the tune also decides whether hiding chunks behind terrain pays off on this machine.
-      if (this.configVersion < 9) {
+      // 6.1: merged faces on the macOS path change what the tune should pick.
+      if (this.configVersion < 10) {
          this.terrainVariant = "";
          this.tunedRenderer = "";
       }
 
-      this.configVersion = 8;
+      this.configVersion = CURRENT_VERSION;
    }
 
    private void sanitize() {
@@ -118,6 +122,7 @@ public final class ThoriumConfig {
       this.blockEntityDistance = Math.clamp((long)this.blockEntityDistance, 0, 512);
       this.particleDistance = Math.clamp((long)this.particleDistance, 0, 512);
       this.detailDistance = Math.clamp((long)this.detailDistance, 0, 512);
+      this.lodDistance = Math.clamp((long)this.lodDistance, 0, 512);
       this.entityLodPixels = Math.clamp((long)this.entityLodPixels, 0, 16);
       this.unfocusedFps = Math.clamp((long)this.unfocusedFps, 0, 1000);
    }

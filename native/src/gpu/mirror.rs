@@ -18,6 +18,7 @@ fn canonical(dir: usize, p: [f32; 3]) -> [f32; 2] {
     }
 }
 
+#[allow(dead_code)]
 fn sprite_transform(t: u32, f: [f32; 2]) -> [f32; 2] {
     match t {
         0 => f,
@@ -39,6 +40,7 @@ fn byte(v: f32) -> u32 {
     (v * 255.0 + 0.5).clamp(0.0, 255.0) as u32
 }
 
+#[allow(dead_code)]
 fn pos16(v: f32) -> u32 {
     ((v + 8.0) * 2048.0 + 0.5).clamp(0.0, 65535.0) as u32
 }
@@ -55,18 +57,21 @@ pub fn convert(kind: i32, src: &[u32], units: usize, origin: [i32; 4], materials
         }
         return;
     }
-    out.reserve(units * 32);
+    // Block faces, 36 bytes per corner: x | y << 5 | z << 10 (whole blocks in the section) | light << 16, ARGB,
+    // face position (two signed bytes, repeats the texture across merged faces) | transform << 16,
+    // sprite min (u16 u16), section origin + fade start (ivec4), sprite max (u16 u16).
+    out.reserve(units * 36);
     for q in 0..units {
         let a = &src[q * 4..q * 4 + 4];
         let h = a[0];
         if (h >> 27) & 1 != 0 {
-            out.extend(std::iter::repeat(0).take(32));
+            out.extend(std::iter::repeat(0).take(36));
             continue;
         }
-        let block = [(h & 15) as f32, ((h >> 4) & 15) as f32, ((h >> 8) & 15) as f32];
+        let block = [(h & 15) as i32, ((h >> 4) & 15) as i32, ((h >> 8) & 15) as i32];
         let dir = ((h >> 12) & 7).min(5) as usize;
-        let w = (((h >> 15) & 15) + 1) as f32;
-        let hh = (((h >> 19) & 15) + 1) as f32;
+        let w = (((h >> 15) & 15) + 1) as i32;
+        let hh = (((h >> 19) & 15) + 1) as i32;
         let transform = (h >> 23) & 7;
         let flip = (h >> 26) & 1 != 0;
         let m = (a[1] & 0xFFFFFF) as usize * 8;
@@ -75,30 +80,28 @@ pub fn convert(kind: i32, src: &[u32], units: usize, origin: [i32; 4], materials
         } else {
             ([0.0; 4], [1.0; 3])
         };
+        let sprite_min = unorm16(rect[0]) | unorm16(rect[1]) << 16;
+        let sprite_max = unorm16(rect[2]) | unorm16(rect[3]) << 16;
         for k in 0..4u32 {
             let corner = if flip { (k + 1) & 3 } else { k };
-            let cu = if corner == 1 || corner == 2 { w } else { 0.0 };
-            let cv = if corner >= 2 { hh } else { 0.0 };
-            let mut local = block;
+            let cu = if corner == 1 || corner == 2 { w } else { 0 };
+            let cv = if corner >= 2 { hh } else { 0 };
+            let mut local = [0i32; 3];
             for i in 0..3 {
-                if dir & 1 == 1 {
-                    local[i] += NAX[dir][i];
-                }
-                local[i] += UAX[dir][i] * cu + VAX[dir][i] * cv;
+                local[i] = block[i] + (dir & 1) as i32 * NAX[dir][i] as i32 + UAX[dir][i] as i32 * cu + VAX[dir][i] as i32 * cv;
             }
             let pair = if corner < 2 { a[2] } else { a[3] };
             let light = if corner & 1 == 0 { pair & 0xFFFF } else { pair >> 16 };
             let ao = AO[((a[1] >> (24 + 2 * corner)) & 3) as usize];
             let color = 0xFF00_0000 | byte(rgb[0] * ao) << 16 | byte(rgb[1] * ao) << 8 | byte(rgb[2] * ao);
-            let f = canonical(dir, [local[0] - block[0], local[1] - block[1], local[2] - block[2]]);
-            let st = sprite_transform(transform, f);
-            let u = rect[0] + st[0] * (rect[2] - rect[0]);
-            let v = rect[1] + st[1] * (rect[3] - rect[1]);
-            out.push(pos16(local[0]) | pos16(local[1]) << 16);
-            out.push(pos16(local[2]) | light << 16);
+            let f = canonical(dir, [(local[0] - block[0]) as f32, (local[1] - block[1]) as f32, (local[2] - block[2]) as f32]);
+            let (fu, fv) = (f[0] as i32, f[1] as i32);
+            out.push(local[0] as u32 | (local[1] as u32) << 5 | (local[2] as u32) << 10 | light << 16);
             out.push(color);
-            out.push(unorm16(u) | unorm16(v) << 16);
+            out.push((fu as u8) as u32 | ((fv as u8) as u32) << 8 | transform << 16);
+            out.push(sprite_min);
             out.extend_from_slice(&section);
+            out.push(sprite_max);
         }
     }
 }

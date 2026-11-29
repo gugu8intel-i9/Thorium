@@ -122,7 +122,7 @@ public final class MeshParity {
          int[] javaOut = new int[MeshKernel.outputBound(emit)];
          int[] nativeOut = new int[javaOut.length];
          int a = kernel.run(cells, cellCount, quads, flags, light, shade, fluids, fluidCount, group, height, javaOut);
-         int b = core.meshBlocks(cells, cellCount, quads, quadCount, flags, light, shade, fluids, fluidCount, group, height, nativeOut);
+         int b = core.meshBlocks(cells, cellCount, quads, quadCount, flags, light, shade, fluids, fluidCount, group, height, nativeOut, false);
          if (a != b || !Arrays.equals(javaOut, 0, a, nativeOut, 0, b)) {
             return "mesh kernel";
          }

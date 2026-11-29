@@ -284,6 +284,10 @@ pub struct SavedState {
 }
 
 impl SavedState {
+    pub fn draw_fbo(&self) -> GLint {
+        self.draw_fbo
+    }
+
     pub unsafe fn save(g: &Gpu, units: usize, indirect: bool) -> SavedState {
         let gl = &g.gl;
         let active = g.get_int(ACTIVE_TEXTURE);

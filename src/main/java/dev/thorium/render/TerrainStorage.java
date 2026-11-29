@@ -100,13 +100,9 @@ public final class TerrainStorage {
       return total;
    }
 
-   /**
-    * Tier C: free cutout quads (leaves and other cut-out shapes) live in the grid cutout arena, so both are drawn in one
-    * group with back-face culling on. (The native draw turns culling off for the free cutout group, made for
-    * two-sided fluids, which are never in it; drawing every leaf's back face only to discard it cost fill rate.)
-    */
+   /** Free cutout quads used to share the grid cutout arena on tier C; they have their own draw again (culling on). */
    public boolean cutoutTogether() {
-      return this.vertices != null;
+      return false;
    }
 
    /** The arena a kind's data lives in. */

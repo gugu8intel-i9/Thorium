@@ -1,6 +1,7 @@
 //! Chunk mesh builder: a line-by-line port of MeshKernel.java (checked against it at load time).
 
-use crate::kernels::{greedy_merge, jround};
+use crate::kernels::{greedy_merge_with, jround, MERGE_FACES};
+use std::sync::atomic::Ordering;
 use std::collections::HashMap;
 
 const DX: [i32; 6] = [0, 0, 0, 0, -1, 1];
@@ -119,6 +120,12 @@ fn sided(color: i32, double_sided: bool) -> i32 {
     }
 }
 
+/// Far chunks: tints rounded to steps of 8 so neighbouring grass and leaves share a material and merge.
+fn round_tint(argb: i32) -> i32 {
+    let ch = |shift: i32| (((argb >> shift) & 0xFF) + 4).min(255) & 0xF8;
+    (argb as u32 & 0xFF00_0000) as i32 | ch(16) << 16 | ch(8) << 8 | ch(0)
+}
+
 fn clamp_pad(v: i32) -> i32 {
     if v < 0 {
         0
@@ -153,6 +160,8 @@ pub struct Kernel {
     vz: [f32; 4],
     merge_input: i32,
     merge_output: i32,
+    /// Simple far mesh: flat shading per face, tints rounded, faces always merged.
+    lod: bool,
 }
 
 impl Kernel {
@@ -172,11 +181,13 @@ impl Kernel {
             vz: [0.0; 4],
             merge_input: 0,
             merge_output: 0,
+            lod: false,
         }
     }
 
     /// Returns the ints written, or -1 if `out` is too small.
-    pub fn run(&mut self, inp: &Inputs, cell_count: usize, fluid_count: usize, out: &mut [i32]) -> i32 {
+    pub fn run(&mut self, inp: &Inputs, cell_count: usize, fluid_count: usize, out: &mut [i32], lod: bool) -> i32 {
+        self.lod = lod;
         for g in self.grid.iter_mut() {
             g.clear();
         }
@@ -411,7 +422,8 @@ impl Kernel {
             cz = pz + DZ[dir];
         }
         if aligned {
-            self.corner_lighting(inp, dir, cx, cy, cz, qf & 2 != 0);
+            // Far chunks: one light value per face, so neighbouring faces can merge.
+            self.corner_lighting(inp, dir, cx, cy, cz, qf & 2 != 0 && !self.lod);
         } else {
             let flat = flat_light(inp.light[gidx(px, py, pz)] as i32);
             self.corner_light = [flat; 4];
@@ -455,6 +467,7 @@ impl Kernel {
                 break;
             }
         }
+        let color = if self.lod { round_tint(color) } else { color };
         let material = self.material(sprite, color);
         let slot = layer * 6 + dir;
         let pick = |a: usize| if a == 0 { bx } else if a == 1 { by } else { bz };
@@ -609,7 +622,8 @@ impl Kernel {
                     self.keys[base..base + 256].fill(0);
                     let out = &mut self.grid[slot];
                     let mut produced = 0;
-                    greedy_merge(&slice_keys, |u, v, w, h, cell| {
+                    let merge = self.lod || MERGE_FACES.load(Ordering::Relaxed);
+                    greedy_merge_with(&slice_keys, merge, |u, v, w, h, cell| {
                         let key = slice_keys[cell];
                         let x = if ax == 0 { slice } else { ua[0] * u + va[0] * v };
                         let y = if ax == 1 { slice } else { ua[1] * u + va[1] * v };

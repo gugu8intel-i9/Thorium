@@ -47,11 +47,12 @@ const I_VERTEX_BUFFER: usize = 64;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Key {
-    stage: u8, // 0 grid, 1 free, 2 plain vertices
+    stage: u8, // 0 grid, 1 free, 2 plain vertices, 3 plain block-face vertices
     cutout: u8, // 0 none, 1 = 0.5, 2 = 0.1
     two_sided: bool,
     unit_faces: bool,
     fast: bool,
+    sample_lod: bool,
 }
 
 struct Program {
@@ -76,10 +77,14 @@ pub struct Terrain {
     sampler_fast: GLuint,
     sampler_smooth: GLuint,
     sampler_lightmap: GLuint,
+    sampler_nearest_mip: GLuint,
     anisotropy: i32,
     fbo: GLuint,
     fbo_color: GLuint,
     fbo_depth: GLuint,
+    pub reused_fbo: bool,
+    streams: [GLuint; 4],
+    stream_indices: Vec<u32>,
     counts: Vec<i32>,
     offsets: Vec<*const c_void>,
     bases: Vec<i32>,
@@ -102,9 +107,9 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
     (gl.glBindBuffer)(COPY_WRITE_BUFFER, buffers[0]);
     (gl.glBufferData)(COPY_WRITE_BUFFER, (indices.len() * 4) as isize, indices.as_ptr() as *const c_void, STATIC_DRAW);
     (gl.glBindBuffer)(COPY_WRITE_BUFFER, 0);
-    let mut samplers = [0u32; 3];
-    (gl.glGenSamplers)(3, samplers.as_mut_ptr());
-    let filters = [(NEAREST_MIPMAP_LINEAR, NEAREST), (LINEAR_MIPMAP_LINEAR, LINEAR), (LINEAR, LINEAR)];
+    let mut samplers = [0u32; 4];
+    (gl.glGenSamplers)(4, samplers.as_mut_ptr());
+    let filters = [(NEAREST_MIPMAP_LINEAR, NEAREST), (LINEAR_MIPMAP_LINEAR, LINEAR), (LINEAR, LINEAR), (NEAREST_MIPMAP_NEAREST, NEAREST)];
     for (s, (min, mag)) in samplers.iter().zip(filters) {
         (gl.glSamplerParameteri)(*s, TEXTURE_MIN_FILTER, min);
         (gl.glSamplerParameteri)(*s, TEXTURE_MAG_FILTER, mag);
@@ -113,6 +118,8 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
     }
     let mut fbo = 0;
     (gl.glGenFramebuffers)(1, &mut fbo);
+    let mut streams = [0u32; 4];
+    (gl.glGenBuffers)(4, streams.as_mut_ptr());
     g.terrain = Some(Terrain {
         programs: HashMap::new(),
         vao_pull: vaos[0],
@@ -123,17 +130,21 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
         sampler_fast: samplers[0],
         sampler_smooth: samplers[1],
         sampler_lightmap: samplers[2],
+        sampler_nearest_mip: samplers[3],
         anisotropy: 1,
         fbo,
         fbo_color: 0,
         fbo_depth: 0,
+        reused_fbo: false,
+        streams,
+        stream_indices: Vec::new(),
         counts: Vec::new(),
         offsets: Vec::new(),
         bases: Vec::new(),
     });
     // Build the common programs now so a broken driver shows up at start, not mid-frame.
-    for stage in [0u8, 1, 2] {
-        if program(g, Key { stage, cutout: 0, two_sided: false, unit_faces: false, fast: true }).is_none() {
+    for stage in [0u8, 1, 2, 3] {
+        if program(g, Key { stage, cutout: 0, two_sided: false, unit_faces: false, fast: true, sample_lod: false }).is_none() {
             return -1;
         }
     }
@@ -150,8 +161,9 @@ pub unsafe fn destroy(g: &mut Gpu) {
     (gl.glDeleteVertexArrays)(2, vaos.as_ptr());
     let buffers = [t.shared_indices, t.commands];
     (gl.glDeleteBuffers)(2, buffers.as_ptr());
-    let samplers = [t.sampler_fast, t.sampler_smooth, t.sampler_lightmap];
-    (gl.glDeleteSamplers)(3, samplers.as_ptr());
+    (gl.glDeleteBuffers)(4, t.streams.as_ptr());
+    let samplers = [t.sampler_fast, t.sampler_smooth, t.sampler_lightmap, t.sampler_nearest_mip];
+    (gl.glDeleteSamplers)(4, samplers.as_ptr());
     (gl.glDeleteFramebuffers)(1, &t.fbo);
 }
 
@@ -159,10 +171,10 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
     let exists = g.terrain.as_ref()?.programs.contains_key(&key);
     if !exists {
         let mut defines = String::new();
-        if key.stage == 0 {
+        if key.stage == 0 || key.stage == 3 {
             defines.push_str("#define GRID\n");
         }
-        if key.unit_faces && key.stage == 0 {
+        if key.unit_faces && (key.stage == 0 || key.stage == 3) {
             defines.push_str("#define UNIT_FACES\n");
         }
         match key.cutout {
@@ -176,10 +188,14 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
         if key.fast {
             defines.push_str("#define FAST_SAMPLING\n");
         }
+        if key.sample_lod {
+            defines.push_str("#define SAMPLE_LOD\n");
+        }
         let body = match key.stage {
             0 => shaders::GRID_VSH,
             1 => shaders::FREE_VSH,
-            _ => shaders::ATTR_VSH,
+            2 => shaders::ATTR_VSH,
+            _ => shaders::ATTR_GRID_VSH,
         };
         let vs = format!(
             "#version 330 core\n{defines}#define THORIUM_VERTEX\n{}{}{}",
@@ -187,8 +203,13 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
             shaders::VERTEX_COMMON,
             body
         );
-        let fs = format!("#version 330 core\n{defines}{}{}", shaders::COMMON, shaders::TERRAIN_FSH);
-        let name = ["grid", "free", "plain"][key.stage as usize];
+        let mut fs = format!("#version 330 core\n{defines}{}{}", shaders::COMMON, shaders::TERRAIN_FSH);
+        if std::env::var("THORIUM_DEBUG_FS").is_ok() {
+            // Experiment: colour only, no texture, fog or cut-out.
+            let inputs = if (key.stage == 0 || key.stage == 3) && !key.unit_faces { "in vec2 vFaceUv; flat in vec4 vSprite;" } else { "in vec2 vUv;" };
+            fs = format!("#version 330 core\n{inputs} in vec4 vColor; in float vFog;{} out vec4 fragColor; void main() {{ fragColor = vColor; }}", if key.two_sided { " flat in int vTwoSided;" } else { "" });
+        }
+        let name = ["grid", "free", "plain", "plain faces"][key.stage as usize];
         let built = match g.compile(name, &vs, &fs) {
             None => None,
             Some(id) => {
@@ -267,8 +288,13 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
                 4 => 2,
                 _ => 0,
             };
-            let stage = if tier_c { 2 } else if kind <= 1 { 0 } else { 1 };
-            (kind, Key { stage, cutout, two_sided: tier_c && kind >= 3, unit_faces: unit_faces && stage == 0, fast })
+            let stage = match (tier_c, kind <= 1) {
+                (true, true) => 3,
+                (true, false) => 2,
+                (false, true) => 0,
+                (false, false) => 1,
+            };
+            (kind, Key { stage, cutout, two_sided: tier_c && kind == 4, unit_faces: unit_faces && (stage == 0 || stage == 3), fast, sample_lod: p[I_SAMPLE_MODE] == 1 })
         })
         .collect();
     for &(_, k) in &keys {
@@ -281,10 +307,23 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
     let gl = &g.gl;
     let t = g.terrain.as_mut().unwrap();
 
-    // Target: Minecraft's colour and depth textures in our own framebuffer.
-    (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, t.fbo);
+    // Target: Minecraft's colour and depth textures. When the framebuffer Minecraft has bound already holds them,
+    // draw into it: switching framebuffers makes some drivers finish or split their queued work.
     let (color, depth) = (p[I_COLOR] as u32, p[I_DEPTH] as u32);
-    if t.fbo_color != color || t.fbo_depth != depth {
+    let current = saved.draw_fbo() as u32;
+    let mut reuse = false;
+    if current != 0 && current != t.fbo {
+        let mut c = 0;
+        let mut d = 0;
+        (gl.glGetFramebufferAttachmentParameteriv)(DRAW_FRAMEBUFFER, COLOR_ATTACHMENT0, FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &mut c);
+        (gl.glGetFramebufferAttachmentParameteriv)(DRAW_FRAMEBUFFER, DEPTH_ATTACHMENT, FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &mut d);
+        reuse = c as u32 == color && d as u32 == depth;
+    }
+    t.reused_fbo = reuse;
+    if !reuse {
+        (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, t.fbo);
+    }
+    if !reuse && (t.fbo_color != color || t.fbo_depth != depth) {
         (gl.glFramebufferTexture2D)(DRAW_FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D, color, 0);
         (gl.glFramebufferTexture2D)(DRAW_FRAMEBUFFER, DEPTH_ATTACHMENT, TEXTURE_2D, depth, 0);
         t.fbo_color = color;
@@ -313,9 +352,14 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
     );
 
     let anisotropy = p[I_ANISOTROPY].max(1);
-    let atlas_sampler = if fast { t.sampler_fast } else { t.sampler_smooth };
+    // I_FAST: 0 smooth filtering in the shader, 1 hardware nearest texels with blended mip levels, 2 nearest mip level.
+    let atlas_sampler = match p[I_FAST] {
+        0 => t.sampler_smooth,
+        2 => t.sampler_nearest_mip,
+        _ => t.sampler_fast,
+    };
     if anisotropy != t.anisotropy {
-        for s in [t.sampler_fast, t.sampler_smooth] {
+        for s in [t.sampler_fast, t.sampler_smooth, t.sampler_nearest_mip] {
             (gl.glSamplerParameterf)(s, TEXTURE_MAX_ANISOTROPY, anisotropy as f32);
         }
         t.anisotropy = anisotropy;
@@ -382,9 +426,10 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         let elements = if kind == 4 { p[I_INDEX_BUFFER] as u32 } else { g.terrain.as_ref().unwrap().shared_indices };
         (gl.glBindBuffer)(ELEMENT_ARRAY_BUFFER, elements);
         if tier_c {
-            (gl.glEnable)(CULL_FACE);
-            if kind >= 3 {
+            if kind == 4 {
                 (gl.glDisable)(CULL_FACE); // two-sided: fluid surfaces are stored once
+            } else {
+                (gl.glEnable)(CULL_FACE);
             }
             let vbo = p[I_VERTEX_BUFFER + kind] as u32;
             if vbo == 0 {
@@ -393,8 +438,16 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
             (gl.glBindBuffer)(ARRAY_BUFFER, vbo);
             (gl.glEnableVertexAttribArray)(0);
             (gl.glEnableVertexAttribArray)(1);
-            (gl.glVertexAttribIPointer)(0, 4, UNSIGNED_INT, 32, std::ptr::null());
-            (gl.glVertexAttribIPointer)(1, 4, INT, 32, 16 as *const c_void);
+            if kind <= 1 {
+                (gl.glEnableVertexAttribArray)(2);
+                (gl.glVertexAttribIPointer)(0, 4, UNSIGNED_INT, 36, std::ptr::null());
+                (gl.glVertexAttribIPointer)(1, 4, INT, 36, 16 as *const c_void);
+                (gl.glVertexAttribIPointer)(2, 1, UNSIGNED_INT, 36, 32 as *const c_void);
+            } else {
+                (gl.glDisableVertexAttribArray)(2);
+                (gl.glVertexAttribIPointer)(0, 4, UNSIGNED_INT, 32, std::ptr::null());
+                (gl.glVertexAttribIPointer)(1, 4, INT, 32, 16 as *const c_void);
+            }
         } else {
             (gl.glEnable)(CULL_FACE);
             (gl.glActiveTexture)(TEXTURE0 + 2);
@@ -404,6 +457,33 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         }
 
         let td = Instant::now();
+        if tier_c && kind < 4 {
+            // One draw for the whole kind: the visible quads' indices, written here each frame. Apple's drivers
+            // pay for every draw inside a multi-draw on the processor; this keeps it to one, wastes no quads on
+            // gaps, and keeps the near-to-far order.
+            let t = g.terrain.as_mut().unwrap();
+            t.stream_indices.clear();
+            for (from, to) in ranges {
+                let (from, to) = (from.max(0), to.min(command_ints / 5));
+                for c in from..to.max(from) {
+                    let cmd = commands.add(c as usize * 5);
+                    let quads = (*cmd).max(0) as u32 / 6;
+                    let base = (*cmd.add(3)).max(0) as u32;
+                    for q in 0..quads {
+                        let v = base + q * 4;
+                        t.stream_indices.extend_from_slice(&[v, v + 1, v + 2, v, v + 2, v + 3]);
+                    }
+                }
+            }
+            let n = t.stream_indices.len();
+            if n > 0 {
+                (gl.glBindBuffer)(ELEMENT_ARRAY_BUFFER, t.streams[kind]);
+                (gl.glBufferData)(ELEMENT_ARRAY_BUFFER, (n * 4) as isize, t.stream_indices.as_ptr() as *const c_void, STREAM_DRAW);
+                (gl.glDrawElements)(TRIANGLES, n as i32, UNSIGNED_INT, std::ptr::null());
+            }
+            draw_ms += ms_since(td);
+            continue;
+        }
         for (from, to) in ranges {
             let (from, to) = (from.max(0), to.min(command_ints / 5));
             if to <= from {

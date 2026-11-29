@@ -30,7 +30,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 
 public final class NativeCore {
-   static final int ABI_VERSION = 6;
+   static final int ABI_VERSION = 7;
    private static final OfInt INT = ValueLayout.JAVA_INT;
    @Nullable
    private static NativeCore instance;
@@ -62,8 +62,8 @@ public final class NativeCore {
       Option heap = Option.critical(true);
       MethodHandle abi = linker.downcallHandle(find(lookup, "thorium_abi_version"), FunctionDescriptor.of(INT));
       int version = (int)abi.invokeExact();
-      if (version != 6) {
-         throw new IllegalStateException("native core ABI " + version + ", expected 6");
+      if (version != 7) {
+         throw new IllegalStateException("native core ABI " + version + ", expected 7");
       } else {
          this.visgraph = linker.downcallHandle(find(lookup, "thorium_visgraph"), FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS), heap);
          this.greedyMerge = linker.downcallHandle(
@@ -159,6 +159,7 @@ public final class NativeCore {
                ValueLayout.ADDRESS,
                ValueLayout.ADDRESS,
                ValueLayout.ADDRESS,
+               INT,
                INT
             ),
             heap
@@ -361,7 +362,8 @@ public final class NativeCore {
       int fluidCount,
       int[] fluidGroup,
       float[] fluidHeight,
-      int[] out
+      int[] out,
+      boolean lod
    ) {
       try {
          return (int)this.meshBlocks
@@ -378,7 +380,8 @@ public final class NativeCore {
                (MemorySegment)MemorySegment.ofArray(fluidGroup),
                (MemorySegment)MemorySegment.ofArray(fluidHeight),
                (MemorySegment)MemorySegment.ofArray(out),
-               (int)out.length
+               (int)out.length,
+               (int)(lod ? 1 : 0)
             );
       } catch (Throwable var14) {
          throw new IllegalStateException(var14);

@@ -44,6 +44,7 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
             new OptionInstance[]{
                toggle("terrainRenderer", c.terrainRenderer, v -> c.terrainRenderer = v),
                toggle("faceCulling", c.faceCulling, v -> c.faceCulling = v),
+               toggle("smartLeaves", c.smartLeaves, v -> c.smartLeaves = v),
                toggle("gpuCulling", c.gpuCulling, v -> c.gpuCulling = v),
                toggle("fastTextureFiltering", c.fastTextureFiltering, v -> c.fastTextureFiltering = v),
                toggle("latencyControl", c.latencyControl, v -> c.latencyControl = v),
@@ -63,6 +64,7 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
                toggle("entityOcclusion", c.entityOcclusion, v -> c.entityOcclusion = v),
                toggle("entityFaceCulling", c.entityFaceCulling, v -> c.entityFaceCulling = v),
                slider("blockEntityDistance", 0, 256, c.blockEntityDistance, ThoriumOptionsScreen::blocksOrOff, v -> c.blockEntityDistance = v),
+               slider("lodDistance", 0, 256, c.lodDistance, ThoriumOptionsScreen::blocksOrOff, v -> c.lodDistance = v),
                slider("detailDistance", 0, 256, c.detailDistance, ThoriumOptionsScreen::blocksOrOff, v -> c.detailDistance = v),
                slider("particleDistance", 0, 256, c.particleDistance, ThoriumOptionsScreen::blocksOrOff, v -> c.particleDistance = v),
                slider(

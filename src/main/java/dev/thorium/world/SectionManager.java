@@ -254,6 +254,7 @@ public final class SectionManager {
             }
 
             section.blockEntities = mesh.blockEntities;
+            section.lodBuilt = mesh.lod;
             section.appliedVersion = result.version;
             section.built = true;
          }
@@ -269,7 +270,46 @@ public final class SectionManager {
       }
    }
 
+   private int lodCamX = Integer.MIN_VALUE;
+   private int lodCamY;
+   private int lodCamZ;
+   private int lodDistanceSeen = -1;
+
+   /** Sections that crossed the simple-far-chunk distance get rebuilt (8 blocks of slack so walking doesn't flicker). */
+   private void updateLod(Vec3 camera) {
+      int distance = dev.thorium.config.ThoriumConfig.get().lodDistance;
+      int cx = (int)Math.floor(camera.x) >> 3;
+      int cy = (int)Math.floor(camera.y) >> 3;
+      int cz = (int)Math.floor(camera.z) >> 3;
+      if (cx == this.lodCamX && cy == this.lodCamY && cz == this.lodCamZ && distance == this.lodDistanceSeen) {
+         return;
+      }
+      this.lodCamX = cx;
+      this.lodCamY = cy;
+      this.lodCamZ = cz;
+      this.lodDistanceSeen = distance;
+      for (ThoriumSection section : this.sections.values()) {
+         boolean wanted = this.lodFor(section, camera, distance);
+         section.lodWanted = wanted;
+         if (section.built && wanted != section.lodBuilt && !section.dirty) {
+            this.markDirty(section.x, section.y, section.z, false);
+         }
+      }
+   }
+
+   private boolean lodFor(ThoriumSection section, Vec3 camera, int distance) {
+      if (distance <= 0) {
+         return false;
+      }
+      double dx = section.minBlockX() + 8 - camera.x;
+      double dy = section.minBlockY() + 8 - camera.y;
+      double dz = section.minBlockZ() + 8 - camera.z;
+      double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      return section.built ? (section.lodBuilt ? d > distance - 8 : d > distance + 8) : d > distance;
+   }
+
    private void scheduleBuilds(Vec3 camera, int renderDistance, Collection<ThoriumSection> visible) {
+      this.updateLod(camera);
       int camX = SectionPos.blockToSectionCoord(camera.x);
       int camY = SectionPos.blockToSectionCoord(camera.y);
       int camZ = SectionPos.blockToSectionCoord(camera.z);
@@ -370,6 +410,7 @@ public final class SectionManager {
                sectionx.playerDirty = false;
                sectionx.queuedVersion = sectionx.version;
                sectionx.lastBuildMs = now;
+               sectionx.lodWanted = this.lodFor(sectionx, camera, dev.thorium.config.ThoriumConfig.get().lodDistance);
                if (!sectionx.built && !this.neighborsLoaded(sectionx.x, sectionx.z)) {
                   this.statBuiltEarly++;
                }
@@ -421,7 +462,7 @@ public final class SectionManager {
       try {
          if (!this.closed) {
             long start = System.nanoTime();
-            ThoriumMesh mesh = this.mesher.build(snapshot, this.meshCache, section.key);
+            ThoriumMesh mesh = this.mesher.build(snapshot, this.meshCache, section.key, section.lodWanted);
             int translucent = mesh.freeQuads(2);
             if (translucent > 0) {
                mesh.translucentOrder = sortTranslucent(

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "benchbed",
+  "version": "1.0.0",
+  "name": "Bench bed",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "bench.Bench"
+    ]
+  },
+  "depends": {
+    "fabricloader": "*",
+    "minecraft": "*",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "benchbed.mixins.json"
+  ]
+}

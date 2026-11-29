@@ -30,7 +30,7 @@ public record TerrainVariant(int mergeGap, boolean dummyAttribute, int sampling,
    }
 
    public boolean mergeFor(TerrainPipeline.Tier tier) {
-      return tier != TerrainPipeline.Tier.C && (this.merge < 0 || this.merge == 1);
+      return this.merge < 0 || this.merge == 1;
    }
 
    public boolean flatFor(TerrainPipeline.Tier tier) {
@@ -61,7 +61,7 @@ public record TerrainVariant(int mergeGap, boolean dummyAttribute, int sampling,
                } else if (part.startsWith("attr")) {
                   v = v.withDummyAttribute(part.endsWith("1"));
                } else if (part.startsWith("samp")) {
-                  v = v.withSampling(Math.clamp((long)Integer.parseInt(part.substring(4)), 0, 2));
+                  v = v.withSampling(Math.clamp((long)Integer.parseInt(part.substring(4)), 0, 3));
                } else if (part.startsWith("reg")) {
                   v = v.withRegions(part.endsWith("1"));
                } else if (part.startsWith("merge")) {
@@ -86,6 +86,7 @@ public record TerrainVariant(int mergeGap, boolean dummyAttribute, int sampling,
       String sample = switch (this.sampling) {
          case 1 -> "no anisotropy";
          case 2 -> "simple mip";
+         case 3 -> "nearest mip";
          default -> "normal sampling";
       };
       String draws = this.flat == 1 ? "flat draws" : (this.flat == 0 ? "per-range draws, " : "") + merge;

@@ -18,6 +18,9 @@ public final class ThoriumSection {
    public boolean dirty = true;
    public boolean playerDirty;
    public boolean built;
+   /** Whether the uploaded mesh is the simple far version, and whether the camera's distance now asks for it. */
+   public boolean lodBuilt;
+   public boolean lodWanted;
    public long lastBuildMs;
    public long visibility = 68719476735L;
    public List<BlockEntity> blockEntities = List.of();

@@ -22,6 +22,7 @@ public final class ThoriumMesh {
    public double sortZ;
    public long visibility;
    public int mergeInput;
+   public boolean lod;
    public int mergeOutput;
    public List<BlockEntity> blockEntities = List.of();
 

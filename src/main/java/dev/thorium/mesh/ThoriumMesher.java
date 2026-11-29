@@ -76,17 +76,24 @@ public final class ThoriumMesher {
    }
 
    public ThoriumMesh build(SectionSnapshot snapshot, MeshCache cache, long key) {
+      return this.build(snapshot, cache, key, false);
+   }
+
+   public ThoriumMesh build(SectionSnapshot snapshot, MeshCache cache, long key, boolean lod) {
       ThoriumMesher.Scratch s = this.scratch.get();
       s.reset();
+      s.lod = lod;
+      s.smartLeaves = Integer.getInteger("thorium.smartLeaves", dev.thorium.config.ThoriumConfig.get().smartLeaves ? 1 : 0);
       long t0 = cpuNanos();
       snapshot.expand();
       ThoriumMesh mesh = new ThoriumMesh();
+      mesh.lod = lod;
       mesh.blockEntities = snapshot.blockEntities;
       long t1 = cpuNanos();
       boolean anyRenderable = this.classify(snapshot, s);
       long hash = 0L;
       if (cache != null) {
-         hash = MeshCache.hash(s.ids, snapshot.light);
+         hash = MeshCache.hash(s.ids, snapshot.light) ^ (lod ? 0x5DEECE66DL : 0L);
          ThoriumMesh cached = cache.get(key, hash);
          if (cached != null) {
             cached.blockEntities = snapshot.blockEntities;
@@ -250,7 +257,8 @@ public final class ThoriumMesher {
                      for (int d = 0; d < 6; d++) {
                         if ((hidden[d] >>> px & 1) == 0) {
                            int n = Grid.index(px + Dir.DX[d], py + Dir.DY[d], pz + Dir.DZ[d]);
-                           if ((s.flags[n] & 1) != 0 || this.shouldRenderFace(s, state, s.ids[i], snapshot.states[n], s.ids[n], d)) {
+                           if (((s.flags[n] & 1) != 0 || this.shouldRenderFace(s, state, s.ids[i], snapshot.states[n], s.ids[n], d))
+                              && !smartLeafHidden(snapshot, state, px, py, pz, d, s.lod ? 2 : s.smartLeaves)) {
                               visible |= 1 << d;
                            }
                         }
@@ -272,6 +280,33 @@ public final class ThoriumMesher {
             }
          }
       }
+   }
+
+   /**
+    * Smart leaves: a leaf face that looks into another leaf block is skipped when that block is itself backed by leaves
+    * (mode 1), or always (mode 2). Tree tops keep their outside look while most hidden faces inside them go away.
+    */
+   private static boolean smartLeafHidden(SectionSnapshot snapshot, BlockState state, int px, int py, int pz, int d, int mode) {
+      if (mode == 0 || !(state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock)) {
+         return false;
+      }
+      int nx = px + Dir.DX[d];
+      int ny = py + Dir.DY[d];
+      int nz = pz + Dir.DZ[d];
+      if (!(snapshot.states[Grid.index(nx, ny, nz)].getBlock() instanceof net.minecraft.world.level.block.LeavesBlock)) {
+         return false;
+      }
+      if (mode == 2) {
+         return true;
+      }
+      int bx = nx + Dir.DX[d];
+      int by = ny + Dir.DY[d];
+      int bz = nz + Dir.DZ[d];
+      if (bx < 0 || by < 0 || bz < 0 || bx >= 18 || by >= 18 || bz >= 18) {
+         return false;
+      }
+      BlockState behind = snapshot.states[Grid.index(bx, by, bz)];
+      return behind.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock || behind.canOcclude();
    }
 
    private boolean shouldRenderFace(ThoriumMesher.Scratch s, BlockState state, int id, BlockState neighbor, int neighborId, int dir) {
@@ -501,7 +536,8 @@ public final class ThoriumMesher {
                s.fluidCount,
                s.fluidGroup,
                s.fluidHeight,
-               out
+               out,
+               s.lod
             );
          if (written < 0) {
             s.kernel
@@ -703,6 +739,8 @@ public final class ThoriumMesher {
       final int[][] fullRows = new int[6][324];
       final int[] renderRows = new int[324];
       final int[] cullOnlyRows = new int[324];
+      boolean lod;
+      int smartLeaves;
       final int[] freeRows = new int[256];
       final IntBuilder[][] gridOut = new IntBuilder[2][6];
       final IntBuilder[] freeOut = new IntBuilder[3];

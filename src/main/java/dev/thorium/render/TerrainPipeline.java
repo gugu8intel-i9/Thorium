@@ -106,6 +106,7 @@ public final class TerrainPipeline {
    public int statDraws;
    public long drawNanos;
    public long statQuads;
+   public final long[] statKindQuads = new long[5];
    public int statDrawsBeforeMerge;
    public long statTranslucentMissing;
    public int statGroupsSkipped;
@@ -230,7 +231,9 @@ public final class TerrainPipeline {
    }
 
    private void flushRanges() {
-      int gap = this.variant.flatFor(this.tier) ? 0 : this.variant.mergeGap();
+      // Tier C draws each kind with one index list built from these ranges, so bridging gaps only adds hidden quads;
+      // unmerged ranges also keep the near-to-far order.
+      int gap = this.tier == TerrainPipeline.Tier.C ? -1 : (this.variant.flatFor(this.tier) ? 0 : this.variant.mergeGap());
       int merged = gap < 0 ? this.rangeCountPending : mergeRanges(this.pendingRanges, this.rangeCountPending, this.currentKind <= 1 ? gap : gap / 2);
 
       for (int i = 0; i < merged; i++) {
@@ -416,9 +419,14 @@ public final class TerrainPipeline {
       this.statDraws = this.commands.remaining() / 5;
       long quads = 0L;
 
-      for (int kind = 0; kind < 4; kind++) {
+      for (int kind = 0; kind < 5; kind++) {
+         long k = 0L;
          for (int i = this.rangeStart[kind]; i < this.rangeStart[kind] + this.rangeCount[kind]; i++) {
-            quads += this.commands.get(i * 5) / 6;
+            k += this.commands.get(i * 5) / 6;
+         }
+         this.statKindQuads[kind] = k;
+         if (kind < 4) {
+            quads += k;
          }
       }
 
@@ -537,7 +545,12 @@ public final class TerrainPipeline {
       this.prepared = false;
    }
 
+   private static final String DEBUG_SKIP = System.getProperty("thorium.debugSkip", "");
+
    public boolean render(RenderTarget target, boolean translucent) {
+      if (!DEBUG_SKIP.isEmpty() && (DEBUG_SKIP.equals("all") || DEBUG_SKIP.equals(translucent ? "translucent" : "opaque"))) {
+         return this.prepared;
+      }
       if (this.prepared && target.getColorTexture() instanceof GlTexture color && target.getDepthTexture() instanceof GlTexture depth) {
          Minecraft var19 = Minecraft.getInstance();
          GpuBufferSlice fog = RenderSystem.getShaderFog();
@@ -566,7 +579,7 @@ public final class TerrainPipeline {
             set(p, 16, ((GlTexture)var19.gameRenderer.lightmap().texture()).glId());
             set(p, 17, this.storage.materials.texture());
             boolean rgss = var19.options.textureFiltering().get() == TextureFilteringMethod.RGSS;
-            set(p, 18, ThoriumConfig.get().fastTextureFiltering && !rgss ? 1 : 0);
+            set(p, 18, ThoriumConfig.get().fastTextureFiltering && !rgss ? (this.variant.sampling() == 3 ? 2 : 1) : 0);
             set(p, 19, rgss ? 1 : 0);
             set(
                p,
@@ -578,7 +591,7 @@ public final class TerrainPipeline {
             set(p, 21, this.variant.sampling() == 2 ? 1 : 0);
             set(p, 22, this.variant.dummyAttribute() ? 1 : 0);
             set(p, 61, this.variant.flatFor(this.tier) ? 1 : 0);
-            set(p, 62, GreedyMerger.mergeFaces() ? 0 : 1);
+            set(p, 62, GreedyMerger.mergeFaces() || ThoriumConfig.get().lodDistance > 0 ? 0 : 1);
             GpuArena[] vertices = this.storage.vertices;
             set(p, 63, vertices != null ? 1 : 0);
 

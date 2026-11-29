@@ -72,6 +72,26 @@ vec2 spriteTransform(int t, vec2 f) {
     }
 }
 
+#ifdef THORIUM_VERTEX
+float vertexFog(float d, float start, float end) {
+    return clamp((d - start) / max(end - start, 1e-4), 0.0, 1.0);
+}
+
+// Fog worked out per corner (faces are at most one block across unless merged, so this matches per-pixel fog).
+float fogFactor(vec3 pos) {
+    return max(vertexFog(length(pos), FogEnvironmentalStart, FogEnvironmentalEnd),
+               vertexFog(max(length(pos.xz), abs(pos.y)), FogRenderDistanceStart, FogRenderDistanceEnd));
+}
+#endif
+
+float sectionVisibility(int fadeStart);
+
+#ifdef THORIUM_VERTEX
+float fogKeep(vec3 pos, int fadeStart) {
+    return sectionVisibility(fadeStart) * (1.0 - fogFactor(pos) * FogColor.a);
+}
+#endif
+
 float sectionVisibility(int fadeStart) {
     if (uFadeDuration <= 0.0) return 1.0;
     return clamp(float(uTime - fadeStart) / uFadeDuration, 0.0, 1.0);
@@ -94,12 +114,9 @@ out vec2 vUv;
 #else
 out vec2 vFaceUv;
 flat out vec4 vSprite;
-flat out int vTransform;
 #endif
 out vec4 vColor;
-out float vSphericalDistance;
-out float vCylindricalDistance;
-flat out float vVisibility;
+out float vFog;
 
 const vec3 UAX[6] = vec3[](vec3(1,0,0), vec3(0,0,1), vec3(0,1,0), vec3(1,0,0), vec3(0,0,1), vec3(0,1,0));
 const vec3 VAX[6] = vec3[](vec3(0,0,1), vec3(1,0,0), vec3(1,0,0), vec3(0,1,0), vec3(0,1,0), vec3(0,0,1));
@@ -129,11 +146,8 @@ void main() {
 #else
         vFaceUv = vec2(0.0);
         vSprite = vec4(0.0);
-        vTransform = 0;
 #endif
-        vSphericalDistance = 0.0;
-        vCylindricalDistance = 0.0;
-        vVisibility = 1.0;
+        vFog = 1.0;
         return;
     }
     if (((h >> 26) & 1u) != 0u) {
@@ -161,22 +175,18 @@ void main() {
     vec4 sprite = texelFetch(uMaterials, material);
     vUv = sprite.xy + spriteTransform(int((h >> 23) & 7u), canonical(dir, local - block)) * (sprite.zw - sprite.xy);
 #else
-    vFaceUv = canonical(dir, local);
+    // The sprite's rotation is folded into the face coordinates here (it is affine), so pixels only need fract().
+    vFaceUv = spriteTransform(int((h >> 23) & 7u), canonical(dir, local));
     vSprite = texelFetch(uMaterials, material);
-    vTransform = int((h >> 23) & 7u);
 #endif
-    vSphericalDistance = length(pos);
-    vCylindricalDistance = max(length(pos.xz), abs(pos.y));
-    vVisibility = sectionVisibility(section.w);
+    vFog = fogKeep(pos, section.w);
 }
 "#;
 
 pub const FREE_VSH: &str = r#"// Free quads: arbitrary vertices pulled from the quad buffer (1 texel per vertex).
 out vec2 vUv;
 out vec4 vColor;
-out float vSphericalDistance;
-out float vCylindricalDistance;
-flat out float vVisibility;
+out float vFog;
 
 vec3 localPos(uvec4 v) {
     return vec3(float(v.x & 0xFFFFu), float(v.x >> 16), float(v.y & 0xFFFFu)) * (1.0 / 2048.0) - 8.0;
@@ -189,9 +199,7 @@ void main() {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         vUv = vec2(0.0);
         vColor = vec4(0.0);
-        vSphericalDistance = 0.0;
-        vCylindricalDistance = 0.0;
-        vVisibility = 1.0;
+        vFog = 1.0;
         return;
     }
     uvec4 v = texelFetch(uQuads, vid);
@@ -219,9 +227,7 @@ void main() {
         vColor.a = 1.0;
     }
     vUv = vec2(float(v.w & 0xFFFFu), float(v.w >> 16)) / 65535.0;
-    vSphericalDistance = length(pos);
-    vCylindricalDistance = max(length(pos.xz), abs(pos.y));
-    vVisibility = sectionVisibility(section.w);
+    vFog = fogKeep(pos, section.w);
 }
 "#;
 
@@ -232,9 +238,7 @@ layout(location = 1) in ivec4 aSection;  // section origin (blocks) and fade sta
 
 out vec2 vUv;
 out vec4 vColor;
-out float vSphericalDistance;
-out float vCylindricalDistance;
-flat out float vVisibility;
+out float vFog;
 flat out int vTwoSided;
 
 void main() {
@@ -249,9 +253,7 @@ void main() {
         vColor.a = 1.0;
     }
     vUv = vec2(float(aVertex.w & 0xFFFFu), float(aVertex.w >> 16)) / 65535.0;
-    vSphericalDistance = length(pos);
-    vCylindricalDistance = max(length(pos.xz), abs(pos.y));
-    vVisibility = sectionVisibility(aSection.w);
+    vFog = fogKeep(pos, aSection.w);
 }
 "#;
 
@@ -267,14 +269,11 @@ uniform int uSampleMode;
 #define MERGED_GRID
 in vec2 vFaceUv;
 flat in vec4 vSprite;
-flat in int vTransform;
 #else
 in vec2 vUv;
 #endif
 in vec4 vColor;
-in float vSphericalDistance;
-in float vCylindricalDistance;
-flat in float vVisibility;
+in float vFog;
 
 out vec4 fragColor;
 #ifdef ATTR_TWO_SIDED
@@ -283,12 +282,15 @@ flat in int vTwoSided;
 #endif
 
 vec4 sampleGrad(vec2 uv, vec2 du, vec2 dv) {
-    if (uSampleMode == 1) {
+#ifdef SAMPLE_LOD
+    {
         vec2 texels = uAtlasSize;
         float rho = max(length(du * texels), length(dv * texels));
         return textureLod(uAtlas, uv, max(0.0, log2(max(rho, 1e-8))));
     }
+#else
     return textureGrad(uAtlas, uv, du, dv);
+#endif
 }
 
 vec4 sampleNearest(vec2 uv, vec2 pixelSize, vec2 du, vec2 dv) {
@@ -335,14 +337,10 @@ void main() {
 #endif
     vec2 pixelSize = 1.0 / uAtlasSize;
 #ifdef MERGED_GRID
-    vec2 st = spriteTransform(vTransform, fract(vFaceUv));
     vec2 size = vSprite.zw - vSprite.xy;
-    vec2 uv = vSprite.xy + st * size;
-    vec2 gx = dFdx(vFaceUv);
-    vec2 gy = dFdy(vFaceUv);
-    bool swap = vTransform == 1 || vTransform == 3 || vTransform == 5 || vTransform == 7;
-    vec2 du = (swap ? gx.yx : gx) * size;
-    vec2 dv = (swap ? gy.yx : gy) * size;
+    vec2 uv = vSprite.xy + fract(vFaceUv) * size;
+    vec2 du = dFdx(vFaceUv) * size;
+    vec2 dv = dFdy(vFaceUv) * size;
 #else
     vec2 uv = vUv;
     vec2 du = dFdx(uv);
@@ -354,20 +352,22 @@ void main() {
     vec4 color = sampleGrad(uv, du, dv) * vColor;
 #else
     // Per-vertex coordinates: the GPU's own derivatives are exact, so the plain lookup is enough.
-    vec4 color = (uSampleMode == 1 ? sampleGrad(uv, du, dv) : texture(uAtlas, uv)) * vColor;
+#ifdef SAMPLE_LOD
+    vec4 color = sampleGrad(uv, du, dv) * vColor;
+#else
+    vec4 color = texture(uAtlas, uv) * vColor;
+#endif
 #endif
 #else
     vec4 color = (uUseRgss == 1 ? sampleRgss(uv, pixelSize, du, dv) : sampleNearest(uv, pixelSize, du, dv)) * vColor;
 #endif
-    color = mix(FogColor * vec4(1.0, 1.0, 1.0, color.a), color, vVisibility);
 #ifdef ALPHA_CUTOUT
     if (color.a < ALPHA_CUTOUT) {
         discard;
     }
 #endif
-    float fog = max(linearFog(vSphericalDistance, FogEnvironmentalStart, FogEnvironmentalEnd),
-                    linearFog(vCylindricalDistance, FogRenderDistanceStart, FogRenderDistanceEnd));
-    fragColor = vec4(mix(color.rgb, FogColor.rgb, fog * FogColor.a), color.a);
+    // vFog: how much of the surface colour survives fade-in and fog (worked out per corner).
+    fragColor = vec4(mix(FogColor.rgb, color.rgb, vFog), color.a);
 }
 "#;
 
@@ -399,3 +399,38 @@ void main() {
 }
 "#;
 
+pub const ATTR_GRID_VSH: &str = r#"// Tier C block faces as plain vertices (36 bytes). Merged faces repeat their texture: the fragment stage
+// tiles the sprite with fract() of the face position, like the pulled grid path.
+layout(location = 0) in uvec4 aVertex;   // position | light, colour, face position | transform, sprite min
+layout(location = 1) in ivec4 aSection;  // section origin (blocks) and fade start
+layout(location = 2) in uint aSpriteMax;
+
+#ifdef UNIT_FACES
+out vec2 vUv;
+#else
+out vec2 vFaceUv;
+flat out vec4 vSprite;
+#endif
+out vec4 vColor;
+out float vFog;
+
+void main() {
+    uint p = aVertex.x;
+    vec3 local = vec3(float(p & 31u), float((p >> 5) & 31u), float((p >> 10) & 31u));
+    vec3 pos = vec3(aSection.xyz - uCameraBlock) - uCameraFrac + local;
+    gl_Position = ProjMat * (uView * vec4(pos, 1.0));
+    uint light = p >> 16;
+    vColor = unpackArgb(aVertex.y) * sampleLightmap(ivec2(int(light & 255u), int(light >> 8)));
+    int face = int(aVertex.z);
+    vec2 faceUv = vec2(float((face << 24) >> 24), float((face << 16) >> 24));
+    vec4 sprite = vec4(float(aVertex.w & 0xFFFFu), float(aVertex.w >> 16), float(aSpriteMax & 0xFFFFu), float(aSpriteMax >> 16)) / 65535.0;
+#ifdef UNIT_FACES
+    // One block face: the corner's atlas position is exact, so the fragment stage does a plain lookup.
+    vUv = sprite.xy + spriteTransform((face >> 16) & 7, faceUv) * (sprite.zw - sprite.xy);
+#else
+    vFaceUv = spriteTransform((face >> 16) & 7, faceUv);
+    vSprite = sprite;
+#endif
+    vFog = fogKeep(pos, aSection.w);
+}
+"#;

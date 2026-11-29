@@ -286,7 +286,7 @@ public final class Benchmark {
       double quadsPerSection = built == 0 ? 0.0 : (double)manager.statQuadsTotal / built;
       return String.format(
          Locale.ROOT,
-         "%.1f fps | visible sections %d (%d not built yet), draws %d (%d before merging%s), quads %dk, face groups skipped %d, water gaps %d | builds pending %d, built %d (%d early), %.0f us/section, %.0f quads/section, greedy %d->%d faces | VRAM %d/%d MB, %d sections moved to RAM (%d MB), %d evictions, %d restores, RAM cache %d MB (%d reused, %d built) | culled entities %d, block entities %d, particles %d",
+         "%.1f fps | visible sections %d (%d not built yet), draws %d (%d before merging%s), quads %dk %s, face groups skipped %d, water gaps %d | builds pending %d, built %d (%d early), %.0f us/section, %.0f quads/section, greedy %d->%d faces | VRAM %d/%d MB, %d sections moved to RAM (%d MB), %d evictions, %d restores, RAM cache %d MB (%d reused, %d built) | culled entities %d, block entities %d, particles %d",
          fps,
          world.visibleSections().size(),
          world.visibleSections().stream().filter(sec -> !sec.built).count(),
@@ -294,6 +294,7 @@ public final class Benchmark {
          pipeline == null ? 0 : pipeline.statDrawsBeforeMerge,
          pipeline != null && !pipeline.gpuCullingActive() && pipeline.variant().flatFor(pipeline.tier()) ? ", flat" : "",
          pipeline == null ? 0L : pipeline.statQuads / 1000L,
+         pipeline == null ? "" : java.util.Arrays.toString(java.util.Arrays.stream(pipeline.statKindQuads).map(q -> q / 1000L).toArray()),
          pipeline == null ? 0 : pipeline.statGroupsSkipped,
          pipeline == null ? 0L : pipeline.statTranslucentMissing,
          manager == null ? 0 : manager.pendingBuilds(),

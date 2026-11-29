@@ -1,0 +1,29 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
+
+loom {
+	runs {
+		client {
+			if (project.hasProperty('quickPlay')) {
+				programArgs '--quickPlaySingleplayer', project.property('quickPlay')
+			}
+			programArgs '--username', 'Bench'
+			if (project.hasProperty('windowSize')) {
+				def size = project.property('windowSize').toString().split('x')
+				programArgs '--width', size[0], '--height', size[1]
+			}
+			if (project.hasProperty('jvmExtra')) {
+				project.property('jvmExtra').toString().split('[ ,]').each { vmArg it }
+			}
+		}
+	}
+}
