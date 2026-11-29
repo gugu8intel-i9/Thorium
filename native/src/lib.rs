@@ -368,6 +368,14 @@ pub unsafe extern "C" fn thorium_gpu_profiler_begin_frame(out: *mut f64) -> i32 
     })
 }
 
+/// Hands queued work to the driver now (glFlush).
+#[no_mangle]
+pub unsafe extern "C" fn thorium_gpu_flush() {
+    if let Some(g) = gpu::get() {
+        (g.gl.glFlush)();
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn thorium_gpu_profiler_mark(label: i32) {
     guard((), || {
@@ -524,7 +532,7 @@ pub unsafe extern "C" fn thorium_terrain_render(
 ) -> i32 {
     guard(-1, || {
         let Some(g) = gpu::get() else { return -1 };
-        gpu::terrain::render(g, sl(ints, 69), sl(floats, 20), commands, command_ints, sl(segments, segment_count.max(0) as usize))
+        gpu::terrain::render(g, sl(ints, 70), sl(floats, 20), commands, command_ints, sl(segments, segment_count.max(0) as usize))
     })
 }
 

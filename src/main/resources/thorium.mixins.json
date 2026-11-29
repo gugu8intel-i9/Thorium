@@ -38,6 +38,8 @@
 		"net.ConnectionMixin",
 		"terrain.ChunkSectionsToRenderMixin",
 		"terrain.LevelRendererMixin",
+		"terrain.ProjectionMatrixBufferMixin",
+		"terrain.EntityOutlineSkipMixin",
 		"terrain.SectionOcclusionGraphMixin",
 		"misc.GameRendererProfileMixin",
 		"misc.DebugEntryFpsMixin"

@@ -163,7 +163,7 @@ void main() {
 
     ivec4 section = sectionInfo(quad);
     vec3 pos = vec3(section.xyz - uCameraBlock) + local - uCameraFrac;
-    gl_Position = ProjMat * (uView * vec4(pos, 1.0));
+    gl_Position = uView * vec4(pos, 1.0); // uView: projection x view, combined on the CPU
 
     uint lightPair = corner < 2 ? a.z : a.w;
     uint light = (corner & 1) == 0 ? (lightPair & 0xFFFFu) : (lightPair >> 16);
@@ -221,7 +221,7 @@ void main() {
     vec3 local = localPos(v);
     uint light = v.y >> 16;
     vec3 pos = origin + local;
-    gl_Position = ProjMat * (uView * vec4(pos, 1.0));
+    gl_Position = uView * vec4(pos, 1.0); // uView: projection x view, combined on the CPU
     vColor = unpackArgb(v.z) * sampleLightmap(ivec2(int(light & 255u), int(light >> 8)));
     if (twoSided) {
         vColor.a = 1.0;
@@ -244,7 +244,7 @@ flat out int vTwoSided;
 void main() {
     vec3 local = vec3(float(aVertex.x & 0xFFFFu), float(aVertex.x >> 16), float(aVertex.y & 0xFFFFu)) * (1.0 / 2048.0) - 8.0;
     vec3 pos = vec3(aSection.xyz - uCameraBlock) - uCameraFrac + local;
-    gl_Position = ProjMat * (uView * vec4(pos, 1.0));
+    gl_Position = uView * vec4(pos, 1.0); // uView: projection x view, combined on the CPU
     uint light = aVertex.y >> 16;
     vColor = unpackArgb(aVertex.z) * sampleLightmap(ivec2(int(light & 255u), int(light >> 8)));
     // Fluid surfaces are stored once and seen from both sides (back-face culling is off for these draws).
@@ -418,17 +418,18 @@ void main() {
     uint p = aVertex.x;
     vec3 local = vec3(float(p & 31u), float((p >> 5) & 31u), float((p >> 10) & 31u));
     vec3 pos = vec3(aSection.xyz - uCameraBlock) - uCameraFrac + local;
-    gl_Position = ProjMat * (uView * vec4(pos, 1.0));
+    gl_Position = uView * vec4(pos, 1.0); // uView: projection x view, combined on the CPU
     uint light = p >> 16;
     vColor = unpackArgb(aVertex.y) * sampleLightmap(ivec2(int(light & 255u), int(light >> 8)));
     int face = int(aVertex.z);
     vec2 faceUv = vec2(float((face << 24) >> 24), float((face << 16) >> 24));
     vec4 sprite = vec4(float(aVertex.w & 0xFFFFu), float(aVertex.w >> 16), float(aSpriteMax & 0xFFFFu), float(aSpriteMax >> 16)) / 65535.0;
+    // faceUv already has the sprite's rotation applied (done once when the vertices were built).
 #ifdef UNIT_FACES
     // One block face: the corner's atlas position is exact, so the fragment stage does a plain lookup.
-    vUv = sprite.xy + spriteTransform((face >> 16) & 7, faceUv) * (sprite.zw - sprite.xy);
+    vUv = sprite.xy + faceUv * (sprite.zw - sprite.xy);
 #else
-    vFaceUv = spriteTransform((face >> 16) & 7, faceUv);
+    vFaceUv = faceUv;
     vSprite = sprite;
 #endif
     vFog = fogKeep(pos, aSection.w);

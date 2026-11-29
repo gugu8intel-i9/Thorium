@@ -68,14 +68,17 @@ public final class TerrainPipeline {
    private static final int I_UNIT_FACES = 62;
    private static final int I_ATTRIBUTES = 63;
    private static final int I_VERTEX_BUFFER = 64;
-   private static final int INTS = 69;
+   private static final int I_PIECE_QUADS = 69;
+   private static final int INTS = 70;
    private static final int F_VIEW = 0;
    private static final int F_CAMERA_FRAC = 16;
    private static final int F_FADE = 19;
    private static final int FLOATS = 20;
    private final TerrainStorage storage;
    private final Gpu gpu = Gpu.require();
-   private final MemorySegment ints = Gpu.ints(69);
+   private final MemorySegment ints = Gpu.ints(70);
+   /** Mesa's llvmpipe and the like: the drawing runs on the processor. */
+   private final boolean softwareRenderer;
    private final MemorySegment floats = Gpu.floats(20);
    private MemorySegment segmentMemory = Gpu.ints(256);
    private IntBuffer commands = MemoryUtil.memAllocInt(327680);
@@ -88,6 +91,8 @@ public final class TerrainPipeline {
    private int rangeCountPending;
    private boolean prepared;
    private final Matrix4f view = new Matrix4f();
+   private final Matrix4f combined = new Matrix4f();
+   private final Matrix4f cameraProjection = new Matrix4f();
    private final boolean gpuCulling;
    private boolean gpuFrame;
    private final TerrainPipeline.Tier tier;
@@ -117,6 +122,8 @@ public final class TerrainPipeline {
       if (!this.gpu.terrainCreate()) {
          throw new IllegalStateException(this.gpu.lastError());
       } else {
+         String renderer = this.gpu.renderer().toLowerCase(Locale.ROOT);
+         this.softwareRenderer = renderer.contains("llvmpipe") || renderer.contains("softpipe") || renderer.contains("software");
          GLCapabilities caps = GL.getCapabilities();
          TerrainPipeline.Tier indirect = !caps.OpenGL43 && !caps.GL_ARB_multi_draw_indirect ? TerrainPipeline.Tier.C : TerrainPipeline.Tier.B;
          TerrainPipeline.Tier best = !caps.OpenGL43 || !caps.OpenGL46 && !caps.GL_ARB_indirect_parameters ? indirect : TerrainPipeline.Tier.A;
@@ -316,6 +323,8 @@ public final class TerrainPipeline {
    public void prepare(List<ThoriumSection> visible, Vec3 camera, Matrix4fc viewRotation, Matrix4f viewProjection, Predicate<ThoriumSection> occluded) {
       this.camera = camera;
       this.view.set(viewRotation);
+      // viewProjection = projection * viewRotation, so the projection is viewProjection * inverse(viewRotation).
+      this.cameraProjection.set(viewProjection).mul(new Matrix4f(viewRotation).invert());
       this.commands.clear();
       this.statGroupsSkipped = 0;
       this.statDrawsBeforeMerge = 0;
@@ -592,6 +601,9 @@ public final class TerrainPipeline {
             set(p, 22, this.variant.dummyAttribute() ? 1 : 0);
             set(p, 61, this.variant.flatFor(this.tier) ? 1 : 0);
             set(p, 62, GreedyMerger.mergeFaces() || ThoriumConfig.get().lodDistance > 0 ? 0 : 1);
+            boolean pieces = this.tier == TerrainPipeline.Tier.C && this.variant.piecesFor(this.softwareRenderer);
+            set(p, 69, pieces ? 4096 : 0);
+            GpuProfiler.flushBetweenParts = pieces;
             GpuArena[] vertices = this.storage.vertices;
             set(p, 63, vertices != null ? 1 : 0);
 
@@ -620,7 +632,11 @@ public final class TerrainPipeline {
                set(p, 56 + kind, this.segmentsOfKind[kind]);
             }
 
-            this.view.get(this.matrix);
+            // One combined matrix per corner: Minecraft's projection as it wrote it this frame (bobbing included),
+            // or the camera's when that copy is missing.
+            Matrix4f captured = ProjectionCapture.get(projection.buffer());
+            this.combined.set(captured != null ? captured : this.cameraProjection).mul(this.view);
+            this.combined.get(this.matrix);
             MemorySegment.copy(this.matrix, 0, f, ValueLayout.JAVA_FLOAT, 0L, 16);
             f.setAtIndex(ValueLayout.JAVA_FLOAT, 16L, (float)(this.camera.x - bx));
             f.setAtIndex(ValueLayout.JAVA_FLOAT, 17L, (float)(this.camera.y - by));

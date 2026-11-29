@@ -216,6 +216,9 @@ pub fn cull_tight(
         }
         let g = &group_boxes[i * 288..i * 288 + 288];
         let mut mask = 0u64;
+        // Per octant (corner region of the piece): the union of its groups that face the camera and are in view.
+        let mut oct_lo = [[f64::INFINITY; 3]; 8];
+        let mut oct_hi = [[f64::NEG_INFINITY; 3]; 8];
         for group in 0..48 {
             let b = &g[group * 6..group * 6 + 6];
             let lo = [b[0] as i8 as f64, b[1] as i8 as f64, b[2] as i8 as f64];
@@ -243,13 +246,25 @@ pub fn cull_tight(
             if !box_in_planes(&planes, min, max) {
                 continue;
             }
-            // Faces of a piece that is partly in view can still be behind a hill.
-            if let Some(p) = pyr {
-                if p.occluded_near(params, [wlo[0], wlo[1], wlo[2], whi[0], whi[1], whi[2]]) {
+            mask |= 1 << group;
+            let o = group & 7;
+            for a in 0..3 {
+                oct_lo[o][a] = oct_lo[o][a].min(wlo[a]);
+                oct_hi[o][a] = oct_hi[o][a].max(whi[a]);
+            }
+        }
+        // Faces of a piece that is partly in view can still be behind a hill: one test per octant, not per group.
+        if let Some(p) = pyr {
+            for o in 0..8 {
+                let bits = (0..6).fold(0u64, |m, d| m | 1 << (d * 8 + o));
+                if mask & bits == 0 {
                     continue;
                 }
+                let (l, h) = (oct_lo[o], oct_hi[o]);
+                if p.occluded_near(params, [l[0], l[1], l[2], h[0], h[1], h[2]]) {
+                    mask &= !bits;
+                }
             }
-            mask |= 1 << group;
         }
         out[i] = mask as i64;
     }

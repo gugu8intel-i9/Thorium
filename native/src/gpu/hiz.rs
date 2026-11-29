@@ -1,5 +1,9 @@
 //! Depth copy for hiding things behind terrain: the depth buffer shrunk on the GPU (keeping the farthest
-//! value of each tile), read back a frame or two later without waiting.
+//! value of each tile), then read back without ever waiting.
+//!
+//! capture() only draws the small copy (into the slot's own texture). The read into a pixel buffer is issued at the
+//! start of the next frame, when that copy is long finished: issued straight away, the read makes some drivers
+//! (software ones especially) finish every queued draw first, which leaves the rest of the frame waiting.
 
 use super::gl::*;
 use super::{ms_since, Gpu, SavedState};
@@ -9,13 +13,28 @@ use std::time::Instant;
 const SLOTS: usize = 3;
 const TARGET_WIDTH: i32 = 480;
 
+#[derive(Default, Clone, Copy, PartialEq)]
+enum State {
+    #[default]
+    Free,
+    /// The small copy is drawn; its read-back isn't issued yet.
+    Drawn,
+    /// Read into the pixel buffer, waiting for the fence.
+    Reading,
+}
+
 #[derive(Default)]
 struct Slot {
+    texture: GLuint,
+    fbo: GLuint,
     pbo: GLuint,
+    tex_w: i32,
+    tex_h: i32,
     sync: usize,
     width: i32,
     height: i32,
     serial: u64,
+    state: State,
 }
 
 #[derive(Default)]
@@ -26,10 +45,6 @@ pub struct Hiz {
     u_tile: GLint,
     vao: GLuint,
     sampler: GLuint,
-    fbo: GLuint,
-    texture: GLuint,
-    tex_w: i32,
-    tex_h: i32,
     slots: [Slot; SLOTS],
     serial: u64,
     failed: bool,
@@ -52,10 +67,6 @@ unsafe fn setup(g: &mut Gpu) -> bool {
     let (ud, us, ut) = (g.uniform(p, "Depth"), g.uniform(p, "SourceSize"), g.uniform(p, "Tile"));
     let mut vao = 0;
     (gl.glGenVertexArrays)(1, &mut vao);
-    let mut fbo = 0;
-    (gl.glGenFramebuffers)(1, &mut fbo);
-    let mut tex = 0;
-    (gl.glGenTextures)(1, &mut tex);
     let mut sampler = 0;
     (gl.glGenSamplers)(1, &mut sampler);
     (gl.glSamplerParameteri)(sampler, TEXTURE_MIN_FILTER, NEAREST);
@@ -67,17 +78,15 @@ unsafe fn setup(g: &mut Gpu) -> bool {
     h.u_tile = ut;
     h.vao = vao;
     h.sampler = sampler;
-    h.fbo = fbo;
-    h.texture = tex;
     for s in h.slots.iter_mut() {
-        let mut pbo = 0;
-        (gl.glGenBuffers)(1, &mut pbo);
-        s.pbo = pbo;
+        (gl.glGenBuffers)(1, &mut s.pbo);
+        (gl.glGenTextures)(1, &mut s.texture);
+        (gl.glGenFramebuffers)(1, &mut s.fbo);
     }
     true
 }
 
-/// Returns the slot the copy went to, or -1 on failure.
+/// Draws the small depth copy. Returns the slot it went to, or -1 on failure.
 pub unsafe fn capture(g: &mut Gpu, depth: GLuint, width: i32, height: i32) -> i32 {
     let t = Instant::now();
     if width <= 0 || height <= 0 || !setup(g) {
@@ -93,33 +102,35 @@ pub unsafe fn capture(g: &mut Gpu, depth: GLuint, width: i32, height: i32) -> i3
     let gl = &g.gl;
     let h = &mut g.hiz;
 
-    // Reuse a free slot, else the oldest one still waiting.
+    // A free slot, else the oldest one (its result is dropped).
     let mut pick = 0usize;
     let mut best = u64::MAX;
     for (i, s) in h.slots.iter().enumerate() {
-        let key = if s.sync == 0 { 0 } else { s.serial + 1 };
+        let key = if s.state == State::Free { 0 } else { s.serial + 1 };
         if key < best {
             best = key;
             pick = i;
         }
     }
-
-    if h.tex_w != dw || h.tex_h != dh {
+    let s = &mut h.slots[pick];
+    if s.sync != 0 {
+        (gl.glDeleteSync)(s.sync as *const _);
+        s.sync = 0;
+    }
+    if s.tex_w != dw || s.tex_h != dh {
         (gl.glActiveTexture)(TEXTURE0);
-        (gl.glBindTexture)(TEXTURE_2D, h.texture);
+        (gl.glBindTexture)(TEXTURE_2D, s.texture);
         (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
         (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
         (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA8 as i32, dw, dh, 0, BGRA, UNSIGNED_INT_8_8_8_8_REV, std::ptr::null());
-        (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, h.fbo);
-        (gl.glFramebufferTexture2D)(DRAW_FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D, h.texture, 0);
-        h.tex_w = dw;
-        h.tex_h = dh;
-        for s in h.slots.iter_mut() {
-            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, s.pbo);
-            (gl.glBufferData)(PIXEL_PACK_BUFFER, (dw * dh * 4) as isize, std::ptr::null(), STREAM_READ);
-        }
+        (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, s.fbo);
+        (gl.glFramebufferTexture2D)(DRAW_FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D, s.texture, 0);
+        (gl.glBindBuffer)(PIXEL_PACK_BUFFER, s.pbo);
+        (gl.glBufferData)(PIXEL_PACK_BUFFER, (dw * dh * 4) as isize, std::ptr::null(), STREAM_READ);
+        s.tex_w = dw;
+        s.tex_h = dh;
     }
-    (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, h.fbo);
+    (gl.glBindFramebuffer)(DRAW_FRAMEBUFFER, s.fbo);
     (gl.glViewport)(0, 0, dw, dh);
     (gl.glDisable)(DEPTH_TEST);
     (gl.glDisable)(CULL_FACE);
@@ -136,35 +147,43 @@ pub unsafe fn capture(g: &mut Gpu, depth: GLuint, width: i32, height: i32) -> i3
     (gl.glUniform1i)(h.u_tile, tile);
     (gl.glBindVertexArray)(h.vao);
     (gl.glDrawArrays)(TRIANGLES, 0, 3);
-
-    let s = &mut h.slots[pick];
-    if s.sync != 0 {
-        (gl.glDeleteSync)(s.sync as *const _);
-        s.sync = 0;
-    }
-    (gl.glBindFramebuffer)(READ_FRAMEBUFFER, h.fbo);
-    (gl.glBindBuffer)(PIXEL_PACK_BUFFER, s.pbo);
-    (gl.glPixelStorei)(PACK_ALIGNMENT, 4);
-    (gl.glReadPixels)(0, 0, dw, dh, BGRA, UNSIGNED_INT_8_8_8_8_REV, std::ptr::null_mut());
-    s.sync = (gl.glFenceSync)(SYNC_GPU_COMMANDS_COMPLETE, 0) as usize;
     s.width = dw;
     s.height = dh;
     h.serial += 1;
     s.serial = h.serial;
+    s.state = State::Drawn;
 
     saved.restore(g, 1, false);
     g.timings[4] += ms_since(t);
     pick as i32
 }
 
-/// Copies the oldest finished depth copy into `out` (one float per texel, bottom row first).
+/// Issues the read-back of copies drawn in an earlier frame, then copies the oldest finished one into `out`
+/// (one float per texel, bottom row first). Called once at the start of each frame.
 pub unsafe fn poll(g: &mut Gpu, out: &mut [f32], info: &mut [i32]) -> bool {
     let gl = &g.gl;
     let h = &mut g.hiz;
+    if h.slots.iter().any(|s| s.state == State::Drawn) {
+        let mut prev = [0i32; 4];
+        (gl.glGetIntegerv)(PIXEL_PACK_BUFFER_BINDING, prev.as_mut_ptr());
+        let mut read_fbo = [0i32; 4];
+        (gl.glGetIntegerv)(READ_FRAMEBUFFER_BINDING, read_fbo.as_mut_ptr());
+        for s in h.slots.iter_mut().filter(|s| s.state == State::Drawn) {
+            (gl.glBindFramebuffer)(READ_FRAMEBUFFER, s.fbo);
+            (gl.glBindBuffer)(PIXEL_PACK_BUFFER, s.pbo);
+            (gl.glPixelStorei)(PACK_ALIGNMENT, 4);
+            (gl.glReadPixels)(0, 0, s.width, s.height, BGRA, UNSIGNED_INT_8_8_8_8_REV, std::ptr::null_mut());
+            s.sync = (gl.glFenceSync)(SYNC_GPU_COMMANDS_COMPLETE, 0) as usize;
+            s.state = State::Reading;
+        }
+        (gl.glBindFramebuffer)(READ_FRAMEBUFFER, read_fbo[0] as u32);
+        (gl.glBindBuffer)(PIXEL_PACK_BUFFER, prev[0] as u32);
+    }
+
     let mut pick = None;
     let mut best = u64::MAX;
     for (i, s) in h.slots.iter().enumerate() {
-        if s.sync != 0 && s.serial < best {
+        if s.state == State::Reading && s.serial < best {
             best = s.serial;
             pick = Some(i);
         }
@@ -177,18 +196,16 @@ pub unsafe fn poll(g: &mut Gpu, out: &mut [f32], info: &mut [i32]) -> bool {
     }
     (gl.glDeleteSync)(s.sync as *const _);
     s.sync = 0;
+    s.state = State::Free;
     let n = (s.width * s.height) as usize;
     if n > out.len() {
         return false;
     }
-    let previous = {
-        let mut v = [0i32; 4];
-        (gl.glGetIntegerv)(PIXEL_PACK_BUFFER_BINDING, v.as_mut_ptr());
-        v[0]
-    };
+    let mut prev = [0i32; 4];
+    (gl.glGetIntegerv)(PIXEL_PACK_BUFFER_BINDING, prev.as_mut_ptr());
     (gl.glBindBuffer)(PIXEL_PACK_BUFFER, s.pbo);
     (gl.glGetBufferSubData)(PIXEL_PACK_BUFFER, 0, (n * 4) as isize, out.as_mut_ptr() as *mut _);
-    (gl.glBindBuffer)(PIXEL_PACK_BUFFER, previous as u32);
+    (gl.glBindBuffer)(PIXEL_PACK_BUFFER, prev[0] as u32);
     info[0] = i as i32;
     info[1] = s.width;
     info[2] = s.height;
@@ -202,5 +219,6 @@ pub unsafe fn reset(g: &mut Gpu) {
             (gl.glDeleteSync)(s.sync as *const _);
             s.sync = 0;
         }
+        s.state = State::Free;
     }
 }

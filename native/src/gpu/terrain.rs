@@ -44,6 +44,7 @@ const I_SEGMENT_COUNT: usize = 56;
 const I_UNIT_FACES: usize = 62;
 const I_ATTRIBUTES: usize = 63;
 const I_VERTEX_BUFFER: usize = 64;
+const I_PIECE_QUADS: usize = 69;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Key {
@@ -85,6 +86,7 @@ pub struct Terrain {
     pub reused_fbo: bool,
     streams: [GLuint; 4],
     stream_indices: Vec<u32>,
+    flush_quads: usize,
     counts: Vec<i32>,
     offsets: Vec<*const c_void>,
     bases: Vec<i32>,
@@ -138,6 +140,7 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
         reused_fbo: false,
         streams,
         stream_indices: Vec::new(),
+        flush_quads: std::env::var("THORIUM_FLUSH_QUADS").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
         counts: Vec::new(),
         offsets: Vec::new(),
         bases: Vec::new(),
@@ -479,7 +482,20 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
             if n > 0 {
                 (gl.glBindBuffer)(ELEMENT_ARRAY_BUFFER, t.streams[kind]);
                 (gl.glBufferData)(ELEMENT_ARRAY_BUFFER, (n * 4) as isize, t.stream_indices.as_ptr() as *const c_void, STREAM_DRAW);
-                (gl.glDrawElements)(TRIANGLES, n as i32, UNSIGNED_INT, std::ptr::null());
+                // Pieces, each handed to the driver at once: a renderer that works on the processor can draw one
+                // piece while this thread prepares the next (one big draw keeps it idle until the end).
+                let piece = if t.flush_quads > 0 { t.flush_quads } else { p[I_PIECE_QUADS].max(0) as usize } * 6;
+                if piece > 0 {
+                    let mut at = 0usize;
+                    while at < n {
+                        let count = piece.min(n - at);
+                        (gl.glDrawElements)(TRIANGLES, count as i32, UNSIGNED_INT, (at * 4) as *const c_void);
+                        (gl.glFlush)();
+                        at += count;
+                    }
+                } else {
+                    (gl.glDrawElements)(TRIANGLES, n as i32, UNSIGNED_INT, std::ptr::null());
+                }
             }
             draw_ms += ms_since(td);
             continue;

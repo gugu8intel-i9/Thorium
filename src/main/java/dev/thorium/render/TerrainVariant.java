@@ -2,31 +2,40 @@ package dev.thorium.render;
 
 import java.util.Locale;
 
-public record TerrainVariant(int mergeGap, boolean dummyAttribute, int sampling, boolean regions, int flat, int merge) {
-   public static final TerrainVariant DEFAULT = new TerrainVariant(256, false, 0, false, -1, -1);
+public record TerrainVariant(int mergeGap, boolean dummyAttribute, int sampling, boolean regions, int flat, int merge, int pieces) {
+   public static final TerrainVariant DEFAULT = new TerrainVariant(256, false, 0, false, -1, -1, -1);
 
    public TerrainVariant withMergeGap(int value) {
-      return new TerrainVariant(value, this.dummyAttribute, this.sampling, this.regions, this.flat, this.merge);
+      return new TerrainVariant(value, this.dummyAttribute, this.sampling, this.regions, this.flat, this.merge, this.pieces);
    }
 
    public TerrainVariant withDummyAttribute(boolean value) {
-      return new TerrainVariant(this.mergeGap, value, this.sampling, this.regions, this.flat, this.merge);
+      return new TerrainVariant(this.mergeGap, value, this.sampling, this.regions, this.flat, this.merge, this.pieces);
    }
 
    public TerrainVariant withSampling(int value) {
-      return new TerrainVariant(this.mergeGap, this.dummyAttribute, value, this.regions, this.flat, this.merge);
+      return new TerrainVariant(this.mergeGap, this.dummyAttribute, value, this.regions, this.flat, this.merge, this.pieces);
    }
 
    public TerrainVariant withRegions(boolean value) {
-      return new TerrainVariant(this.mergeGap, this.dummyAttribute, this.sampling, value, this.flat, this.merge);
+      return new TerrainVariant(this.mergeGap, this.dummyAttribute, this.sampling, value, this.flat, this.merge, this.pieces);
    }
 
    public TerrainVariant withFlat(boolean value) {
-      return new TerrainVariant(this.mergeGap, this.dummyAttribute, this.sampling, this.regions, value ? 1 : 0, this.merge);
+      return new TerrainVariant(this.mergeGap, this.dummyAttribute, this.sampling, this.regions, value ? 1 : 0, this.merge, this.pieces);
    }
 
    public TerrainVariant withMerge(boolean value) {
-      return new TerrainVariant(this.mergeGap, this.dummyAttribute, this.sampling, this.regions, this.flat, value ? 1 : 0);
+      return new TerrainVariant(this.mergeGap, this.dummyAttribute, this.sampling, this.regions, this.flat, value ? 1 : 0, this.pieces);
+   }
+
+   public TerrainVariant withPieces(boolean value) {
+      return new TerrainVariant(this.mergeGap, this.dummyAttribute, this.sampling, this.regions, this.flat, this.merge, value ? 1 : 0);
+   }
+
+   /** macOS path: draw each kind in pieces, each handed to the driver at once (unset: only for software renderers). */
+   public boolean piecesFor(boolean softwareRenderer) {
+      return this.pieces < 0 ? softwareRenderer : this.pieces == 1;
    }
 
    public boolean mergeFor(TerrainPipeline.Tier tier) {
@@ -47,7 +56,8 @@ public record TerrainVariant(int mergeGap, boolean dummyAttribute, int sampling,
          + " reg"
          + (this.regions ? 1 : 0)
          + (this.flat < 0 ? "" : " flat" + this.flat)
-         + (this.merge < 0 ? "" : " merge" + this.merge);
+         + (this.merge < 0 ? "" : " merge" + this.merge)
+         + (this.pieces < 0 ? "" : " pieces" + this.pieces);
    }
 
    public static TerrainVariant decode(String text) {
@@ -66,6 +76,8 @@ public record TerrainVariant(int mergeGap, boolean dummyAttribute, int sampling,
                   v = v.withRegions(part.endsWith("1"));
                } else if (part.startsWith("merge")) {
                   v = v.withMerge(part.endsWith("1"));
+               } else if (part.startsWith("pieces")) {
+                  v = v.withPieces(part.endsWith("1"));
                } else if (part.startsWith("flat")) {
                   v = v.withFlat(part.endsWith("1"));
                }
@@ -91,7 +103,8 @@ public record TerrainVariant(int mergeGap, boolean dummyAttribute, int sampling,
       };
       String draws = this.flat == 1 ? "flat draws" : (this.flat == 0 ? "per-range draws, " : "") + merge;
       String faces = this.merge == 0 ? "single faces, " : (this.merge == 1 ? "merged faces, " : "");
-      return faces + draws + ", " + (this.regions ? "regions" : "one batch") + ", " + sample + (this.dummyAttribute ? ", vertex array on" : "");
+      String pieces = this.pieces == 1 ? ", in pieces" : (this.pieces == 0 ? ", whole" : "");
+      return faces + draws + pieces + ", " + (this.regions ? "regions" : "one batch") + ", " + sample + (this.dummyAttribute ? ", vertex array on" : "");
    }
 
    @Override

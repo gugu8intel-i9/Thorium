@@ -79,6 +79,19 @@ public final class GpuProfiler implements ProfilerFiller {
       mark(current());
    }
 
+   /** Set by the terrain pipeline when it draws in pieces: then each part of the frame is handed over too. */
+   public static volatile boolean flushBetweenParts;
+
+   /** Software renderers draw a batch only once it is handed over; handing it over per part of the frame keeps them busy. */
+   private static void flushQueued() {
+      if (flushBetweenParts && ready) {
+         Gpu gpu = Gpu.get();
+         if (gpu != null) {
+            gpu.flush();
+         }
+      }
+   }
+
    public static void beginFrame() {
       Gpu gpu = Gpu.get();
       if (gpu != null) {
@@ -211,6 +224,7 @@ public final class GpuProfiler implements ProfilerFiller {
       this.depth++;
       if (own != parent) {
          mark(own);
+         flushQueued();
       }
    }
 

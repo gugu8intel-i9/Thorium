@@ -29,6 +29,7 @@ public final class Gpu {
    private final MethodHandle cpuTimings;
    private final MemorySegment timingsOut = Arena.global().allocate(ValueLayout.JAVA_DOUBLE, 5L);
    private final MethodHandle profilerMark;
+   private final MethodHandle flush;
    private final MethodHandle arenaCreate;
    private final MethodHandle arenaBuffer;
    private final MethodHandle arenaTexture;
@@ -74,6 +75,7 @@ public final class Gpu {
          this.cpuTimings = linker.downcallHandle(find(lookup, "thorium_gpu_cpu_timings"), FunctionDescriptor.ofVoid(ADDR));
          this.profilerBegin = linker.downcallHandle(find(lookup, "thorium_gpu_profiler_begin_frame"), FunctionDescriptor.of(INT, ADDR));
          this.profilerMark = linker.downcallHandle(find(lookup, "thorium_gpu_profiler_mark"), FunctionDescriptor.ofVoid(INT));
+         this.flush = linker.downcallHandle(find(lookup, "thorium_gpu_flush"), FunctionDescriptor.ofVoid());
          this.arenaCreate = linker.downcallHandle(find(lookup, "thorium_arena_create"), FunctionDescriptor.of(INT, LONG, INT));
          this.arenaBuffer = linker.downcallHandle(find(lookup, "thorium_arena_buffer"), FunctionDescriptor.of(INT, INT));
          this.arenaTexture = linker.downcallHandle(find(lookup, "thorium_arena_texture"), FunctionDescriptor.of(INT, INT));
@@ -174,6 +176,14 @@ public final class Gpu {
          MemorySegment.copy(this.timingsOut, ValueLayout.JAVA_DOUBLE, 0L, out, 0, 5);
       } catch (Throwable var3) {
          throw fail(var3);
+      }
+   }
+
+   public void flush() {
+      try {
+         this.flush.invokeExact();
+      } catch (Throwable var2) {
+         throw fail(var2);
       }
    }
 

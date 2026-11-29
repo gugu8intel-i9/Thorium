@@ -18,6 +18,6 @@ if [ "$5" = "mac" ]; then
 fi
 Xvfb :99 -screen 0 1920x1080x24 +extension GLX > /dev/null 2>&1 &
 export DISPLAY=:99
-timeout $(( $3 + $4 + 400 )) ./gradlew --no-daemon runClient -PquickPlay=benchworld -PwindowSize=${WIN:-1920x1080} -PjvmExtra="-Dbench.warmup=$3,-Dbench.seconds=$4,-Dbench.gpu=true${EXTRA:+,$EXTRA}" > run/$1.log 2>&1
+timeout $(( $3 + $4 + 400 )) ./gradlew --no-daemon runClient -PquickPlay=benchworld -PwindowSize=${WIN:-1920x1080} -PjvmExtra="-Dbench.warmup=$3,-Dbench.seconds=$4,-Dbench.gpu=${GPUQ:-true}${EXTRA:+,$EXTRA}" > run/$1.log 2>&1
 grep -a "\[bench\] RESULT\|\[bench\] GPU" run/$1.log | tail -2 | sed "s/^/$1: /"
 pkill Xvfb

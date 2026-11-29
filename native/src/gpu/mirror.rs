@@ -18,7 +18,6 @@ fn canonical(dir: usize, p: [f32; 3]) -> [f32; 2] {
     }
 }
 
-#[allow(dead_code)]
 fn sprite_transform(t: u32, f: [f32; 2]) -> [f32; 2] {
     match t {
         0 => f,
@@ -95,7 +94,9 @@ pub fn convert(kind: i32, src: &[u32], units: usize, origin: [i32; 4], materials
             let ao = AO[((a[1] >> (24 + 2 * corner)) & 3) as usize];
             let color = 0xFF00_0000 | byte(rgb[0] * ao) << 16 | byte(rgb[1] * ao) << 8 | byte(rgb[2] * ao);
             let f = canonical(dir, [(local[0] - block[0]) as f32, (local[1] - block[1]) as f32, (local[2] - block[2]) as f32]);
-            let (fu, fv) = (f[0] as i32, f[1] as i32);
+            // The sprite's rotation is applied here, once, instead of in the shader for every corner.
+            let st = sprite_transform(transform, f);
+            let (fu, fv) = (st[0].round() as i32, st[1].round() as i32);
             out.push(local[0] as u32 | (local[1] as u32) << 5 | (local[2] as u32) << 10 | light << 16);
             out.push(color);
             out.push((fu as u8) as u32 | ((fv as u8) as u32) << 8 | transform << 16);
