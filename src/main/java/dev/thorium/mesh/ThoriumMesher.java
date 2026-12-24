@@ -362,7 +362,8 @@ public final class ThoriumMesher {
             c.add(visible);
             c.add(variant.first);
             c.add(variant.quadCount);
-            c.add((flags & 32) != 0 ? 1 : 0);
+            // Far chunks draw leaves solid: only their outer layer is kept, and holes in it would show the sky.
+            c.add((flags & 32) != 0 || s.lod && state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock ? 1 : 0);
             c.add(Float.floatToRawIntBits((float)offset.x));
             c.add(Float.floatToRawIntBits((float)offset.y));
             c.add(Float.floatToRawIntBits((float)offset.z));

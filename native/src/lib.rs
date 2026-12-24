@@ -532,7 +532,7 @@ pub unsafe extern "C" fn thorium_terrain_render(
 ) -> i32 {
     guard(-1, || {
         let Some(g) = gpu::get() else { return -1 };
-        gpu::terrain::render(g, sl(ints, 70), sl(floats, 20), commands, command_ints, sl(segments, segment_count.max(0) as usize))
+        gpu::terrain::render(g, sl(ints, 71), sl(floats, 20), commands, command_ints, sl(segments, segment_count.max(0) as usize))
     })
 }
 

@@ -69,14 +69,15 @@ public final class TerrainPipeline {
    private static final int I_ATTRIBUTES = 63;
    private static final int I_VERTEX_BUFFER = 64;
    private static final int I_PIECE_QUADS = 69;
-   private static final int INTS = 70;
+   private static final int I_SKY = 70;
+   private static final int INTS = 71;
    private static final int F_VIEW = 0;
    private static final int F_CAMERA_FRAC = 16;
    private static final int F_FADE = 19;
    private static final int FLOATS = 20;
    private final TerrainStorage storage;
    private final Gpu gpu = Gpu.require();
-   private final MemorySegment ints = Gpu.ints(70);
+   private final MemorySegment ints = Gpu.ints(71);
    /** Mesa's llvmpipe and the like: the drawing runs on the processor. */
    private final boolean softwareRenderer;
    private boolean sizeLogged;
@@ -343,7 +344,7 @@ public final class TerrainPipeline {
       int count = 0;
 
       for (ThoriumSection section : visible) {
-         if (section.hasGeometry() && !occluded.test(section)) {
+         if (section.hasGeometry() && !occluded.test(section) && !this.lostInFog(section, camera)) {
             this.drawable[count++] = section;
          }
       }
@@ -512,6 +513,23 @@ public final class TerrainPipeline {
       }
    }
 
+   private float fogEdge = Float.MAX_VALUE;
+   private float fogEnvironment = Float.MAX_VALUE;
+
+   /** Where fog is complete. Past it a pixel is exactly the sky behind it, so nothing there needs drawing. */
+   public void setFogEnds(float edge, float environment) {
+      this.fogEdge = edge;
+      this.fogEnvironment = environment;
+   }
+
+   private boolean lostInFog(ThoriumSection s, Vec3 camera) {
+      double x = Math.max(Math.max(s.minBlockX() - camera.x, camera.x - s.minBlockX() - 16), 0.0);
+      double y = Math.max(Math.max(s.minBlockY() - camera.y, camera.y - s.minBlockY() - 16), 0.0);
+      double z = Math.max(Math.max(s.minBlockZ() - camera.z, camera.z - s.minBlockZ() - 16), 0.0);
+      double flat = Math.sqrt(x * x + z * z);
+      return Math.max(flat, y) > this.fogEdge || Math.sqrt(flat * flat + y * y) > this.fogEnvironment;
+   }
+
    static double distanceSq(ThoriumSection s, Vec3 camera) {
       double x = camera.x - (s.minBlockX() + 8);
       double y = camera.y - (s.minBlockY() + 8);
@@ -557,7 +575,7 @@ public final class TerrainPipeline {
 
    private static final String DEBUG_SKIP = System.getProperty("thorium.debugSkip", "");
 
-   public boolean render(GpuTexture colorTexture, GpuTexture depthTexture, int width, int height, boolean translucent) {
+   public boolean render(GpuTexture colorTexture, GpuTexture depthTexture, int width, int height, int sky, boolean translucent) {
       if (!DEBUG_SKIP.isEmpty() && (DEBUG_SKIP.equals("all") || DEBUG_SKIP.equals(translucent ? "translucent" : "opaque"))) {
          return this.prepared;
       }
@@ -610,6 +628,7 @@ public final class TerrainPipeline {
             set(p, 62, GreedyMerger.mergeFaces() || ThoriumConfig.get().lodDistance > 0 ? 0 : 1);
             boolean pieces = this.tier == TerrainPipeline.Tier.C && this.variant.piecesFor(this.softwareRenderer);
             set(p, 69, pieces ? 4096 : 0);
+            set(p, 70, sky);
             GpuProfiler.flushBetweenParts = pieces;
             GpuArena[] vertices = this.storage.vertices;
             set(p, 63, vertices != null ? 1 : 0);

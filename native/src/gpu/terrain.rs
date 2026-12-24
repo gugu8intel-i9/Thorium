@@ -12,7 +12,7 @@ use std::time::Instant;
 const SHARED_QUADS: usize = 65536;
 const FOG_BINDING: u32 = 10;
 const PROJECTION_BINDING: u32 = 11;
-const UNITS: usize = 5;
+const UNITS: usize = 6;
 
 // Indices into the ints block (TerrainPipeline.java).
 const I_TRANSLUCENT: usize = 0;
@@ -45,6 +45,7 @@ const I_UNIT_FACES: usize = 62;
 const I_ATTRIBUTES: usize = 63;
 const I_VERTEX_BUFFER: usize = 64;
 const I_PIECE_QUADS: usize = 69;
+const I_SKY: usize = 70;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Key {
@@ -54,6 +55,7 @@ struct Key {
     unit_faces: bool,
     fast: bool,
     sample_lod: bool,
+    sky_fog: bool,
 }
 
 struct Program {
@@ -147,7 +149,7 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
     });
     // Build the common programs now so a broken driver shows up at start, not mid-frame.
     for stage in [0u8, 1, 2, 3] {
-        if program(g, Key { stage, cutout: 0, two_sided: false, unit_faces: false, fast: true, sample_lod: false }).is_none() {
+        if program(g, Key { stage, cutout: 0, two_sided: false, unit_faces: false, fast: true, sample_lod: false, sky_fog: false }).is_none() {
             return -1;
         }
     }
@@ -194,6 +196,9 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
         if key.sample_lod {
             defines.push_str("#define SAMPLE_LOD\n");
         }
+        if key.sky_fog {
+            defines.push_str("#define SKY_FOG\n");
+        }
         let body = match key.stage {
             0 => shaders::GRID_VSH,
             1 => shaders::FREE_VSH,
@@ -218,7 +223,7 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
             Some(id) => {
                 let gl = &g.gl;
                 (gl.glUseProgram)(id);
-                for (n, unit) in [("uAtlas", 0), ("uLightmap", 1), ("uQuads", 2), ("uPageTable", 3), ("uMaterials", 4)] {
+                for (n, unit) in [("uAtlas", 0), ("uLightmap", 1), ("uQuads", 2), ("uPageTable", 3), ("uMaterials", 4), ("uSky", 5)] {
                     let loc = g.uniform(id, n);
                     if loc >= 0 {
                         (gl.glUniform1i)(loc, unit);
@@ -297,7 +302,7 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
                 (false, true) => 0,
                 (false, false) => 1,
             };
-            (kind, Key { stage, cutout, two_sided: tier_c && kind == 4, unit_faces: unit_faces && (stage == 0 || stage == 3), fast, sample_lod: p[I_SAMPLE_MODE] == 1 })
+            (kind, Key { stage, cutout, two_sided: tier_c && kind == 4, unit_faces: unit_faces && (stage == 0 || stage == 3), fast, sample_lod: p[I_SAMPLE_MODE] == 1, sky_fog: p[I_SKY] > 0 })
         })
         .collect();
     for &(_, k) in &keys {
@@ -378,6 +383,11 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
     }
     (gl.glActiveTexture)(TEXTURE0 + 4);
     (gl.glBindTexture)(TEXTURE_BUFFER, p[I_MATERIALS] as u32);
+    if p[I_SKY] > 0 {
+        (gl.glActiveTexture)(TEXTURE0 + 5);
+        (gl.glBindTexture)(TEXTURE_2D, p[I_SKY] as u32);
+        (gl.glBindSampler)(5, t.sampler_lightmap); // no mip levels: keeps the texture complete for texelFetch
+    }
 
     if tier_c {
         (gl.glBindVertexArray)(t.vao_attr);

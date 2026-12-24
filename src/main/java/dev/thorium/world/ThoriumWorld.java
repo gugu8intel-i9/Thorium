@@ -226,10 +226,11 @@ public final class ThoriumWorld {
       }
    }
 
-   public boolean render(RenderTarget target, boolean translucent) {
+   /** {@code sky}: GL name of the sky picture terrain fades into (26.4's improved fog), or 0 for plain fog. */
+   public boolean render(RenderTarget target, int sky, boolean translucent) {
       ProfilerFiller profiler = Profiler.get();
       profiler.push(translucent ? "thorium_draw_translucent" : "thorium_draw_opaque");
-      boolean drawn = this.pipeline != null && this.manager != null && this.pipeline.render(target.getColorTexture(), target.getDepthTexture(), target.width, target.height, translucent);
+      boolean drawn = this.pipeline != null && this.manager != null && this.pipeline.render(target.getColorTexture(), target.getDepthTexture(), target.width, target.height, sky, translucent);
       profiler.pop();
       return drawn;
    }

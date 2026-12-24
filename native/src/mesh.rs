@@ -422,8 +422,7 @@ impl Kernel {
             cz = pz + DZ[dir];
         }
         if aligned {
-            // Far chunks: one light value per face, so neighbouring faces can merge.
-            self.corner_lighting(inp, dir, cx, cy, cz, qf & 2 != 0 && !self.lod);
+            self.corner_lighting(inp, dir, cx, cy, cz, qf & 2 != 0);
         } else {
             let flat = flat_light(inp.light[gidx(px, py, pz)] as i32);
             self.corner_light = [flat; 4];
@@ -458,6 +457,9 @@ impl Kernel {
         let ua = axis_of(&U[dir]);
         let va = axis_of(&V[dir]);
         let (bx, by, bz) = (px - 1, py - 1, pz - 1);
+        if self.lod {
+            self.average_corners();
+        }
         let light0 = self.corner_light[0];
         let ao0 = self.corner_ao[0];
         let mut uniform = true;
@@ -526,6 +528,18 @@ impl Kernel {
                 fc & 2 != 0,
             );
         }
+    }
+
+    /// Far chunks: the four corners' light and shading averaged over the face, so neighbouring faces can merge while
+    /// tree tops and slopes stay as dark as they are up close.
+    fn average_corners(&mut self) {
+        let block: i32 = self.corner_light.iter().map(|l| l & 0xFF).sum();
+        let sky: i32 = self.corner_light.iter().map(|l| l >> 8 & 0xFF).sum();
+        let step = |sum: i32| ((sum + 16) / 32 * 8).min(240);
+        self.corner_light = [step(block) | step(sky) << 8; 4];
+        let mean = self.corner_ao.iter().map(|&a| AO_BRIGHTNESS[a as usize]).sum::<f32>() * 0.25;
+        let near = (0..4).min_by(|&a, &b| (AO_BRIGHTNESS[a] - mean).abs().total_cmp(&(AO_BRIGHTNESS[b] - mean).abs()));
+        self.corner_ao = [near.unwrap_or(3) as i32; 4];
     }
 
     fn component(&self, k: usize, a: usize) -> f32 {

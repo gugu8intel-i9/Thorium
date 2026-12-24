@@ -30,7 +30,8 @@ public class ChunkSectionsToRenderMixin {
    )
    private void thorium$renderGroup(ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures fog, boolean wireframe, boolean waterMask, CallbackInfo ci) {
       if (ThoriumWorld.INSTANCE.isActive()) {
-         ThoriumWorld.INSTANCE.render(net.minecraft.client.Minecraft.getInstance().gameRenderer.mainRenderTarget(), group == ChunkSectionLayerGroup.TRANSLUCENT);
+         ThoriumWorld.INSTANCE.render(net.minecraft.client.Minecraft.getInstance().gameRenderer.mainRenderTarget(),
+            fog == null ? 0 : Math.max(dev.thorium.gpu.GlIds.texture(fog.skyView().texture()), 0), group == ChunkSectionLayerGroup.TRANSLUCENT);
          thorium$afterGroup(group);
          ci.cancel();
       }

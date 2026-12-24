@@ -3,8 +3,10 @@ package dev.thorium.world;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
-/** The biomes of a size x size square of blocks at one height (26.4 no longer exposes the zoomed biome lookup). */
+/** The biomes of a size x size square of blocks at one height. Since 26.4 chunks store one biome per block. */
 final class ColumnBiomes {
    private ColumnBiomes() {
    }
@@ -12,9 +14,14 @@ final class ColumnBiomes {
    @SuppressWarnings("unchecked")
    static Holder<Biome>[] square(LevelReader level, int x0, int y, int z0, int size) {
       Holder<Biome>[] out = new Holder[size * size];
-      for (int z = 0; z < size; z++) {
-         for (int x = 0; x < size; x++) {
-            out[z * size + x] = level.getBiome(x0 + x, y, z0 + z);
+      for (int cz = z0 >> 4; cz <= z0 + size - 1 >> 4; cz++) {
+         for (int cx = x0 >> 4; cx <= x0 + size - 1 >> 4; cx++) {
+            ChunkAccess chunk = level.getChunk(cx, cz, ChunkStatus.BIOMES, false);
+            for (int z = Math.max(z0, cz << 4); z < Math.min(z0 + size, cz + 1 << 4); z++) {
+               for (int x = Math.max(x0, cx << 4); x < Math.min(x0 + size, cx + 1 << 4); x++) {
+                  out[(z - z0) * size + x - x0] = chunk != null ? chunk.getBiome(x, y, z) : level.getUncachedBiome(x, y, z);
+               }
+            }
          }
       }
       return out;

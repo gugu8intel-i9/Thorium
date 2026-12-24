@@ -21,7 +21,7 @@ layout(std140) uniform Fog {
 };
 
 vec4 sampleLightmap(ivec2 uv) {
-    return texture(uLightmap, clamp((vec2(uv) / 256.0) + 0.5 / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0)));
+    return texture(uLightmap, clamp((vec2(uv) / 255.0) + 0.5 / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0)));
 }
 
 vec4 unpackArgb(uint c) {
@@ -76,19 +76,27 @@ vec2 spriteTransform(int t, vec2 f) {
 float vertexFog(float d, float start, float end) {
     return clamp((d - start) / max(end - start, 1e-4), 0.0, 1.0);
 }
-
-// Fog worked out per corner (faces are at most one block across unless merged, so this matches per-pixel fog).
-float fogFactor(vec3 pos) {
-    return max(vertexFog(length(pos), FogEnvironmentalStart, FogEnvironmentalEnd),
-               vertexFog(max(length(pos.xz), abs(pos.y)), FogRenderDistanceStart, FogRenderDistanceEnd));
-}
 #endif
 
 float sectionVisibility(int fadeStart);
 
 #ifdef THORIUM_VERTEX
+#ifdef SKY_FOG
+out float vBack;
+#endif
+
+// How much of the surface colour survives fade-in and fog. With SKY_FOG, vBack is the share of the sky picture
+// behind the pixel, and fog colour fills the rest (26.4's improved fog, solved for the three weights).
 float fogKeep(vec3 pos, int fadeStart) {
-    return sectionVisibility(fadeStart) * (1.0 - fogFactor(pos) * FogColor.a);
+    float distance = length(pos);
+    float visible = mix(1.0, sectionVisibility(fadeStart), clamp((distance - 16.0) / 16.0, 0.0, 1.0));
+    float environment = vertexFog(distance, FogEnvironmentalStart, FogEnvironmentalEnd);
+    float edge = vertexFog(max(length(pos.xz), abs(pos.y)), FogRenderDistanceStart, FogRenderDistanceEnd);
+    float fog = max(environment, edge);
+#ifdef SKY_FOG
+    vBack = 1.0 - visible + visible * fog * max(smoothstep(0.9, 1.0, environment), edge);
+#endif
+    return visible * (1.0 - fog);
 }
 #endif
 
@@ -148,6 +156,9 @@ void main() {
         vSprite = vec4(0.0);
 #endif
         vFog = 1.0;
+#ifdef SKY_FOG
+        vBack = 0.0;
+#endif
         return;
     }
     if (((h >> 26) & 1u) != 0u) {
@@ -200,6 +211,9 @@ void main() {
         vUv = vec2(0.0);
         vColor = vec4(0.0);
         vFog = 1.0;
+#ifdef SKY_FOG
+        vBack = 0.0;
+#endif
         return;
     }
     uvec4 v = texelFetch(uQuads, vid);
@@ -274,6 +288,10 @@ in vec2 vUv;
 #endif
 in vec4 vColor;
 in float vFog;
+#ifdef SKY_FOG
+uniform sampler2D uSky;
+in float vBack;
+#endif
 
 out vec4 fragColor;
 #ifdef ATTR_TWO_SIDED
@@ -367,7 +385,15 @@ void main() {
     }
 #endif
     // vFog: how much of the surface colour survives fade-in and fog (worked out per corner).
+#ifdef SKY_FOG
+    vec3 rgb = color.rgb * vFog + FogColor.rgb * max(1.0 - vFog - vBack, 0.0);
+    if (vBack > 0.001) {
+        rgb += texelFetch(uSky, ivec2(gl_FragCoord.xy), 0).rgb * vBack;
+    }
+    fragColor = vec4(rgb, color.a);
+#else
     fragColor = vec4(mix(FogColor.rgb, color.rgb, vFog), color.a);
+#endif
 }
 "#;
 

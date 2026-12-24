@@ -61,10 +61,12 @@ public abstract class LevelRendererMixin {
       CallbackInfo ci
    ) {
       HiZ.INSTANCE.beginFrame(cameraState);
-      if (ThoriumWorld.INSTANCE.isActive() && dev.thorium.config.ThoriumConfig.get().classicFog) {
-         // Thorium's terrain shades classic fog, so 26.4's improved fog (the sky drawn into its own screen-sized
-         // buffer, then blended back in) would cost two full-screen passes for nothing: draw the sky the classic way.
-         this.optionsRenderState.improvedFog = false;
+      if (ThoriumWorld.INSTANCE.isActive() && ThoriumWorld.INSTANCE.pipeline() != null) {
+         // Only with improved fog does complete fog equal the sky behind it.
+         boolean sky = this.optionsRenderState.improvedFog;
+         ThoriumWorld.INSTANCE.pipeline().setFogEnds(
+            sky ? cameraState.fogData.renderDistanceEnd : Float.MAX_VALUE, sky ? cameraState.fogData.environmentalEnd : Float.MAX_VALUE
+         );
       }
       if (ThoriumWorld.INSTANCE.isActive()) {
          FrameProfiler.begin(3);

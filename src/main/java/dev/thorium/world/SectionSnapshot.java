@@ -186,26 +186,15 @@ public final class SectionSnapshot implements BlockAndTintGetter {
       Object known = this.uniform[py];
       if (known == null) {
          int dist = (Integer)Minecraft.getInstance().options.biomeBlendRadius().get();
-         int y = this.originY() - 1 + py;
-         int qx0 = this.originX() - 1 - dist - 2 >> 2;
-         int qx1 = (this.originX() + 18 - 2 + dist - 2 >> 2) + 1;
-         int qz0 = this.originZ() - 1 - dist - 2 >> 2;
-         int qz1 = (this.originZ() + 18 - 2 + dist - 2 >> 2) + 1;
-         int qy0 = y - 2 >> 2;
          Object biome = null;
 
-         label48:
-         for (int qy = qy0; qy <= qy0 + 1; qy++) {
-            for (int qz = qz0; qz <= qz1; qz++) {
-               for (int qx = qx0; qx <= qx1; qx++) {
-                  Object b = this.level.getUncachedBiome(qx << 2, qy << 2, qz << 2);
-                  if (biome == null) {
-                     biome = b;
-                  } else if (b != biome) {
-                     biome = MIXED;
-                     break label48;
-                  }
-               }
+         // Every biome the blur can reach from this layer (26.4: the level's own uncached lookup only knows plains).
+         for (Object b : ColumnBiomes.square(this.level, this.originX() - 1 - dist, this.originY() - 1 + py, this.originZ() - 1 - dist, 18 + 2 * dist)) {
+            if (biome == null) {
+               biome = b;
+            } else if (b != biome) {
+               biome = MIXED;
+               break;
             }
          }
 
