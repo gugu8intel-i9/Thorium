@@ -4,12 +4,19 @@ plugins {
 
 base.archivesName = 'thorium'
 
+repositories {
+	exclusiveContent {
+		forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+		filter { includeGroup 'maven.modrinth' }
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	// Sodium's config API, for the Thorium page in Sodium's settings (only used when Sodium is installed).
-	compileOnly files('libs/sodium-0.9.2.jar')
+	compileOnly "maven.modrinth:sodium:${project.sodium_version}"
 }
 
 processResources {
