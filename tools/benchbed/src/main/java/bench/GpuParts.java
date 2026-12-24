@@ -28,7 +28,24 @@ public final class GpuParts implements ProfilerFiller {
 	private boolean active;
 	private final int[] stack = new int[128];
 	private int depth;
-	private final double[] sums = new double[NAMES.length];
+	private double[] sums = new double[64];
+	private final java.util.List<String> names = new java.util.ArrayList<>(java.util.List.of(NAMES));
+	private final java.util.Map<String, Integer> dynamic = new java.util.HashMap<>();
+
+	/** Frame-graph pass names get their own labels. */
+	public void pushPass(String name) {
+		Integer id = this.dynamic.get(name);
+		if (id == null) {
+			id = this.names.size();
+			this.names.add("pass " + name);
+			this.dynamic.put(name, id);
+			if (id >= this.sums.length) this.sums = java.util.Arrays.copyOf(this.sums, id * 2);
+		}
+		int parent = this.current();
+		if (this.depth < this.stack.length) this.stack[this.depth] = id;
+		this.depth++;
+		if (id != parent) this.mark(id);
+	}
 	private int frames;
 	private boolean collecting;
 
@@ -39,12 +56,12 @@ public final class GpuParts implements ProfilerFiller {
 	public String report() {
 		StringBuilder b = new StringBuilder("[bench] GPU ms/frame over " + this.frames + " frames:");
 		double total = 0;
-		for (int i = 0; i < NAMES.length; i++) {
+		for (int i = 0; i < this.names.size(); i++) {
 			total += this.sums[i];
 		}
 		b.append(String.format(Locale.ROOT, " total %.2f", total / Math.max(1, this.frames)));
-		for (int i = 0; i < NAMES.length; i++) {
-			b.append(String.format(Locale.ROOT, ", %s %.2f", NAMES[i], this.sums[i] / Math.max(1, this.frames)));
+		for (int i = 0; i < this.names.size(); i++) {
+			b.append(String.format(Locale.ROOT, ", %s %.2f", this.names.get(i), this.sums[i] / Math.max(1, this.frames)));
 		}
 		return b.toString();
 	}

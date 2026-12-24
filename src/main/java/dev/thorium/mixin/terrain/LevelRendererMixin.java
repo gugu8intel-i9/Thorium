@@ -41,6 +41,9 @@ public abstract class LevelRendererMixin {
    @Shadow
    @Final
    private LevelRenderState levelRenderState;
+   @Shadow
+   @Final
+   private net.minecraft.client.renderer.state.OptionsRenderState optionsRenderState;
 
    @Shadow
    public abstract CloudRenderer cloudRenderer();
@@ -58,6 +61,11 @@ public abstract class LevelRendererMixin {
       CallbackInfo ci
    ) {
       HiZ.INSTANCE.beginFrame(cameraState);
+      if (ThoriumWorld.INSTANCE.isActive() && dev.thorium.config.ThoriumConfig.get().classicFog) {
+         // Thorium's terrain shades classic fog, so 26.4's improved fog (the sky drawn into its own screen-sized
+         // buffer, then blended back in) would cost two full-screen passes for nothing: draw the sky the classic way.
+         this.optionsRenderState.improvedFog = false;
+      }
       if (ThoriumWorld.INSTANCE.isActive()) {
          FrameProfiler.begin(3);
          ThoriumWorld.INSTANCE.beginFrame(cameraState, this.levelRenderState.chunkLoadingRenderState);

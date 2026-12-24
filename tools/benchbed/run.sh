@@ -16,6 +16,7 @@ if [ "$5" = "mac" ]; then
   export MESA_GL_VERSION_OVERRIDE=4.1 MESA_GLSL_VERSION_OVERRIDE=410
   export MESA_EXTENSION_OVERRIDE="-GL_ARB_shader_draw_parameters -GL_ARB_multi_draw_indirect -GL_ARB_base_instance -GL_ARB_indirect_parameters -GL_ARB_compute_shader -GL_ARB_shader_storage_buffer_object -GL_ARB_shader_image_load_store -GL_ARB_clip_control -GL_ARB_direct_state_access -GL_ARB_buffer_storage -GL_KHR_no_error"
 fi
+export SDL_VIDEO_FORCE_EGL=${FORCE_EGL:-1} SDL_VIDEO_X11_FORCE_EGL=${FORCE_EGL:-1}
 Xvfb :99 -screen 0 1920x1080x24 +extension GLX > /dev/null 2>&1 &
 export DISPLAY=:99
 timeout $(( $3 + $4 + 400 )) ./gradlew --no-daemon runClient -PquickPlay=benchworld -PwindowSize=${WIN:-1920x1080} -PjvmExtra="-Dbench.warmup=$3,-Dbench.seconds=$4,-Dbench.gpu=${GPUQ:-true}${EXTRA:+,$EXTRA}" > run/$1.log 2>&1

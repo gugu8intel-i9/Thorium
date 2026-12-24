@@ -79,6 +79,7 @@ public final class TerrainPipeline {
    private final MemorySegment ints = Gpu.ints(70);
    /** Mesa's llvmpipe and the like: the drawing runs on the processor. */
    private final boolean softwareRenderer;
+   private boolean sizeLogged;
    private final MemorySegment floats = Gpu.floats(20);
    private MemorySegment segmentMemory = Gpu.ints(256);
    private IntBuffer commands = MemoryUtil.memAllocInt(327680);
@@ -559,6 +560,10 @@ public final class TerrainPipeline {
    public boolean render(GpuTexture colorTexture, GpuTexture depthTexture, int width, int height, boolean translucent) {
       if (!DEBUG_SKIP.isEmpty() && (DEBUG_SKIP.equals("all") || DEBUG_SKIP.equals(translucent ? "translucent" : "opaque"))) {
          return this.prepared;
+      }
+      if (!this.sizeLogged) {
+         this.sizeLogged = true;
+         Thorium.LOGGER.info("Thorium draws terrain into a {}x{} target", width, height);
       }
       int color = GlIds.texture(colorTexture);
       int depth = GlIds.texture(depthTexture);
