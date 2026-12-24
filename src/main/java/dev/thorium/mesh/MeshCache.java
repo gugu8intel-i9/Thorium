@@ -37,7 +37,9 @@ public final class MeshCache {
          if (entry != null && entry.hash == hash) {
             this.hits++;
             ByteBuffer data = entry.data;
-            return decode(data);
+            ThoriumMesh mesh = decode(data);
+            mesh.animated = entry.animated;
+            return mesh;
          } else {
             this.misses++;
             return null;
@@ -51,7 +53,7 @@ public final class MeshCache {
          MemoryUtil.memFree(data);
       } else {
          synchronized (this) {
-            MeshCache.Entry old = this.entries.put(key, new MeshCache.Entry(hash, data));
+            MeshCache.Entry old = this.entries.put(key, new MeshCache.Entry(hash, data, mesh.animated));
             if (old != null) {
                this.usedBytes = this.usedBytes - old.data.capacity();
                MemoryUtil.memFree(old.data);
@@ -159,6 +161,6 @@ public final class MeshCache {
       return mesh;
    }
 
-   private record Entry(long hash, ByteBuffer data) {
+   private record Entry(long hash, ByteBuffer data, net.minecraft.client.renderer.texture.SpriteContents[] animated) {
    }
 }

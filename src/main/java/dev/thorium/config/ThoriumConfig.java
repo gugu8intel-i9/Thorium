@@ -33,6 +33,8 @@ public final class ThoriumConfig {
    public int lodDistance = 48;
    /** Skip leaf faces buried two leaf blocks deep inside tree tops. */
    public boolean smartLeaves = true;
+   /** Animated textures out of view are updated only now and then. */
+   public boolean animateVisibleOnly = true;
    public int entityLodPixels = 2;
    public int configVersion = 0;
    static final int CURRENT_VERSION = 10;

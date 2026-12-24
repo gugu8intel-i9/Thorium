@@ -50,6 +50,8 @@ final class FluidMesher {
       FluidMesher.Info info = this.info(mesher, s, fluidState);
       TextureAtlasSprite still = info.still;
       TextureAtlasSprite flowing = info.flowing;
+      s.noteAnimated(still, s.animated);
+      s.noteAnimated(flowing, s.animated);
       BlockTintSource tintSource = info.tintSource;
       int tint = tintSource == null ? -1 : tintSource.colorInWorld(state, snapshot, s.pos) | 0xFF000000;
       int group = s.fluidGroup[index];

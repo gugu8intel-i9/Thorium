@@ -254,6 +254,7 @@ public final class SectionManager {
             }
 
             section.blockEntities = mesh.blockEntities;
+            section.animated = mesh.animated;
             section.lodBuilt = mesh.lod;
             section.appliedVersion = result.version;
             section.built = true;

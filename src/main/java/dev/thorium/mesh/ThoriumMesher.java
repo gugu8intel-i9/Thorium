@@ -5,12 +5,14 @@ import dev.thorium.world.SectionSnapshot;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLongArray;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.color.block.BlockTintSource;
@@ -18,6 +20,7 @@ import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.block.FluidStateModelSet;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.geometry.BakedQuad.MaterialInfo;
@@ -108,6 +111,9 @@ public final class ThoriumMesher {
       if (anyRenderable) {
          this.beginGather(snapshot, s);
          this.meshBlocks(snapshot, s);
+         if (!s.animated.isEmpty()) {
+            mesh.animated = s.animated.toArray(ThoriumMesh.NO_SPRITES);
+         }
          t4 = cpuNanos();
          this.runKernel(snapshot, s);
       }
@@ -325,6 +331,7 @@ public final class ThoriumMesher {
 
    private void beginGather(SectionSnapshot snapshot, ThoriumMesher.Scratch s) {
       s.fluids.clear();
+      s.animated.clear();
       s.fluidCount = 0;
       s.fluidTableReady = false;
       s.cells.clear();
@@ -351,6 +358,7 @@ public final class ThoriumMesher {
          if (variant.quadCount != 0) {
             if (variant.stamp != s.buildStamp) {
                variant.stamp = s.buildStamp;
+               s.animated.addAll(variant.animated);
                variant.first = s.quadCount;
                s.quadData.addAll(variant.quads, 0, variant.quadCount * 32);
                s.quadCount = s.quadCount + variant.quadCount;
@@ -424,7 +432,15 @@ public final class ThoriumMesher {
          }
       }
 
-      return new ThoriumMesher.Variant(out.toArray(), count, slotTint, slots[0]);
+      ThoriumMesher.Variant variant = new ThoriumMesher.Variant(out.toArray(), count, slotTint, slots[0]);
+      for (BlockStateModelPart part : parts) {
+         for (int d = 0; d <= 6; d++) {
+            for (BakedQuad quad : part.getQuads(d < 6 ? DIRECTIONS[d] : null)) {
+               s.noteAnimated(quad.materialInfo().sprite(), variant.animated);
+            }
+         }
+      }
+      return variant;
    }
 
    private void encodeQuad(ThoriumMesher.Scratch s, IntBuilder out, BakedQuad quad, int cull, boolean ao, int[] slotTint, int[] slots) {
@@ -780,6 +796,14 @@ public final class ThoriumMesher {
       final Reference2ObjectOpenHashMap<BlockStateModelPart, ThoriumMesher.Variant> singleEmissive = new Reference2ObjectOpenHashMap();
       final HashMap<ThoriumMesher.PartsKey, ThoriumMesher.Variant> multiVariants = new HashMap<>();
 
+      final Set<SpriteContents> animated = new ReferenceOpenHashSet<>();
+
+      void noteAnimated(TextureAtlasSprite sprite, Set<SpriteContents> into) {
+         if (sprite.contents().isAnimated()) {
+            into.add(sprite.contents());
+         }
+      }
+
       Scratch() {
          this.materialCache.defaultReturnValue(-1);
          this.spriteIds.defaultReturnValue(-1);
@@ -817,6 +841,7 @@ public final class ThoriumMesher {
       final int quadCount;
       final int[] slotTint;
       final int slots;
+      final Set<SpriteContents> animated = new ReferenceOpenHashSet<>(0);
       int stamp = -1;
       int first;
 

@@ -27,6 +27,7 @@ public final class Bench implements ClientModInitializer {
 
 	/** With bench.turn: looks backwards first, then almost the right way, and faces the measured view 2 s into measuring. */
 	private static float turn(double since) {
+		if (Boolean.getBoolean("bench.spin")) return (float)(since * 40 % 360); // looks around, 40 degrees a second
 		if (!Boolean.getBoolean("bench.turn")) return 0;
 		return since < WARMUP - 8 ? 180 : since < WARMUP + 2 ? 9.5F : 0;
 	}
@@ -42,7 +43,7 @@ public final class Bench implements ClientModInitializer {
 		if (Double.isNaN(this.y) || now - this.joined < 20_000_000_000L) {
 			int top = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, X, Z);
 			if (top > mc.level.getMinY() + 1) {
-				this.y = top + 3;
+				this.y = Integer.getInteger("bench.y", top + 3);
 			}
 		}
 		if (!Double.isNaN(this.y)) {

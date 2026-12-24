@@ -342,10 +342,12 @@ public final class TerrainPipeline {
       }
 
       int count = 0;
+      SpriteAnimation.nextFrame();
 
       for (ThoriumSection section : visible) {
          if (section.hasGeometry() && !occluded.test(section) && !this.lostInFog(section, camera)) {
             this.drawable[count++] = section;
+            SpriteAnimation.see(section.animated);
          }
       }
 

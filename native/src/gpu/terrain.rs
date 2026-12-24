@@ -88,6 +88,10 @@ pub struct Terrain {
     pub reused_fbo: bool,
     streams: [GLuint; 4],
     stream_indices: Vec<u32>,
+    /// What each stream buffer was last filled from: the visible draws, and the number of indices.
+    stream_key: [Vec<i32>; 4],
+    stream_len: [usize; 4],
+    key: Vec<i32>,
     flush_quads: usize,
     counts: Vec<i32>,
     offsets: Vec<*const c_void>,
@@ -142,6 +146,9 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
         reused_fbo: false,
         streams,
         stream_indices: Vec::new(),
+        stream_key: Default::default(),
+        stream_len: [0; 4],
+        key: Vec::new(),
         flush_quads: std::env::var("THORIUM_FLUSH_QUADS").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
         counts: Vec::new(),
         offsets: Vec::new(),
@@ -475,23 +482,30 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
             // pay for every draw inside a multi-draw on the processor; this keeps it to one, wastes no quads on
             // gaps, and keeps the near-to-far order.
             let t = g.terrain.as_mut().unwrap();
-            t.stream_indices.clear();
+            t.key.clear();
+            let mut quads_total = 0usize;
             for (from, to) in ranges {
                 let (from, to) = (from.max(0), to.min(command_ints / 5));
                 for c in from..to.max(from) {
                     let cmd = commands.add(c as usize * 5);
-                    let quads = (*cmd).max(0) as u32 / 6;
-                    let base = (*cmd.add(3)).max(0) as u32;
-                    for q in 0..quads {
-                        let v = base + q * 4;
-                        t.stream_indices.extend_from_slice(&[v, v + 1, v + 2, v, v + 2, v + 3]);
+                    let quads = (*cmd).max(0) / 6;
+                    if quads > 0 {
+                        t.key.extend_from_slice(&[quads, (*cmd.add(3)).max(0)]);
+                        quads_total += quads as usize;
                     }
                 }
             }
-            let n = t.stream_indices.len();
+            let n = quads_total * 6;
+            // The same draws as last frame (standing still, or turning within what is loaded): the list is still there.
+            let fresh = t.stream_len[kind] != n || t.stream_key[kind] != t.key;
             if n > 0 {
                 (gl.glBindBuffer)(ELEMENT_ARRAY_BUFFER, t.streams[kind]);
-                (gl.glBufferData)(ELEMENT_ARRAY_BUFFER, (n * 4) as isize, t.stream_indices.as_ptr() as *const c_void, STREAM_DRAW);
+                if fresh {
+                    fill_indices(&mut t.stream_indices, &t.key, quads_total);
+                    (gl.glBufferData)(ELEMENT_ARRAY_BUFFER, (n * 4) as isize, t.stream_indices.as_ptr() as *const c_void, STREAM_DRAW);
+                    std::mem::swap(&mut t.stream_key[kind], &mut t.key);
+                    t.stream_len[kind] = n;
+                }
                 // Pieces, each handed to the driver at once: a renderer that works on the processor can draw one
                 // piece while this thread prepares the next (one big draw keeps it idle until the end).
                 let piece = if t.flush_quads > 0 { t.flush_quads } else { p[I_PIECE_QUADS].max(0) as usize } * 6;
@@ -552,6 +566,23 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
     g.timings[0] += state_ms + ms_since(tr);
     g.timings[2] += draw_ms;
     0
+}
+
+/// Two triangles for every quad of each (quad count, first vertex) pair.
+fn fill_indices(out: &mut Vec<u32>, runs: &[i32], quads: usize) {
+    const CORNERS: [u32; 6] = [0, 1, 2, 0, 2, 3];
+    out.resize(quads * 6, 0);
+    let mut rest = out.as_mut_slice();
+    for run in runs.chunks_exact(2) {
+        let (now, later) = rest.split_at_mut(run[0] as usize * 6);
+        for (q, six) in now.chunks_exact_mut(6).enumerate() {
+            let v = run[1] as u32 + q as u32 * 4;
+            for (i, c) in six.iter_mut().zip(CORNERS) {
+                *i = v + c;
+            }
+        }
+        rest = later;
+    }
 }
 
 fn t_program(t: &Option<Terrain>, key: Key) -> &Program {

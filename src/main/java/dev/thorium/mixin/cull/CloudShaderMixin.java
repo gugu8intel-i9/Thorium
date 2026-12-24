@@ -1,0 +1,25 @@
+package dev.thorium.mixin.cull;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+/** The cloud shader that knows faces of more than one cell. */
+@Mixin(RenderPipelines.class)
+public class CloudShaderMixin {
+   @WrapOperation(
+      method = "lambda$clouds$0",
+      at = @At(
+         value = "INVOKE",
+         target = "Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;withVertexShader(Ljava/lang/String;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;"
+      ),
+      require = 1
+   )
+   private static RenderPipeline.Builder thorium$largerFaces(RenderPipeline.Builder builder, String shader, Operation<RenderPipeline.Builder> original) {
+      return builder.withVertexShader(Identifier.fromNamespaceAndPath("thorium", "core/clouds"));
+   }
+}

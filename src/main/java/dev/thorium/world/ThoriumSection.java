@@ -53,6 +53,7 @@ public final class ThoriumSection {
    public int[][] gridGroupCounts = new int[2][48];
    public byte[] groupBoxes = MeshBounds.FULL_BOXES;
    public float[] allBox = MeshBounds.FULL_UNION;
+   public net.minecraft.client.renderer.texture.SpriteContents[] animated = dev.thorium.mesh.ThoriumMesh.NO_SPRITES;
    public int travelDirs;
    public int entryFace = -1;
 

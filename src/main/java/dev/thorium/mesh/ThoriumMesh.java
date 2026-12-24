@@ -1,6 +1,7 @@
 package dev.thorium.mesh;
 
 import java.util.List;
+import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 public final class ThoriumMesh {
@@ -25,6 +26,9 @@ public final class ThoriumMesh {
    public boolean lod;
    public int mergeOutput;
    public List<BlockEntity> blockEntities = List.of();
+   /** The animated textures this piece may show. */
+   public SpriteContents[] animated = NO_SPRITES;
+   public static final SpriteContents[] NO_SPRITES = new SpriteContents[0];
 
    public int gridQuads(int layer) {
       return this.grid[layer].length / 4;

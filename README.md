@@ -21,7 +21,8 @@ The jar lands in `build/libs/`. It packs the compiled Rust core from `native/pre
 
 ## What it does besides terrain
 
-- Clouds: only those near the view go to the graphics card, not the full circle around you
+- Clouds: only those near the view go to the graphics card, merged into larger faces
+- Animated block textures: those in view update as usual, the rest five times a second
 - Skips the dark screen edges (vignette) while they are too faint to see
 
 Not working on 26.4 yet: entity face culling, particle culling and skipping sounds out of earshot.

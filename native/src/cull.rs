@@ -1,8 +1,6 @@
 //! Hiding chunk pieces and boxes behind the depth pyramid (same maths as DepthPyramid.java), plus the
 //! per-group face and view checks.
 
-use crate::kernels::{jmax, jmin};
-
 pub struct Pyramid<'a> {
     pub data: &'a [f32],
     pub widths: &'a [i32],
@@ -55,41 +53,33 @@ impl<'a> Pyramid<'a> {
         let x1 = (b[3] - ox) as f32;
         let y1 = (b[4] - oy) as f32;
         let z1 = (b[5] - oz) as f32;
-        let mut min_nx = f32::INFINITY;
-        let mut min_ny = f32::INFINITY;
-        let mut max_nx = f32::NEG_INFINITY;
-        let mut max_ny = f32::NEG_INFINITY;
-        let mut nearest = f32::NEG_INFINITY;
-        for i in 0..8 {
-            let x = if i & 1 == 0 { x0 } else { x1 };
-            let y = if i & 2 == 0 { y0 } else { y1 };
-            let z = if i & 4 == 0 { z0 } else { z1 };
-            let cx = m[0] * x + m[4] * y + m[8] * z + m[12];
-            let cy = m[1] * x + m[5] * y + m[9] * z + m[13];
-            let cz = m[2] * x + m[6] * y + m[10] * z + m[14];
-            let w = m[3] * x + m[7] * y + m[11] * z + m[15];
-            if w <= 0.05 {
-                return false;
-            }
-            let nx = cx / w;
-            let ny = cy / w;
-            let nz = cz / w;
-            let depth = if self.zero_to_one { nz } else { nz * 0.5 + 0.5 };
-            min_nx = jmin(min_nx, nx);
-            max_nx = jmax(max_nx, nx);
-            min_ny = jmin(min_ny, ny);
-            max_ny = jmax(max_ny, ny);
-            nearest = jmax(nearest, depth);
+        // All eight corners at once; bit i of the index picks x, y or z. The sums keep DepthPyramid.java's order.
+        let xs = [x0, x1, x0, x1, x0, x1, x0, x1];
+        let ys = [y0, y0, y1, y1, y0, y0, y1, y1];
+        let zs = [z0, z0, z0, z0, z1, z1, z1, z1];
+        let row = |r: usize| -> [f32; 8] { std::array::from_fn(|i| m[r] * xs[i] + m[4 + r] * ys[i] + m[8 + r] * zs[i] + m[12 + r]) };
+        let w = row(3);
+        if w.iter().fold(false, |near, &w| near | (w <= 0.05)) {
+            return false;
         }
+        let (cx, cy, cz) = (row(0), row(1), row(2));
+        let nx: [f32; 8] = std::array::from_fn(|i| cx[i] / w[i]);
+        let ny: [f32; 8] = std::array::from_fn(|i| cy[i] / w[i]);
+        let nz: [f32; 8] = std::array::from_fn(|i| cz[i] / w[i]);
+        let (min_nx, max_nx) = bounds(&nx);
+        let (min_ny, max_ny) = bounds(&ny);
+        // The depth range only stretches the values, so the nearest corner stays the nearest.
+        let nearest = if self.zero_to_one { bounds(&nz).1 } else { bounds(&nz).1 * 0.5 + 0.5 };
         if min_nx < -1.0 || min_ny < -1.0 || max_nx > 1.0 || max_ny > 1.0 {
             return false;
         }
         let w0 = self.widths[0];
         let h0 = self.heights[0];
-        let px0 = 0.max(((min_nx * 0.5 + 0.5) * w0 as f32).floor() as i32 - 1);
-        let py0 = 0.max(((min_ny * 0.5 + 0.5) * h0 as f32).floor() as i32 - 1);
-        let px1 = (w0 - 1).min(((max_nx * 0.5 + 0.5) * w0 as f32).floor() as i32 + 1);
-        let py1 = (h0 - 1).min(((max_ny * 0.5 + 0.5) * h0 as f32).floor() as i32 + 1);
+        // In view, so none of these is negative and dropping the fraction is the same as rounding down.
+        let px0 = 0.max(((min_nx * 0.5 + 0.5) * w0 as f32) as i32 - 1);
+        let py0 = 0.max(((min_ny * 0.5 + 0.5) * h0 as f32) as i32 - 1);
+        let px1 = (w0 - 1).min(((max_nx * 0.5 + 0.5) * w0 as f32) as i32 + 1);
+        let py1 = (h0 - 1).min(((max_ny * 0.5 + 0.5) * h0 as f32) as i32 + 1);
         let fine = self.level_for(px0, py0, px1, py1, 8);
         let coarse = self.level_for(px0, py0, px1, py1, 2);
         if self.hidden_at(coarse, px0, py0, px1, py1, nearest) {
@@ -108,6 +98,15 @@ impl<'a> Pyramid<'a> {
         }
         self.occluded(p[0], p[1], p[2], b)
     }
+}
+
+/// Smallest and largest of eight numbers.
+fn bounds(v: &[f32; 8]) -> (f32, f32) {
+    let less = |a: f32, b: f32| if a < b { a } else { b };
+    let more = |a: f32, b: f32| if a > b { a } else { b };
+    let lo: [f32; 4] = std::array::from_fn(|i| less(v[i], v[i + 4]));
+    let hi: [f32; 4] = std::array::from_fn(|i| more(v[i], v[i + 4]));
+    (less(less(lo[0], lo[1]), less(lo[2], lo[3])), more(more(hi[0], hi[1]), more(hi[2], hi[3])))
 }
 
 fn jclamp(v: f64, lo: f64, hi: f64) -> f64 {
@@ -177,6 +176,16 @@ pub fn box_in_planes(p: &[[f32; 4]; 6], min: [f32; 3], max: [f32; 3]) -> bool {
     true
 }
 
+/// Whether the whole box is on the inner side of every plane.
+fn box_inside(p: &[[f32; 4]; 6], min: [f32; 3], max: [f32; 3]) -> bool {
+    p.iter().all(|pl| {
+        let x = if pl[0] < 0.0 { max[0] } else { min[0] };
+        let y = if pl[1] < 0.0 { max[1] } else { min[1] };
+        let z = if pl[2] < 0.0 { max[2] } else { min[2] };
+        pl[0] * x + pl[1] * y + pl[2] * z >= -pl[3]
+    })
+}
+
 pub const OCCLUDED: u64 = 1 << 63;
 pub const ALL_GROUPS: u64 = (1 << 48) - 1;
 
@@ -216,16 +225,19 @@ pub fn cull_tight(
         }
         let g = &group_boxes[i * 288..i * 288 + 288];
         let mut mask = 0u64;
+        // A piece fully in view (with a block to spare for parts that stick out) needs no view check per group.
+        let near = [(ox - cx) as f32 - 1.0, (oy - cy) as f32 - 1.0, (oz - cz) as f32 - 1.0];
+        let inside = box_inside(&planes, near, near.map(|v| v + 18.0));
         // Per octant (corner region of the piece): the union of its groups that face the camera and are in view.
         let mut oct_lo = [[f64::INFINITY; 3]; 8];
         let mut oct_hi = [[f64::NEG_INFINITY; 3]; 8];
         for group in 0..48 {
             let b = &g[group * 6..group * 6 + 6];
-            let lo = [b[0] as i8 as f64, b[1] as i8 as f64, b[2] as i8 as f64];
-            let hi = [b[3] as i8 as f64, b[4] as i8 as f64, b[5] as i8 as f64];
-            if lo[0] > hi[0] {
+            if b[0] as i8 > b[3] as i8 {
                 continue; // no faces in this group
             }
+            let lo = [b[0] as i8 as f64, b[1] as i8 as f64, b[2] as i8 as f64];
+            let hi = [b[3] as i8 as f64, b[4] as i8 as f64, b[5] as i8 as f64];
             let wlo = [ox + lo[0], oy + lo[1], oz + lo[2]];
             let whi = [ox + hi[0], oy + hi[1], oz + hi[2]];
             let dir = group >> 3;
@@ -241,10 +253,12 @@ pub fn cull_tight(
             if !facing {
                 continue;
             }
-            let min = [(wlo[0] - cx) as f32 - 0.01, (wlo[1] - cy) as f32 - 0.01, (wlo[2] - cz) as f32 - 0.01];
-            let max = [(whi[0] - cx) as f32 + 0.01, (whi[1] - cy) as f32 + 0.01, (whi[2] - cz) as f32 + 0.01];
-            if !box_in_planes(&planes, min, max) {
-                continue;
+            if !inside {
+                let min = [(wlo[0] - cx) as f32 - 0.01, (wlo[1] - cy) as f32 - 0.01, (wlo[2] - cz) as f32 - 0.01];
+                let max = [(whi[0] - cx) as f32 + 0.01, (whi[1] - cy) as f32 + 0.01, (whi[2] - cz) as f32 + 0.01];
+                if !box_in_planes(&planes, min, max) {
+                    continue;
+                }
             }
             mask |= 1 << group;
             let o = group & 7;
