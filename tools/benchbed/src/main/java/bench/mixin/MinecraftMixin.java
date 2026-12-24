@@ -16,4 +16,9 @@ public class MinecraftMixin {
 			cir.setReturnValue(ProfilerFiller.combine(cir.getReturnValue(), GpuParts.INSTANCE));
 		}
 	}
+
+	@Inject(method = "renderFrame", at = @At("HEAD"))
+	private void bench$frame(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		if (bench.Cost.ACTIVE) bench.Cost.frame();
+	}
 }

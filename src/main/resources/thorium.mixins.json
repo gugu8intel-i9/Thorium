@@ -12,6 +12,8 @@
 		"cull.LevelExtractorTerrainMixin",
 		"entity.LevelRendererEntityMixin",
 		"cull.QuadParticleGroupMixin",
+		"cull.CloudRendererMixin",
+		"misc.HudVignetteMixin",
 		"misc.FramerateLimitTrackerMixin",
 		"misc.GlSurfaceMixin",
 		"misc.MinecraftProfilerMixin",

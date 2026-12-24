@@ -25,6 +25,12 @@ public final class Bench implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> this.tick(mc));
 	}
 
+	/** With bench.turn: looks backwards first, then almost the right way, and faces the measured view 2 s into measuring. */
+	private static float turn(double since) {
+		if (!Boolean.getBoolean("bench.turn")) return 0;
+		return since < WARMUP - 8 ? 180 : since < WARMUP + 2 ? 9.5F : 0;
+	}
+
 	private void tick(Minecraft mc) {
 		if (mc.player == null || mc.level == null || this.done) {
 			return;
@@ -42,7 +48,7 @@ public final class Bench implements ClientModInitializer {
 		if (!Double.isNaN(this.y)) {
 			mc.player.getAbilities().flying = true;
 			mc.player.setDeltaMovement(0, 0, 0);
-			mc.player.snapTo(X + 0.5, this.y, Z + 0.5, YAW, PITCH);
+			mc.player.snapTo(X + 0.5, this.y, Z + 0.5, YAW + turn((now - this.joined) / 1.0E9), PITCH);
 		}
 		double since = (now - this.joined) / 1.0E9;
 		// A repeatable scene: noon, clear sky, no mobs, no random block changes. Entities that load with chunks are
