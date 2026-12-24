@@ -3,9 +3,9 @@
 	"package": "dev.thorium.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
-		"redstone.RedStoneWireBlockMixin"
+		"redstone.RedstoneWireBlockMixin"
 	],
 	"injectors": {
-		"defaultRequire": 1
+		"defaultRequire": 0
 	}
 }

@@ -233,7 +233,7 @@ public final class Benchmark {
             double ez = z - side + 2.0 * (i / side) + 0.5;
             e.setPos(ex, y - 1, ez);
             e.setNoGravity(true);
-            e.setInvulnerable(true);
+            e.setPermanentlyInvulnerable(true);
             e.setSilent(true);
             if (e instanceof Mob mob) {
                mob.setNoAi(true);

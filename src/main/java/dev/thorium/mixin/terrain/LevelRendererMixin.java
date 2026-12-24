@@ -1,8 +1,8 @@
 package dev.thorium.mixin.terrain;
 
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
-import com.mojang.blaze3d.systems.RenderPass.Draw;
+import com.mojang.renderpearl.api.commands.RenderPass.Draw;
 import dev.thorium.cull.HiZ;
 import dev.thorium.misc.FrameProfiler;
 import dev.thorium.world.ThoriumWorld;
@@ -51,13 +51,10 @@ public abstract class LevelRendererMixin {
    )
    private void thorium$beginFrame(
       GraphicsResourceAllocator resourceAllocator,
-      DeltaTracker deltaTracker,
       boolean renderOutline,
       CameraRenderState cameraState,
-      Matrix4fc modelViewMatrix,
-      GpuBufferSlice terrainFog,
-      Vector4f fogColor,
-      boolean shouldRenderSky,
+      GpuBufferSlice fogBuffer,
+      boolean consistentDepthRequired,
       CallbackInfo ci
    ) {
       HiZ.INSTANCE.beginFrame(cameraState);
@@ -123,21 +120,20 @@ public abstract class LevelRendererMixin {
    }
 
    @Inject(
-      method = {"prepareChunkRenders"},
+      method = {"prepareChunkRenders", "prepareChunkRendersIndirect"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$noVanillaDraws(Matrix4fc modelViewMatrix, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
+   private void thorium$noVanillaDraws(Matrix4fc modelViewMatrix, boolean respectTranslucentOrder, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
       if (ThoriumWorld.INSTANCE.isActive()) {
-         EnumMap<ChunkSectionLayer, Int2ObjectOpenHashMap<List<Draw<GpuBufferSlice[]>>>> empty = new EnumMap<>(ChunkSectionLayer.class);
+         java.util.Map<ChunkSectionLayer, List<ChunkSectionsToRender.DrawSeparateDrawGroup>> empty = new EnumMap<>(ChunkSectionLayer.class);
 
          for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
-            empty.put(layer, new Int2ObjectOpenHashMap());
+            empty.put(layer, List.of());
          }
 
-         cir.setReturnValue(
-            new ChunkSectionsToRender(this.textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView(), empty, 0, new GpuBufferSlice[0])
-         );
+         // Never drawn from: Thorium takes over renderGroup while it is active.
+         cir.setReturnValue(new ChunkSectionsToRender.DrawSeparate(null, empty, 0, new GpuBufferSlice[0]));
       }
    }
 
@@ -146,7 +142,7 @@ public abstract class LevelRendererMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$sectionReady(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+   private void thorium$sectionReady(BlockPos pos, long gameTime, CallbackInfoReturnable<Boolean> cir) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          cir.setReturnValue(ThoriumWorld.INSTANCE.isSectionReady(pos));
       }

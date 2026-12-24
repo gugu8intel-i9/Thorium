@@ -2,7 +2,7 @@ package dev.thorium.mixin.entity;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import dev.thorium.cull.Culling;
 import dev.thorium.entity.FastCubes;
@@ -28,16 +28,12 @@ public class LevelRendererEntityMixin {
    )
    private void thorium$eye(
       GraphicsResourceAllocator resourceAllocator,
-      DeltaTracker deltaTracker,
       boolean renderOutline,
       CameraRenderState cameraState,
-      Matrix4fc modelViewMatrix,
-      GpuBufferSlice terrainFog,
-      Vector4f fogColor,
-      boolean shouldRenderSky,
+      GpuBufferSlice fogBuffer,
+      boolean consistentDepthRequired,
       CallbackInfo ci
    ) {
-      FastCubes.setModelView(modelViewMatrix);
    }
 
    @Inject(

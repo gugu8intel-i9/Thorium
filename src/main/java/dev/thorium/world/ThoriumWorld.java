@@ -1,7 +1,7 @@
 package dev.thorium.world;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.DeviceInfo;
+import com.mojang.renderpearl.api.device.DeviceInfo;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.thorium.Thorium;
 import dev.thorium.compat.Shaders;
@@ -229,7 +229,7 @@ public final class ThoriumWorld {
    public boolean render(RenderTarget target, boolean translucent) {
       ProfilerFiller profiler = Profiler.get();
       profiler.push(translucent ? "thorium_draw_translucent" : "thorium_draw_opaque");
-      boolean drawn = this.pipeline != null && this.manager != null && this.pipeline.render(target, translucent);
+      boolean drawn = this.pipeline != null && this.manager != null && this.pipeline.render(target.getColorTexture(), target.getDepthTexture(), target.width, target.height, translucent);
       profiler.pop();
       return drawn;
    }

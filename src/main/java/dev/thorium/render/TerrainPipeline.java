@@ -1,8 +1,8 @@
 package dev.thorium.render;
 
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.opengl.GlBuffer;
-import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import dev.thorium.gpu.GlIds;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.thorium.Thorium;
@@ -556,11 +556,13 @@ public final class TerrainPipeline {
 
    private static final String DEBUG_SKIP = System.getProperty("thorium.debugSkip", "");
 
-   public boolean render(RenderTarget target, boolean translucent) {
+   public boolean render(GpuTexture colorTexture, GpuTexture depthTexture, int width, int height, boolean translucent) {
       if (!DEBUG_SKIP.isEmpty() && (DEBUG_SKIP.equals("all") || DEBUG_SKIP.equals(translucent ? "translucent" : "opaque"))) {
          return this.prepared;
       }
-      if (this.prepared && target.getColorTexture() instanceof GlTexture color && target.getDepthTexture() instanceof GlTexture depth) {
+      int color = GlIds.texture(colorTexture);
+      int depth = GlIds.texture(depthTexture);
+      if (this.prepared && color > 0 && depth > 0) {
          Minecraft var19 = Minecraft.getInstance();
          GpuBufferSlice fog = RenderSystem.getShaderFog();
          GpuBufferSlice projection = RenderSystem.getProjectionMatrixBuffer();
@@ -571,21 +573,21 @@ public final class TerrainPipeline {
             set(p, 0, translucent ? 1 : 0);
             set(p, 1, this.tier.ordinal());
             set(p, 2, this.gpuFrame ? 1 : 0);
-            set(p, 3, color.glId());
-            set(p, 4, depth.glId());
-            set(p, 5, target.width);
-            set(p, 6, target.height);
-            set(p, 7, ((GlBuffer)fog.buffer()).handle());
+            set(p, 3, color);
+            set(p, 4, depth);
+            set(p, 5, width);
+            set(p, 6, height);
+            set(p, 7, GlIds.buffer(fog.buffer()));
             set(p, 8, (int)fog.offset());
             set(p, 9, (int)fog.length());
-            set(p, 10, ((GlBuffer)projection.buffer()).handle());
+            set(p, 10, GlIds.buffer(projection.buffer()));
             set(p, 11, (int)projection.offset());
             set(p, 12, (int)projection.length());
-            GlTexture atlas = (GlTexture)var19.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTexture();
-            set(p, 13, atlas.glId());
+            GpuTexture atlas = var19.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).textureView().texture();
+            set(p, 13, GlIds.texture(atlas));
             set(p, 14, atlas.getWidth(0));
             set(p, 15, atlas.getHeight(0));
-            set(p, 16, ((GlTexture)var19.gameRenderer.lightmap().texture()).glId());
+            set(p, 16, GlIds.texture(var19.gameRenderer.lightmap().texture()));
             set(p, 17, this.storage.materials.texture());
             boolean rgss = var19.options.textureFiltering().get() == TextureFilteringMethod.RGSS;
             set(p, 18, ThoriumConfig.get().fastTextureFiltering && !rgss ? (this.variant.sampling() == 3 ? 2 : 1) : 0);

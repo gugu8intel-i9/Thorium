@@ -467,7 +467,7 @@ public final class ThoriumMesher {
          }
       }
 
-      int flags = (aligned ? 1 : 0) | (ao ? 2 : 0) | (material.shade() ? 4 : 0) | (tinted ? 8 : 0);
+      int flags = (aligned ? 1 : 0) | (ao ? 2 : 0) | (material.shadeDirectionOverride() != net.minecraft.core.Direction.UP ? 4 : 0) | (tinted ? 8 : 0);
       out.add(cull);
       out.add(dir);
       out.add(material.layer().ordinal());

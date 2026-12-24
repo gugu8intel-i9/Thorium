@@ -20,7 +20,7 @@ final class FluidMesher {
    }
 
    static Fluid group(Fluid type) {
-      return type instanceof FlowingFluid flowing ? flowing.getSource() : type;
+      return type instanceof FlowingFluid flowing ? flowing.getSource().getType() : type;
    }
 
    FluidMesher.Info info(ThoriumMesher mesher, ThoriumMesher.Scratch s, FluidState fluidState) {

@@ -1,6 +1,5 @@
 package dev.thorium.cull;
 
-import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.thorium.Thorium;
@@ -163,11 +162,12 @@ public final class HiZ {
    }
 
    public void capture(RenderTarget target) {
-      if (!this.failed && this.frameValid && enabled() && target.getDepthTexture() instanceof GlTexture depth) {
+      int depth = dev.thorium.gpu.GlIds.texture(target.getDepthTexture());
+      if (!this.failed && this.frameValid && enabled() && depth > 0) {
          Gpu gpu = Gpu.get();
          if (gpu != null) {
             this.frameValid = false;
-            int slot = gpu.hizCapture(depth.glId(), target.width, target.height);
+            int slot = gpu.hizCapture(depth, target.width, target.height);
             if (slot < 0) {
                Thorium.LOGGER.error("Occlusion capture failed, occlusion culling disabled: {}", gpu.lastError());
                this.failed = true;

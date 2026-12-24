@@ -17,7 +17,7 @@ public class GameRendererProfileMixin {
       method = {"render"},
       at = {@At("HEAD")}
    )
-   private void thorium$profileStart(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
+   private void thorium$profileStart(CallbackInfo ci) {
       GpuProfiler.beginFrame();
    }
 
@@ -25,7 +25,7 @@ public class GameRendererProfileMixin {
       method = {"render"},
       at = {@At("RETURN")}
    )
-   private void thorium$profileEnd(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
+   private void thorium$profileEnd(CallbackInfo ci) {
       GpuProfiler.endFrame();
    }
 
@@ -33,12 +33,12 @@ public class GameRendererProfileMixin {
       method = {"render"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"
+         target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V"
       )}
    )
-   private void thorium$renderLevel(GameRenderer instance, DeltaTracker deltaTracker, Operation<Void> original) {
+   private void thorium$renderLevel(GameRenderer instance, Operation<Void> original) {
       FrameProfiler.begin(2);
-      original.call(new Object[]{instance, deltaTracker});
+      original.call(new Object[]{instance});
       FrameProfiler.end(2);
    }
 }

@@ -1,6 +1,6 @@
 package dev.thorium.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import org.joml.Matrix4f;

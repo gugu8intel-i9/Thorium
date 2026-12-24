@@ -1,7 +1,6 @@
 package dev.thorium.world;
 
 import dev.thorium.mesh.Grid;
-import dev.thorium.mixin.worldgen.BiomeManagerAccessor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,7 +15,6 @@ import net.minecraft.util.ARGB;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeManager.NoiseBiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -194,14 +192,13 @@ public final class SectionSnapshot implements BlockAndTintGetter {
          int qz0 = this.originZ() - 1 - dist - 2 >> 2;
          int qz1 = (this.originZ() + 18 - 2 + dist - 2 >> 2) + 1;
          int qy0 = y - 2 >> 2;
-         NoiseBiomeSource source = ((BiomeManagerAccessor)this.level.getBiomeManager()).thorium$source();
          Object biome = null;
 
          label48:
          for (int qy = qy0; qy <= qy0 + 1; qy++) {
             for (int qz = qz0; qz <= qz1; qz++) {
                for (int qx = qx0; qx <= qx1; qx++) {
-                  Object b = source.getNoiseBiome(qx, qy, qz);
+                  Object b = this.level.getUncachedBiome(qx << 2, qy << 2, qz << 2);
                   if (biome == null) {
                      biome = b;
                   } else if (b != biome) {
@@ -249,7 +246,7 @@ public final class SectionSnapshot implements BlockAndTintGetter {
          int size = 2 * dist + 1;
          int x0 = pos.getX() - dist;
          int z0 = pos.getZ() - dist;
-         Holder<Biome>[] biomes = ColumnBiomes.square(this.level.getBiomeManager(), x0, pos.getY(), z0, size);
+         Holder<Biome>[] biomes = ColumnBiomes.square(this.level, x0, pos.getY(), z0, size);
          int red = 0;
          int green = 0;
          int blue = 0;
@@ -291,7 +288,7 @@ public final class SectionSnapshot implements BlockAndTintGetter {
          int[] green = new int[stride * stride];
          int[] blue = new int[stride * stride];
          Holder<Biome> same = this.uniformBiome(y - this.originY() + 1);
-         Holder<Biome>[] biomes = same != null ? null : ColumnBiomes.square(this.level.getBiomeManager(), x0, y, z0, size);
+         Holder<Biome>[] biomes = same != null ? null : ColumnBiomes.square(this.level, x0, y, z0, size);
 
          for (int j = 0; j < size; j++) {
             for (int i = 0; i < size; i++) {

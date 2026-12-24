@@ -1,6 +1,8 @@
 package dev.thorium.mixin.terrain;
 
-import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.thorium.cull.HiZ;
 import dev.thorium.misc.GpuProfiler;
 import dev.thorium.render.TerrainPipeline;
@@ -26,9 +28,9 @@ public class ChunkSectionsToRenderMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$renderGroup(ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
+   private void thorium$renderGroup(ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures fog, boolean wireframe, boolean waterMask, CallbackInfo ci) {
       if (ThoriumWorld.INSTANCE.isActive()) {
-         ThoriumWorld.INSTANCE.render(group.outputTarget(), group == ChunkSectionLayerGroup.TRANSLUCENT);
+         ThoriumWorld.INSTANCE.render(net.minecraft.client.Minecraft.getInstance().gameRenderer.mainRenderTarget(), group == ChunkSectionLayerGroup.TRANSLUCENT);
          thorium$afterGroup(group);
          ci.cancel();
       }
@@ -38,7 +40,7 @@ public class ChunkSectionsToRenderMixin {
       method = {"renderGroup"},
       at = {@At("TAIL")}
    )
-   private void thorium$afterVanillaGroup(ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo ci) {
+   private void thorium$afterVanillaGroup(ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures fog, boolean wireframe, boolean waterMask, CallbackInfo ci) {
       thorium$afterGroup(group);
    }
 
@@ -58,7 +60,7 @@ public class ChunkSectionsToRenderMixin {
          Profiler.get().push("thorium_occlusion_capture");
          long start = System.nanoTime();
          GpuProfiler.begin(15);
-         HiZ.INSTANCE.capture(group.outputTarget());
+         HiZ.INSTANCE.capture(net.minecraft.client.Minecraft.getInstance().gameRenderer.mainRenderTarget());
          GpuProfiler.end();
          double ms = (System.nanoTime() - start) / 1000000.0;
          thorium$captureMs = thorium$captureMs == 0.0 ? ms : thorium$captureMs + (ms - thorium$captureMs) * 0.1;

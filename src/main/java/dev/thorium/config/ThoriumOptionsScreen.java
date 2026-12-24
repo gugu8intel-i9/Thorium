@@ -50,7 +50,6 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
                toggle("latencyControl", c.latencyControl, v -> c.latencyControl = v),
                toggle("nativeCore", c.nativeCore, v -> c.nativeCore = v),
                toggle("fastRedstone", c.fastRedstone, v -> c.fastRedstone = v),
-               toggle("rustWorldgen", c.rustWorldgen, v -> c.rustWorldgen = v),
                toggle("textureCache", c.textureCache, v -> c.textureCache = v),
                toggle("soundOptimiser", c.soundOptimiser, v -> c.soundOptimiser = v),
                toggle("autoTune", c.autoTune, v -> c.autoTune = v)

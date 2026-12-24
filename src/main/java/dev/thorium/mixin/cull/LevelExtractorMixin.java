@@ -35,7 +35,7 @@ public class LevelExtractorMixin {
       at = {@At("RETURN")},
       cancellable = true
    )
-   private void thorium$occludeEntity(Entity entity, Frustum frustum, double camX, double camY, double camZ, CallbackInfoReturnable<Boolean> cir) {
+   private void thorium$occludeEntity(Entity entity, Frustum frustum, double camX, double camY, double camZ, float partialTick, long gameTime, CallbackInfoReturnable<Boolean> cir) {
       if (cir.getReturnValueZ() && !Shaders.inShadowPass() && Culling.isEntityHidden(entity)) {
          cir.setReturnValue(false);
       }

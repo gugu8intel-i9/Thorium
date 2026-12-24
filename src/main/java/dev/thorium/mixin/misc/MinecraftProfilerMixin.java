@@ -61,7 +61,7 @@ public abstract class MinecraftProfilerMixin {
       method = {"renderFrame"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V"
+         target = "Lnet/minecraft/client/renderer/GameRenderer;render()V"
       )}
    )
    private void thorium$renderStart(boolean advanceGameTime, CallbackInfo ci) {
@@ -72,7 +72,7 @@ public abstract class MinecraftProfilerMixin {
       method = {"renderFrame"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V",
+         target = "Lnet/minecraft/client/renderer/GameRenderer;render()V",
          shift = Shift.AFTER
       )}
    )
@@ -85,7 +85,7 @@ public abstract class MinecraftProfilerMixin {
       method = {"renderFrame"},
       at = {@At(
          value = "INVOKE",
-         target = "Lcom/mojang/blaze3d/systems/GpuSurface;present()V",
+         target = "Lcom/mojang/renderpearl/api/device/GpuSurface;present()V",
          shift = Shift.AFTER
       )}
    )

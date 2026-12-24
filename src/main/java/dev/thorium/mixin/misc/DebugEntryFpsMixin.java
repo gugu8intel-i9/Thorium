@@ -22,7 +22,7 @@ public class DebugEntryFpsMixin {
    private void thorium$renderer(
       DebugScreenDisplayer displayer, @Nullable Level level, @Nullable LevelChunk clientChunk, @Nullable LevelChunk serverChunk, CallbackInfo ci
    ) {
-      displayer.addLine(thorium$line());
+      displayer.addPriorityLine(thorium$line());
    }
 
    private static String thorium$line() {

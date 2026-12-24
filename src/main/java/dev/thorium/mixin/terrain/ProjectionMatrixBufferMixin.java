@@ -1,6 +1,6 @@
 package dev.thorium.mixin.terrain;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import dev.thorium.render.ProjectionCapture;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import org.joml.Matrix4f;

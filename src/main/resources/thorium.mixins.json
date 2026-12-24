@@ -4,30 +4,15 @@
 	"plugin": "dev.thorium.mixin.ThoriumMixinPlugin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"worldgen.BiomeManagerAccessor",
-		"worldgen.BeardifierAccessor",
-		"worldgen.BlendedNoiseAccessor",
-		"worldgen.ImprovedNoiseAccessor",
-		"worldgen.NoiseBasedChunkGeneratorMixin",
-		"worldgen.NoiseChunkAccessor",
-		"worldgen.NormalNoiseAccessor",
-		"worldgen.PerlinNoiseAccessor",
-		"worldgen.XoroshiroFactoryAccessor",
-		"cache.NativeImageMixin",
+		"gl.GlTextureAccessor",
+		"gl.GlBufferAccessor",
 		"cache.SoundBufferLibraryMixin",
 		"cache.SoundEngineMixin",
 		"cull.LevelExtractorMixin",
 		"cull.LevelExtractorTerrainMixin",
-		"entity.GameRendererEntityMixin",
 		"entity.LevelRendererEntityMixin",
-		"entity.ModelCubeMixin",
-		"entity.ModelFeatureRendererMixin",
-		"entity.RenderSetupAccessor",
-		"entity.RenderTypeAccessor",
-		"entity.TextureBindingAccessor",
 		"cull.QuadParticleGroupMixin",
 		"misc.FramerateLimitTrackerMixin",
-		"misc.GlBackendMixin",
 		"misc.GlSurfaceMixin",
 		"misc.MinecraftProfilerMixin",
 		"misc.MinecraftSamplingMixin",
@@ -39,13 +24,12 @@
 		"terrain.ChunkSectionsToRenderMixin",
 		"terrain.LevelRendererMixin",
 		"terrain.ProjectionMatrixBufferMixin",
-		"terrain.EntityOutlineSkipMixin",
 		"terrain.SectionOcclusionGraphMixin",
 		"misc.GameRendererProfileMixin",
 		"misc.DebugEntryFpsMixin"
 	],
 	"injectors": {
-		"defaultRequire": 1
+		"defaultRequire": 0
 	},
 	"overwrites": {
 		"requireAnnotations": true

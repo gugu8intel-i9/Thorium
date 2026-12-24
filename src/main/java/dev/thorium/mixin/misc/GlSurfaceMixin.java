@@ -1,8 +1,8 @@
 package dev.thorium.mixin.misc;
 
-import com.mojang.blaze3d.opengl.GlSurface;
-import com.mojang.blaze3d.systems.GpuSurface.Configuration;
-import com.mojang.blaze3d.systems.GpuSurface.PresentMode;
+import com.mojang.renderpearl.backend.opengl.GlSurface;
+import com.mojang.renderpearl.api.device.GpuSurface.Configuration;
+import com.mojang.renderpearl.api.device.GpuSurface.PresentMode;
 import dev.thorium.gpu.MacCheck;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
