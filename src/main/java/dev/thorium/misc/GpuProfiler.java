@@ -160,6 +160,33 @@ public final class GpuProfiler implements ProfilerFiller {
       );
    }
 
+   /** The costliest parts of the frame on the graphics card, for F3. Empty when the driver gives no times. */
+   public static String topParts(int count) {
+      if (!available()) {
+         return "";
+      }
+
+      Integer[] order = new Integer[LABELS];
+      for (int i = 0; i < LABELS; i++) {
+         order[i] = i;
+      }
+
+      Arrays.sort(order, (a, b) -> Double.compare(labelMs[b], labelMs[a]));
+      StringBuilder out = new StringBuilder("GPU ms:");
+      for (int n = 0; n < count && labelMs[order[n]] >= 0.05; n++) {
+         int l = order[n];
+         String name = switch (l) {
+            case FRAME_START -> "other";
+            case OPAQUE_START -> "terrain";
+            case TRANSLUCENT_START -> "water/glass";
+            default -> LABEL_NAMES[l] == null ? "#" + l : LABEL_NAMES[l];
+         };
+         out.append(String.format(Locale.ROOT, "%s %s %.1f", n == 0 ? "" : ",", name, labelMs[l]));
+      }
+
+      return out.toString();
+   }
+
    public static String restSummary() {
       if (!available()) {
          return "";
