@@ -64,6 +64,27 @@ public final class FrameProfiler {
       }
    }
 
+   /** One line for F3: what a frame costs the processor and the graphics card, and which of them sets the frame rate. */
+   public static String limitLine() {
+      GpuProfiler.timeFor(2.0);
+      double total = averageFrame / 1000000.0;
+      double processor = ms(TICK) + ms(PREPARE) + ms(RENDER);
+      boolean timed = GpuProfiler.available();
+      double card = GpuProfiler.gpuFrameMs;
+      String limit;
+      if (timed && card >= total * 0.85) {
+         limit = "graphics card";
+      } else if (processor >= total * 0.85) {
+         limit = "processor";
+      } else {
+         limit = timed ? "frame limit or vsync" : "graphics card or vsync";
+      }
+
+      // Short, answer first: the other column of F3 covers the end of a long line.
+      String gpu = timed ? String.format(Locale.ROOT, "%.1f", card) : "?";
+      return String.format(Locale.ROOT, "Limit: %s (frame %.1f ms, CPU %.1f, GPU %s)", limit, total, processor, gpu);
+   }
+
    public static String summary() {
       double hud = Math.max(0.0, ms(4) - ms(2));
       double other = Math.max(0.0, averageFrame / 1000000.0 - ms(0) - ms(1) - ms(4) - ms(5));

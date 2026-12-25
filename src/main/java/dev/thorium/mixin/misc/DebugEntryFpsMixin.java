@@ -1,6 +1,7 @@
 package dev.thorium.mixin.misc;
 
 import dev.thorium.compat.Shaders;
+import dev.thorium.misc.FrameProfiler;
 import dev.thorium.render.TerrainPipeline;
 import dev.thorium.world.ThoriumWorld;
 import net.minecraft.client.gui.components.debug.DebugEntryFps;
@@ -23,6 +24,7 @@ public class DebugEntryFpsMixin {
       DebugScreenDisplayer displayer, @Nullable Level level, @Nullable LevelChunk clientChunk, @Nullable LevelChunk serverChunk, CallbackInfo ci
    ) {
       displayer.addPriorityLine(thorium$line());
+      displayer.addPriorityLine(FrameProfiler.limitLine());
    }
 
    private static String thorium$line() {

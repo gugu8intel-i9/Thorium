@@ -92,6 +92,7 @@ public final class Bench implements ClientModInitializer {
 			this.samples.add(mc.getFps());
 			System.out.println("[bench] second " + this.samples.size() + " fps " + mc.getFps());
 			if (SKY) this.sky(mc);
+			if (Boolean.getBoolean("bench.f3") && this.samples.size() == 1) mc.debugEntries.setOverlayVisible(true);
 		}
 		if (this.samples.size() >= SECONDS) {
 			this.done = true;
