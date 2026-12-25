@@ -76,6 +76,9 @@ public final class FrameProfiler {
          limit = "graphics card";
       } else if (processor >= total * 0.85) {
          limit = "processor";
+      } else if (timed && Math.max(card, processor) >= total * 0.7) {
+         // Neither fills the frame alone, but too little is idle for a frame limit: name the busier one.
+         limit = card >= processor ? "graphics card" : "processor";
       } else {
          limit = timed ? "frame limit or vsync" : "graphics card or vsync";
       }
