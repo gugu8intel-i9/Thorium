@@ -1,5 +1,6 @@
 package dev.thorium.misc;
 
+import dev.thorium.gpu.MacCheck;
 import java.util.Locale;
 
 public final class FrameProfiler {
@@ -54,7 +55,7 @@ public final class FrameProfiler {
    }
 
    public static String tips() {
-      boolean gpuBound = GpuProfiler.available() && GpuProfiler.gpuFrameMs >= GpuProfiler.cpuFrameMs * 0.85 || ms(5) > averageFrame / 1000000.0 * 0.35;
+      boolean gpuBound = GpuProfiler.available() && !GpuProfiler.byWaiting() && GpuProfiler.gpuFrameMs >= GpuProfiler.cpuFrameMs * 0.85 || ms(5) > averageFrame / 1000000.0 * 0.35;
       if (gpuBound) {
          return "Tip: the graphics card is the limit. Clouds Fast or Off, Biome Blend off and a lower render distance save the most here.";
       } else {
@@ -72,7 +73,18 @@ public final class FrameProfiler {
       boolean timed = GpuProfiler.available();
       double card = GpuProfiler.gpuFrameMs;
       String limit;
-      if (timed && card >= total * 0.85) {
+      if (timed && GpuProfiler.byWaiting()) {
+         // These times hold both the processor's drawing work and the card's. Together well under a frame: something else waits.
+         double own = card - GpuProfiler.waitedMs + ms(TICK) + ms(PREPARE);
+         if (own + GpuProfiler.waitedMs < total * 0.7) {
+            limit = "frame limit or vsync";
+         } else {
+            limit = GpuProfiler.waitedMs >= own ? "graphics card" : "processor";
+         }
+
+         processor = own;
+         card = GpuProfiler.waitedMs;
+      } else if (timed && card >= total * 0.85) {
          limit = "graphics card";
       } else if (processor >= total * 0.85) {
          limit = "processor";
@@ -85,7 +97,7 @@ public final class FrameProfiler {
 
       // Short, answer first: the other column of F3 covers the end of a long line.
       String gpu = timed ? String.format(Locale.ROOT, "%.1f", card) : "?";
-      return String.format(Locale.ROOT, "Limit: %s (frame %.1f ms, CPU %.1f, GPU %s)", limit, total, processor, gpu);
+      return String.format(Locale.ROOT, "Limit: %s (frame %.1f ms, CPU %.1f, GPU %s)%s", limit, total, processor, gpu, MacCheck.vsyncNote());
    }
 
    public static String summary() {

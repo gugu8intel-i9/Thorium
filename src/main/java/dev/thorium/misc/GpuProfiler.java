@@ -35,6 +35,10 @@ public final class GpuProfiler implements ProfilerFiller {
    private static boolean anyNonZero;
    private static boolean ready;
    private static boolean timing;
+   /** The driver's timers stay empty, so some frames are timed by waiting for the card at each part. */
+   private static boolean byWaiting;
+   /** Timed by waiting: how long the processor had nothing to do but wait for the card. */
+   public static double waitedMs;
    private static long timeUntil;
    private static final double[] results = new double[160];
    public static double gpuFrameMs;
@@ -61,6 +65,11 @@ public final class GpuProfiler implements ProfilerFiller {
    }
 
    private static boolean wanted() {
+      if (byWaiting) {
+         // Waiting slows those frames down: only for someone looking at the numbers, never while comparing settings.
+         return System.nanoTime() < timeUntil && !TerrainTuner.INSTANCE.running() && !Benchmark.isRunning();
+      }
+
       return System.nanoTime() < timeUntil || TerrainTuner.INSTANCE.running() || Benchmark.isRunning() || Boolean.getBoolean("thorium.logStats");
    }
 
@@ -112,6 +121,12 @@ public final class GpuProfiler implements ProfilerFiller {
          timing = wanted();
          if (timing) {
             int finished = gpu.profilerBeginFrame(results);
+            if (finished < 0) {
+               byWaiting = true;
+               finished = -finished;
+               waitedMs = smooth(waitedMs, results[19]);
+               results[19] = 0.0;
+            }
 
             for (int i = 0; i < finished; i++) {
                int o = i * 20;
@@ -138,6 +153,10 @@ public final class GpuProfiler implements ProfilerFiller {
 
    public static void endFrame() {
       mark(7);
+   }
+
+   public static boolean byWaiting() {
+      return byWaiting;
    }
 
    public static boolean available() {
@@ -172,7 +191,7 @@ public final class GpuProfiler implements ProfilerFiller {
       }
 
       Arrays.sort(order, (a, b) -> Double.compare(labelMs[b], labelMs[a]));
-      StringBuilder out = new StringBuilder("GPU ms:");
+      StringBuilder out = new StringBuilder(byWaiting ? "GPU ms (approx):" : "GPU ms:");
       for (int n = 0; n < count && labelMs[order[n]] >= 0.05; n++) {
          int l = order[n];
          String name = switch (l) {

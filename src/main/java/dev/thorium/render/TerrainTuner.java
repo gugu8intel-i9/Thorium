@@ -119,7 +119,7 @@ public final class TerrainTuner {
          } else if (!this.measuring) {
             if (now - this.phaseStart >= 1500000000L) {
                this.measuring = true;
-               this.gpuTimed = GpuProfiler.available();
+               this.gpuTimed = GpuProfiler.available() && !GpuProfiler.byWaiting();
                this.phaseStart = now;
                this.sampleCount = 0;
                pipeline.drawNanos = 0L;

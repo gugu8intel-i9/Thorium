@@ -5,6 +5,7 @@ import dev.thorium.misc.FrameProfiler;
 import dev.thorium.misc.GpuProfiler;
 import dev.thorium.render.TerrainPipeline;
 import dev.thorium.world.ThoriumWorld;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.components.debug.DebugEntryFps;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.world.level.Level;
@@ -17,6 +18,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({DebugEntryFps.class})
 public class DebugEntryFpsMixin {
+   private static final String THORIUM_VERSION = FabricLoader.getInstance()
+      .getModContainer("thorium")
+      .map(m -> m.getMetadata().getVersion().getFriendlyString())
+      .orElse("");
+
    @Inject(
       method = {"display"},
       at = {@At("TAIL")}
@@ -37,7 +43,7 @@ public class DebugEntryFpsMixin {
       TerrainPipeline pipeline = world.pipeline();
       if (world.isActive() && pipeline != null) {
          String how = pipeline.gpuCullingActive() ? "GPU culling" : pipeline.variant().describe();
-         return "Terrain: Thorium renderer, tier "
+         return "Terrain: Thorium " + THORIUM_VERSION + " renderer, tier "
             + pipeline.tier()
             + " ("
             + how

@@ -12,6 +12,7 @@ import net.minecraft.util.Util.OS;
 public final class MacCheck {
    private static final boolean MAC = Util.getPlatform() == OS.OSX || Boolean.getBoolean("thorium.fakeMac");
    private static String swap = "";
+   private static String note = "";
 
    private MacCheck() {
    }
@@ -35,9 +36,15 @@ public final class MacCheck {
             }
 
             swap = now < 0 ? "" : "VSync on the driver: " + (now == 0 ? "off" : "on") + (now == want ? "" : " (the driver refuses VSync off)");
+            note = now < 0 ? "" : now == 0 ? " VSync off" : now == want ? " VSync on" : " VSync forced on by the driver";
             Thorium.LOGGER.info("[macos] swap interval {} (asked {})", now, want);
          }
       }
+   }
+
+   /** What the driver really does, for F3; empty off macOS. */
+   public static String vsyncNote() {
+      return note;
    }
 
    public static String summary() {

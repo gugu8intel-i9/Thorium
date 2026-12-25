@@ -195,6 +195,7 @@ gl_table! {
     true glGetFramebufferAttachmentParameteriv: fn(GLenum, GLenum, GLenum, *mut GLint);
     true glDrawArrays: fn(GLenum, GLint, GLsizei);
     true glFlush: fn();
+    true glFinish: fn();
     true glDrawElements: fn(GLenum, GLsizei, GLenum, *const c_void);
     true glMultiDrawElementsBaseVertex: fn(GLenum, *const GLsizei, GLenum, *const *const c_void, GLsizei, *const GLint);
     true glReadPixels: fn(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, *mut c_void);

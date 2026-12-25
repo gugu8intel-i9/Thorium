@@ -163,7 +163,7 @@ public final class Gpu {
    public int profilerBeginFrame(double[] out) {
       try {
          int n = (int)this.profilerBegin.invokeExact((MemorySegment)this.profilerOut);
-         MemorySegment.copy(this.profilerOut, ValueLayout.JAVA_DOUBLE, 0L, out, 0, n * 20);
+         MemorySegment.copy(this.profilerOut, ValueLayout.JAVA_DOUBLE, 0L, out, 0, Math.abs(n) * 20);
          return n;
       } catch (Throwable var3) {
          throw fail(var3);
