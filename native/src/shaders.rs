@@ -271,8 +271,8 @@ void main() {
 }
 "#;
 
-pub const TERRAIN_FSH: &str = r#"// Fragment stage for both quad kinds. GRID tiles the sprite across merged faces with fract() and
-// samples with gradients of the unwrapped coordinates, so mip selection never jumps at tile seams.
+pub const TERRAIN_FSH: &str = r#"// Fragment stage for both quad kinds. GRID repeats the sprite across merged faces without
+// letting mip selection jump at the seams between repeats.
 uniform sampler2D uAtlas;
 uniform vec2 uAtlasSize;
 uniform int uUseRgss;
@@ -366,7 +366,14 @@ void main() {
 #endif
 #ifdef FAST_SAMPLING
     // Hardware filtering (nearest texels, blended mip levels): one fetch instead of the filtering math below.
-#ifdef MERGED_GRID
+#if defined(MERGED_GRID) && !defined(SAMPLE_LOD)
+    // The repeat is chosen once for each 2x2 block of pixels, at its middle, so the coordinates run on smoothly
+    // inside the block and the GPU picks the right mip level itself: a plain lookup, much cheaper than one with
+    // gradients. The clamp keeps pixels just past the repeat's edge inside the sprite.
+    vec2 toMiddle = 0.5 - mod(floor(gl_FragCoord.xy), 2.0);
+    vec2 tile = floor(vFaceUv + dFdx(vFaceUv) * toMiddle.x + dFdy(vFaceUv) * toMiddle.y);
+    vec4 color = texture(uAtlas, vSprite.xy + clamp(vFaceUv - tile, 0.001, 0.999) * size) * vColor;
+#elif defined(MERGED_GRID)
     vec4 color = sampleGrad(uv, du, dv) * vColor;
 #else
     // Per-vertex coordinates: the GPU's own derivatives are exact, so the plain lookup is enough.
