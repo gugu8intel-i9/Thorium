@@ -32,6 +32,22 @@ public final class Bench implements ClientModInitializer {
 		return since < WARMUP - 8 ? 180 : since < WARMUP + 2 ? 9.5F : 0;
 	}
 
+	/** With bench.sky: these times of day, facing west and then east, a few seconds each; prints when to take a picture. */
+	private static final int[] SKY_TIMES = {1000, 6000, 10000, 11700, 12500, 14000, 18000, 23000};
+	private static final boolean SKY = Boolean.getBoolean("bench.sky");
+	private int skyTime = -1;
+
+	private void sky(Minecraft mc) {
+		int step = this.samples.size() / 7, part = this.samples.size() % 7;
+		if (step >= SKY_TIMES.length) return;
+		if (step != this.skyTime) {
+			this.skyTime = step;
+			net.minecraft.server.MinecraftServer server = mc.getSingleplayerServer();
+			server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set " + SKY_TIMES[step]));
+		}
+		if (part == 3 || part == 6) System.out.println("[sky] shot " + SKY_TIMES[step] + (part == 3 ? "w" : "e"));
+	}
+
 	private void tick(Minecraft mc) {
 		if (mc.player == null || mc.level == null || this.done) {
 			return;
@@ -49,7 +65,8 @@ public final class Bench implements ClientModInitializer {
 		if (!Double.isNaN(this.y)) {
 			mc.player.getAbilities().flying = true;
 			mc.player.setDeltaMovement(0, 0, 0);
-			mc.player.snapTo(X + 0.5, this.y, Z + 0.5, YAW + turn((now - this.joined) / 1.0E9), PITCH);
+			mc.player.snapTo(X + 0.5, this.y, Z + 0.5,
+				SKY ? (this.samples.size() % 7 < 4 ? 90 : 270) : YAW + turn((now - this.joined) / 1.0E9), PITCH);
 		}
 		double since = (now - this.joined) / 1.0E9;
 		// A repeatable scene: noon, clear sky, no mobs, no random block changes. Entities that load with chunks are
@@ -74,6 +91,7 @@ public final class Bench implements ClientModInitializer {
 			this.lastSample = now;
 			this.samples.add(mc.getFps());
 			System.out.println("[bench] second " + this.samples.size() + " fps " + mc.getFps());
+			if (SKY) this.sky(mc);
 		}
 		if (this.samples.size() >= SECONDS) {
 			this.done = true;

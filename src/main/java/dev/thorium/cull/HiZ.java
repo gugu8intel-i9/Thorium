@@ -29,6 +29,14 @@ public final class HiZ {
    private double frameY;
    private double frameZ;
    private boolean frameValid;
+   /** With the camera at rest the depth picture stays the same, so only every few frames is it taken again (for block changes). */
+   private static final int REST_FRAMES = 4;
+   private final Matrix4f capturedViewProjection = new Matrix4f();
+   private double capturedX = Double.NaN;
+   private double capturedY;
+   private double capturedZ;
+   private int captures;
+   private int rested;
    public static final int OCCLUDED = 128;
 
    private HiZ() {
@@ -155,6 +163,7 @@ public final class HiZ {
 
    public void reset() {
       this.pyramid.invalidate();
+      this.capturedX = Double.NaN;
       Gpu gpu = Gpu.get();
       if (gpu != null) {
          gpu.hizReset();
@@ -167,6 +176,10 @@ public final class HiZ {
          Gpu gpu = Gpu.get();
          if (gpu != null) {
             this.frameValid = false;
+            if (this.resting()) {
+               return;
+            }
+
             int slot = gpu.hizCapture(depth, target.width, target.height);
             if (slot < 0) {
                Thorium.LOGGER.error("Occlusion capture failed, occlusion culling disabled: {}", gpu.lastError());
@@ -180,6 +193,28 @@ public final class HiZ {
             }
          }
       }
+   }
+
+   private boolean resting() {
+      boolean still = this.frameX == this.capturedX
+         && this.frameY == this.capturedY
+         && this.frameZ == this.capturedZ
+         && this.frameViewProjection.equals(this.capturedViewProjection);
+      if (!still) {
+         this.capturedViewProjection.set(this.frameViewProjection);
+         this.capturedX = this.frameX;
+         this.capturedY = this.frameY;
+         this.capturedZ = this.frameZ;
+         this.captures = 0;
+      }
+
+      // The first few at a new spot are all taken, so the culling settles at once.
+      if (++this.captures <= REST_FRAMES || ++this.rested >= REST_FRAMES) {
+         this.rested = 0;
+         return false;
+      }
+
+      return true;
    }
 
    private void poll() {
