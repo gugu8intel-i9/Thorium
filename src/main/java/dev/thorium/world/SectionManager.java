@@ -249,6 +249,7 @@ public final class SectionManager {
             section.gridGroupCounts = mesh.gridGroupCounts;
             section.groupBoxes = mesh.groupBoxes;
             section.allBox = mesh.allBox;
+            section.occluders = mesh.occluders;
             if (this.nativeGraph != null) {
                this.nativeGraph.setVisibility(section);
             }

@@ -39,6 +39,10 @@ public final class ThoriumConfig {
    public int configVersion = 0;
    static final int CURRENT_VERSION = 10;
    public boolean fastTextureFiltering = true;
+   /** Finds hidden chunks with a small depth picture drawn on the processor, not one read back from the graphics card. Set by the tuner. */
+   public boolean rasterOcclusion = false;
+   /** Which set of checks the last tuning ran; an older one is repeated once. */
+   public int tunedChecks = 0;
    public int ramCacheMB = 0;
    public int vramBudgetMB = 0;
    public boolean fastRedstone = true;

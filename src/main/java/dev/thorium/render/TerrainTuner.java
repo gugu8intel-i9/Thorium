@@ -2,6 +2,7 @@ package dev.thorium.render;
 
 import dev.thorium.Thorium;
 import dev.thorium.config.ThoriumConfig;
+import dev.thorium.cull.HiZ;
 import dev.thorium.gpu.Gpu;
 import dev.thorium.misc.GpuProfiler;
 import dev.thorium.world.SectionManager;
@@ -29,9 +30,11 @@ public final class TerrainTuner {
    private long lastFrame;
    private boolean measuring;
    private boolean rebuilding;
-   /** 0, or the occlusion check after the search: 1 measures hiding on, 2 off. */
+   private static final int CHECKS = 1;
+   /** 0, or the occlusion check after the search: 1 measures hiding with the card's depth, 2 with depth drawn on the processor, 3 none. */
    private int occlusionPhase;
    private double occlusionOnMs;
+   private double occlusionRasterMs;
    private boolean gpuTimed;
    private boolean autoChecked;
    private double[] samples = new double[4096];
@@ -136,7 +139,8 @@ public final class TerrainTuner {
                ThoriumConfig config = ThoriumConfig.get();
                if (this.occlusionPhase == 1) {
                   this.occlusionOnMs = ms;
-                  config.occlusionPays = false;
+                  config.rasterOcclusion = true;
+                  HiZ.INSTANCE.reset();
                   this.occlusionPhase = 2;
                   this.phaseStart = now;
                   this.measuring = false;
@@ -144,10 +148,23 @@ public final class TerrainTuner {
                }
 
                if (this.occlusionPhase == 2) {
+                  this.occlusionRasterMs = ms;
+                  config.occlusionPays = false;
+                  this.occlusionPhase = 3;
+                  this.phaseStart = now;
+                  this.measuring = false;
+                  return;
+               }
+
+               if (this.occlusionPhase == 3) {
+                  config.rasterOcclusion = this.occlusionRasterMs < this.occlusionOnMs * 0.97;
+                  HiZ.INSTANCE.reset();
+                  double on = config.rasterOcclusion ? this.occlusionRasterMs : this.occlusionOnMs;
                   // Off only when clearly faster: hiding also spares mobs and block entities behind hills.
-                  config.occlusionPays = !(ms < this.occlusionOnMs * 0.97);
+                  config.occlusionPays = !(ms < on * 0.97);
                   this.occlusionPhase = 0;
-                  this.say(this.output, String.format(java.util.Locale.ROOT, "  %6.2f ms  hiding things behind terrain: on (frame time)", this.occlusionOnMs));
+                  this.say(this.output, String.format(java.util.Locale.ROOT, "  %6.2f ms  hiding things behind terrain: depth from the graphics card (frame time)", this.occlusionOnMs));
+                  this.say(this.output, String.format(java.util.Locale.ROOT, "  %6.2f ms  hiding things behind terrain: depth drawn on the processor (frame time)", this.occlusionRasterMs));
                   this.say(this.output, String.format(java.util.Locale.ROOT, "  %6.2f ms  hiding things behind terrain: off (frame time)", ms));
                   this.finish(pipeline, search);
                   return;
@@ -157,6 +174,8 @@ public final class TerrainTuner {
                if (search.done()) {
                   if (config.sectionOcclusion || config.entityOcclusion) {
                      config.occlusionPays = true;
+                     config.rasterOcclusion = false;
+                     HiZ.INSTANCE.reset();
                      this.occlusionPhase = 1;
                      this.apply(pipeline, search.best());
                      this.phaseStart = now;
@@ -179,6 +198,7 @@ public final class TerrainTuner {
             if (this.occlusionPhase > 0) {
                // Left mid-check: back to the safe default.
                ThoriumConfig.get().occlusionPays = true;
+               ThoriumConfig.get().rasterOcclusion = false;
                this.occlusionPhase = 0;
             }
          }
@@ -191,7 +211,7 @@ public final class TerrainTuner {
          SectionManager manager = ThoriumWorld.INSTANCE.manager();
          if (manager != null && (manager.pendingBuilds() <= 300 || now - this.worldSince >= AUTO_DEADLINE_NANOS)) {
             this.autoChecked = true;
-            if (!pipeline.gpuCullingActive() && !renderer().equals(config.tunedRenderer)) {
+            if (!pipeline.gpuCullingActive() && (!renderer().equals(config.tunedRenderer) || config.tunedChecks < CHECKS)) {
                this.start(null);
             }
          }
@@ -215,6 +235,7 @@ public final class TerrainTuner {
       ThoriumConfig config = ThoriumConfig.get();
       config.terrainVariant = best.encode();
       config.tunedRenderer = renderer();
+      config.tunedChecks = CHECKS;
       ThoriumConfig.save();
       this.lastTable = search.table();
       Consumer<String> output = this.output;
@@ -225,7 +246,7 @@ public final class TerrainTuner {
          this.say(output, line);
       }
 
-      this.say(output, "Thorium: using " + best.describe() + (ThoriumConfig.get().occlusionPays ? "" : ", no hiding behind terrain") + ".");
+      this.say(output, "Thorium: using " + best.describe() + (!config.occlusionPays ? ", no hiding behind terrain" : config.rasterOcclusion ? ", hiding by depth drawn on the processor" : "") + ".");
    }
 
    private void say(@Nullable Consumer<String> output, String line) {

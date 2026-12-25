@@ -6,7 +6,10 @@ import dev.thorium.Thorium;
 import dev.thorium.config.ThoriumConfig;
 import dev.thorium.gpu.Gpu;
 import dev.thorium.nativebridge.NativeCore;
+import dev.thorium.render.TerrainTuner;
+import dev.thorium.world.ThoriumSection;
 import java.util.Arrays;
+import java.util.List;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.joml.Matrix4f;
 
@@ -65,7 +68,7 @@ public final class HiZ {
          }
       }
 
-      if (enabled()) {
+      if (enabled() && !this.usesRaster()) {
          this.poll();
       }
    }
@@ -172,7 +175,7 @@ public final class HiZ {
 
    public void capture(RenderTarget target) {
       int depth = dev.thorium.gpu.GlIds.texture(target.getDepthTexture());
-      if (!this.failed && this.frameValid && enabled() && depth > 0) {
+      if (!this.failed && this.frameValid && enabled() && !this.usesRaster() && depth > 0) {
          Gpu gpu = Gpu.get();
          if (gpu != null) {
             this.frameValid = false;
@@ -195,7 +198,57 @@ public final class HiZ {
       }
    }
 
+   private static final int RASTER_WIDTH = 256;
+   private static final int RASTER_HEIGHT = 144;
+   private static final int RASTER_FACES = 16384;
+   private final float[] rasterDepth = new float[RASTER_WIDTH * RASTER_HEIGHT];
+   private final int[] rasterFaces = new int[RASTER_FACES];
+   private int[] rasterStarts = new int[256];
+   private final float[] rasterMatrix = new float[16];
+   private final double[] rasterCamera = new double[3];
+
+   public boolean usesRaster() {
+      return ThoriumConfig.get().rasterOcclusion && NativeCore.get() != null;
+   }
+
+   /** Draws the nearest solid faces of this frame's view, nearest sections first, and makes them the depth picture. */
+   public void raster(List<ThoriumSection> visible, int[] coords) {
+      if (!enabled() || !this.usesRaster() || this.resting()) {
+         return;
+      }
+
+      if (this.rasterStarts.length <= visible.size()) {
+         this.rasterStarts = new int[visible.size() * 2];
+      }
+
+      int faces = 0;
+      int count = 0;
+      while (count < visible.size()) {
+         int[] f = visible.get(count).occluders;
+         if (faces + f.length > RASTER_FACES) {
+            break;
+         }
+
+         this.rasterStarts[count++] = faces;
+         System.arraycopy(f, 0, this.rasterFaces, faces, f.length);
+         faces += f.length;
+      }
+
+      this.rasterStarts[count] = faces;
+      this.rasterCamera[0] = this.frameX;
+      this.rasterCamera[1] = this.frameY;
+      this.rasterCamera[2] = this.frameZ;
+      boolean zeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
+      NativeCore.get()
+         .raster(this.rasterDepth, RASTER_WIDTH, RASTER_HEIGHT, this.frameViewProjection.get(this.rasterMatrix), this.rasterCamera, zeroToOne, coords, this.rasterStarts, count, this.rasterFaces);
+      this.pyramid.update(this.rasterDepth, RASTER_WIDTH, RASTER_HEIGHT, this.frameViewProjection, this.frameX, this.frameY, this.frameZ, zeroToOne);
+   }
+
    private boolean resting() {
+      if (!this.pyramid.isValid() || TerrainTuner.INSTANCE.running()) {
+         return false; // the tuner stands still but must see what moving costs
+      }
+
       boolean still = this.frameX == this.capturedX
          && this.frameY == this.capturedY
          && this.frameZ == this.capturedZ

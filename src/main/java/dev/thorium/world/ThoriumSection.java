@@ -54,6 +54,8 @@ public final class ThoriumSection {
    public byte[] groupBoxes = MeshBounds.FULL_BOXES;
    public float[] allBox = MeshBounds.FULL_UNION;
    public net.minecraft.client.renderer.texture.SpriteContents[] animated = dev.thorium.mesh.ThoriumMesh.NO_SPRITES;
+   /** Solid faces (first word of each), drawn to find what is hidden behind them. */
+   public int[] occluders = MeshBounds.NO_FACES;
    public int travelDirs;
    public int entryFace = -1;
 

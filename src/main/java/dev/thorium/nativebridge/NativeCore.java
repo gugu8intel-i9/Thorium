@@ -44,6 +44,7 @@ public final class NativeCore {
    private final MethodHandle lz4Bound;
    private final MethodHandle lz4Decompress;
    private final MethodHandle pyramidBuild;
+   private final MethodHandle raster;
    private final MethodHandle cullSections;
    private final MethodHandle cullSectionsTight;
    private final MethodHandle cullBoxes;
@@ -102,6 +103,23 @@ public final class NativeCore {
          this.pyramidBuild = linker.downcallHandle(
             find(lookup, "thorium_pyramid_build"),
             FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, INT),
+            heap
+         );
+         this.raster = linker.downcallHandle(
+            find(lookup, "thorium_raster"),
+            FunctionDescriptor.of(
+               INT,
+               ValueLayout.ADDRESS,
+               INT,
+               INT,
+               ValueLayout.ADDRESS,
+               ValueLayout.ADDRESS,
+               INT,
+               ValueLayout.ADDRESS,
+               ValueLayout.ADDRESS,
+               INT,
+               ValueLayout.ADDRESS
+            ),
             heap
          );
          FunctionDescriptor cull = FunctionDescriptor.of(
@@ -401,6 +419,27 @@ public final class NativeCore {
             );
       } catch (Throwable var6) {
          throw new IllegalStateException(var6);
+      }
+   }
+
+   /** Draws block faces into a small depth picture; returns how many covered any pixel. */
+   public int raster(float[] depth, int width, int height, float[] matrix, double[] camera, boolean zeroToOne, int[] sections, int[] starts, int count, int[] faces) {
+      try {
+         return (int)this.raster
+            .invokeExact(
+               (MemorySegment)MemorySegment.ofArray(depth),
+               width,
+               height,
+               (MemorySegment)MemorySegment.ofArray(matrix),
+               (MemorySegment)MemorySegment.ofArray(camera),
+               (int)(zeroToOne ? 1 : 0),
+               (MemorySegment)MemorySegment.ofArray(sections),
+               (MemorySegment)MemorySegment.ofArray(starts),
+               count,
+               (MemorySegment)MemorySegment.ofArray(faces)
+            );
+      } catch (Throwable e) {
+         throw new IllegalStateException(e);
       }
    }
 

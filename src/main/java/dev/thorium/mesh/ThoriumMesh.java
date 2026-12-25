@@ -17,6 +17,8 @@ public final class ThoriumMesh {
    public final int[][] gridGroupCounts = new int[2][48];
    public byte[] groupBoxes = MeshBounds.FULL_BOXES;
    public float[] allBox = MeshBounds.FULL_UNION;
+   /** Solid faces merged by shape alone, for finding what they hide. */
+   public int[] occluders = MeshBounds.NO_FACES;
    public int[] translucentOrder;
    public double sortX = Double.NaN;
    public double sortY;

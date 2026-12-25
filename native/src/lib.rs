@@ -6,6 +6,7 @@ pub mod gpu;
 pub mod graph;
 pub mod kernels;
 pub mod mesh;
+pub mod raster;
 pub mod shaders;
 
 use std::cell::RefCell;
@@ -245,6 +246,29 @@ pub unsafe extern "C" fn thorium_cull_sections_tight(
             out,
         );
         out.iter().filter(|&&m| m == cull::OCCLUDED as i64).count() as i32
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_raster(
+    depth: *mut f32,
+    width: i32,
+    height: i32,
+    matrix: *const f32,
+    camera: *const f64,
+    zero_to_one: i32,
+    sections: *const i32,
+    starts: *const i32,
+    count: i32,
+    faces: *const u32,
+) -> i32 {
+    guard(0, || {
+        let n = count.max(0) as usize;
+        let starts = sl(starts, n + 1);
+        let (width, height) = (width.max(0) as usize, height.max(0) as usize);
+        let mut t = raster::Target { depth: sl_mut(depth, width * height), width, height, zero_to_one: zero_to_one != 0 };
+        let c = sl(camera, 3);
+        raster::draw(&mut t, sl(matrix, 16), [c[0], c[1], c[2]], sl(sections, n * 3), starts, sl(faces, starts[n].max(0) as usize))
     })
 }
 

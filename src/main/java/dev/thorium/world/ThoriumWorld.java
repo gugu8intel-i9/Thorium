@@ -212,6 +212,7 @@ public final class ThoriumWorld {
       }
 
       this.viewProjection.get(this.frustum);
+      HiZ.INSTANCE.raster(visible, this.cullCoords);
       boolean occlusion = ThoriumConfig.get().sectionOcclusion && HiZ.INSTANCE.hasData();
       HiZ.INSTANCE.cullSections(this.cullCoords, this.cullAll, this.cullBoxes, this.frustum, n, this.cullMasks, camera.x, camera.y, camera.z, occlusion);
 

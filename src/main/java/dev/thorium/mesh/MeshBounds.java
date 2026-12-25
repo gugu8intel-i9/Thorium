@@ -1,6 +1,58 @@
 package dev.thorium.mesh;
 
 public final class MeshBounds {
+   public static final int[] NO_FACES = new int[0];
+
+   /** Per direction: the axis (0 x, 1 y, 2 z) it faces along, and those its two sides run along. */
+   private static final int[] AXIS = {1, 1, 2, 2, 0, 0}, U_AXIS = {0, 2, 1, 0, 2, 1}, V_AXIS = {2, 0, 0, 1, 1, 2};
+
+   /**
+    * The solid grid faces merged again by shape alone (texture and light do not matter for what they hide), in the
+    * layout of a grid quad's first word.
+    */
+   static int[] occluders(int[] grid) {
+      if (grid.length == 0) {
+         return NO_FACES;
+      }
+
+      int[] rows = new int[6 * 16 * 16]; // direction, layer, v: a bit per block along u
+      for (int i = 0; i < grid.length; i += ThoriumMesh.GRID_INTS) {
+         int q = grid[i];
+         int dir = q >> 12 & 7;
+         if ((q >> 27 & 1) == 0 && dir < 6) {
+            int run = (2 << (q >> 15 & 15)) - 1 << (q >> U_AXIS[dir] * 4 & 15);
+            int row = (dir << 4 | q >> AXIS[dir] * 4 & 15) << 4 | q >> V_AXIS[dir] * 4 & 15;
+            for (int v = 0; v <= (q >> 19 & 15); v++) {
+               rows[row + v] |= run;
+            }
+         }
+      }
+
+      int[] out = new int[64];
+      int n = 0;
+      for (int row = 0; row < rows.length; row++) {
+         while (rows[row] != 0) {
+            int u = Integer.numberOfTrailingZeros(rows[row]);
+            int width = Integer.numberOfTrailingZeros(~(rows[row] >> u));
+            int run = (1 << width) - 1 << u;
+            int height = 0;
+            do {
+               rows[row + height++] &= ~run;
+            } while ((row & 15) + height < 16 && (rows[row + height] & run) == run);
+
+            int dir = row >> 8;
+            if (n == out.length) {
+               out = java.util.Arrays.copyOf(out, n * 2);
+            }
+
+            out[n++] = (row >> 4 & 15) << AXIS[dir] * 4 | u << U_AXIS[dir] * 4 | (row & 15) << V_AXIS[dir] * 4
+               | dir << 12 | width - 1 << 15 | height - 1 << 19;
+         }
+      }
+
+      return java.util.Arrays.copyOf(out, n);
+   }
+
    public static final int GROUPS = 48;
    public static final int BOX_BYTES = 288;
    public static final byte[] FULL_BOXES = fullBoxes();
@@ -61,6 +113,7 @@ public final class MeshBounds {
    }
 
    static void compute(ThoriumMesh mesh) {
+      mesh.occluders = occluders(mesh.grid[ThoriumMesh.SOLID]);
       byte[] boxes = new byte[288];
 
       for (int g = 0; g < 48; g++) {
