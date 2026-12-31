@@ -54,6 +54,7 @@ public final class TerrainStorage {
    private boolean fullWarned;
    public long evictedTotal;
    public long restoredTotal;
+   private static final long GROW_BYTES_PER_FRAME = 8L << 20;
    private static final String[] KIND_NAMES = new String[]{"grid solid", "grid cutout", "free solid", "free cutout", "translucent"};
 
    public TerrainStorage() {
@@ -382,6 +383,13 @@ public final class TerrainStorage {
 
       for (ThoriumSection s : visible) {
          s.residencyFrame = this.frame;
+      }
+
+      if (this.vertices != null) {
+         for (int k = 0; k < 5; k++) {
+            this.vertices[k].growAhead(this.quads[k].usedUnits(), this.capUnits(k), GROW_BYTES_PER_FRAME);
+            this.quads[k].ensureCapacityExact(this.vertices[k].capacityUnits());
+         }
       }
    }
 

@@ -34,6 +34,8 @@ public final class Gpu {
    private final MethodHandle arenaBuffer;
    private final MethodHandle arenaTexture;
    private final MethodHandle arenaGrow;
+   private final MethodHandle arenaGrowBegin;
+   private final MethodHandle arenaGrowStep;
    private final MethodHandle arenaFill;
    private final MethodHandle arenaUpload;
    private final MethodHandle arenaUploadHeap;
@@ -80,6 +82,8 @@ public final class Gpu {
          this.arenaBuffer = linker.downcallHandle(find(lookup, "thorium_arena_buffer"), FunctionDescriptor.of(INT, INT));
          this.arenaTexture = linker.downcallHandle(find(lookup, "thorium_arena_texture"), FunctionDescriptor.of(INT, INT));
          this.arenaGrow = linker.downcallHandle(find(lookup, "thorium_arena_grow"), FunctionDescriptor.ofVoid(INT, LONG, LONG));
+         this.arenaGrowBegin = linker.downcallHandle(find(lookup, "thorium_arena_grow_begin"), FunctionDescriptor.ofVoid(INT, LONG));
+         this.arenaGrowStep = linker.downcallHandle(find(lookup, "thorium_arena_grow_step"), FunctionDescriptor.of(INT, INT, LONG));
          this.arenaFill = linker.downcallHandle(find(lookup, "thorium_arena_fill"), FunctionDescriptor.ofVoid(INT, LONG, LONG, INT, INT));
          FunctionDescriptor upload = FunctionDescriptor.ofVoid(INT, LONG, ADDR, LONG);
          this.arenaUpload = linker.downcallHandle(find(lookup, "thorium_arena_upload"), upload);
@@ -222,6 +226,23 @@ public final class Gpu {
    public void arenaGrow(int handle, long oldBytes, long newBytes) {
       try {
          this.arenaGrow.invokeExact((int)handle, (long)oldBytes, (long)newBytes);
+      } catch (Throwable var7) {
+         throw fail(var7);
+      }
+   }
+
+   public void arenaGrowBegin(int handle, long newBytes) {
+      try {
+         this.arenaGrowBegin.invokeExact((int)handle, (long)newBytes);
+      } catch (Throwable var7) {
+         throw fail(var7);
+      }
+   }
+
+   /** Copies up to {@code maxBytes} more into the bigger buffer; true once it has taken over. */
+   public boolean arenaGrowStep(int handle, long maxBytes) {
+      try {
+         return (int)this.arenaGrowStep.invokeExact((int)handle, (long)maxBytes) != 0;
       } catch (Throwable var7) {
          throw fail(var7);
       }

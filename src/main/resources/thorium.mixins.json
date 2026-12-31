@@ -10,6 +10,7 @@
 		"cache.SoundEngineMixin",
 		"cull.LevelExtractorMixin",
 		"cull.LevelExtractorTerrainMixin",
+		"cull.ChunkLightMixin",
 		"entity.LevelRendererEntityMixin",
 		"cull.QuadParticleGroupMixin",
 		"cull.CloudRendererMixin",

@@ -10,6 +10,7 @@ import dev.thorium.mesh.ThoriumMesher;
 import dev.thorium.misc.GpuProfiler;
 import dev.thorium.nativebridge.NativeCore;
 import dev.thorium.render.TerrainStorage;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -50,6 +51,8 @@ public final class SectionManager {
    private final TerrainStorage storage;
    private final Long2ObjectOpenHashMap<ThoriumSection> sections = new Long2ObjectOpenHashMap();
    private final LongOpenHashSet loadedChunks = new LongOpenHashSet();
+   private final Long2LongOpenHashMap unlit = new Long2LongOpenHashMap();
+   private static final long LIGHT_WAIT_MS = 1000L;
    private final LongOpenHashSet dirty = new LongOpenHashSet();
    private final LongOpenHashSet waiting = new LongOpenHashSet();
    private int waitCamX = Integer.MIN_VALUE;
@@ -141,7 +144,45 @@ public final class SectionManager {
       }
    }
 
+   /** Chunks come first and their light a moment later: building waits for the light, or it would all be done twice. */
    public void onChunkLoaded(int cx, int cz) {
+      if (this.level.getLightEngine().lightOnInColumn(SectionPos.getZeroNode(cx, cz))) {
+         this.addChunk(cx, cz);
+      } else {
+         this.unlit.put(ChunkPos.pack(cx, cz), Util.getMillis());
+      }
+   }
+
+   public void onChunkLit(int cx, int cz) {
+      if (this.unlit.containsKey(ChunkPos.pack(cx, cz))) {
+         this.addChunk(cx, cz);
+      } else if (this.loadedChunks.contains(ChunkPos.pack(cx, cz))) {
+         // A chunk already drawn was replaced: everything it touches may have changed.
+         for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+               for (int sy = this.minSectionY; sy <= this.maxSectionY; sy++) {
+                  this.markDirty(cx + dx, sy, cz + dz, false);
+               }
+            }
+         }
+      }
+   }
+
+   /** Light that never comes must not leave a hole in the world. */
+   private void addOverdueChunks() {
+      if (!this.unlit.isEmpty()) {
+         long now = Util.getMillis();
+
+         for (long pos : this.unlit.keySet().toLongArray()) {
+            if (now - this.unlit.get(pos) > LIGHT_WAIT_MS) {
+               this.addChunk(ChunkPos.getX(pos), ChunkPos.getZ(pos));
+            }
+         }
+      }
+   }
+
+   private void addChunk(int cx, int cz) {
+      this.unlit.remove(ChunkPos.pack(cx, cz));
       if (this.loadedChunks.add(ChunkPos.pack(cx, cz))) {
          for (int sy = this.minSectionY; sy <= this.maxSectionY; sy++) {
             this.getOrCreate(cx, sy, cz);
@@ -149,8 +190,15 @@ public final class SectionManager {
 
          for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-               for (int sy = this.minSectionY; sy <= this.maxSectionY; sy++) {
-                  this.markDirty(cx + dx, sy, cz + dz, false);
+               // Rebuild once, when the last neighbour is there, and only what was built without it.
+               boolean own = dx == 0 && dz == 0;
+               if (own || this.neighborsLoaded(cx + dx, cz + dz)) {
+                  for (int sy = this.minSectionY; sy <= this.maxSectionY; sy++) {
+                     ThoriumSection section = (ThoriumSection)this.sections.get(SectionPos.asLong(cx + dx, sy, cz + dz));
+                     if (section != null && (own || !section.built || section.builtEarly)) {
+                        this.markDirty(cx + dx, sy, cz + dz, false);
+                     }
+                  }
                }
             }
          }
@@ -160,6 +208,7 @@ public final class SectionManager {
    }
 
    public void onChunkUnloaded(int cx, int cz) {
+      this.unlit.remove(ChunkPos.pack(cx, cz));
       if (this.loadedChunks.remove(ChunkPos.pack(cx, cz))) {
          for (int sy = this.minSectionY; sy <= this.maxSectionY; sy++) {
             long key = SectionPos.asLong(cx, sy, cz);
@@ -180,6 +229,16 @@ public final class SectionManager {
 
             this.dirty.remove(key);
             this.waiting.remove(key);
+
+            // Should this chunk come back changed, its neighbours' edges have to follow.
+            for (int dx = -1; dx <= 1; dx++) {
+               for (int dz = -1; dz <= 1; dz++) {
+                  ThoriumSection n = (ThoriumSection)this.sections.get(SectionPos.asLong(cx + dx, sy, cz + dz));
+                  if (n != null) {
+                     n.builtEarly = true;
+                  }
+               }
+            }
          }
 
          this.graphChanged = true;
@@ -237,6 +296,7 @@ public final class SectionManager {
    }
 
    public void update(Vec3 camera, int renderDistance, Collection<ThoriumSection> visible) {
+      this.addOverdueChunks();
       ProfilerFiller profiler = Profiler.get();
       profiler.push("upload_built");
       this.applyResults();
@@ -318,7 +378,9 @@ public final class SectionManager {
       for (ThoriumSection section : this.sections.values()) {
          boolean wanted = this.lodFor(section, camera, distance);
          section.lodWanted = wanted;
-         if (section.built && wanted != section.lodBuilt && !section.dirty) {
+         if (!section.hasGeometry() && section.ramCopy == null) {
+            section.lodBuilt = wanted; // nothing to draw: the same at any distance
+         } else if (section.built && wanted != section.lodBuilt && !section.dirty) {
             this.markDirty(section.x, section.y, section.z, false);
          }
       }
@@ -377,6 +439,7 @@ public final class SectionManager {
                      && !NO_EARLY_BUILDS
                      && sectionx.seenStamp == seen
                      && !sectionx.built
+                     && insideFog(sectionx, camera, renderDistance)
                      && this.loadedChunks.contains(ChunkPos.pack(sectionx.x, sectionx.z));
                   if (!early) {
                      iterator.remove();
@@ -444,7 +507,8 @@ public final class SectionManager {
                sectionx.queuedVersion = sectionx.version;
                sectionx.lastBuildMs = now;
                sectionx.lodWanted = this.lodFor(sectionx, camera, dev.thorium.config.ThoriumConfig.get().lodDistance);
-               if (!sectionx.built && !this.neighborsLoaded(sectionx.x, sectionx.z)) {
+               sectionx.builtEarly = !this.neighborsLoaded(sectionx.x, sectionx.z);
+               if (!sectionx.built && sectionx.builtEarly) {
                   this.statBuiltEarly++;
                }
 
@@ -458,6 +522,14 @@ public final class SectionManager {
 
          this.statBuildsQueued = scheduled;
       }
+   }
+
+   /** Whether any of it is near enough to show through the fog at the edge of the view. */
+   private static boolean insideFog(ThoriumSection section, Vec3 camera, int renderDistance) {
+      double dx = Math.max(0.0, Math.abs(section.minBlockX() + 8 - camera.x) - 8.0);
+      double dz = Math.max(0.0, Math.abs(section.minBlockZ() + 8 - camera.z) - 8.0);
+      double end = renderDistance * 16.0;
+      return dx * dx + dz * dz < end * end;
    }
 
    private boolean isAirOnly(ThoriumSection section) {

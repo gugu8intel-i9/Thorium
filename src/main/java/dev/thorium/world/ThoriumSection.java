@@ -18,6 +18,8 @@ public final class ThoriumSection {
    public boolean dirty = true;
    public boolean playerDirty;
    public boolean built;
+   /** Built while a chunk next to it was missing: its edge changes when that chunk arrives. */
+   public boolean builtEarly;
    /** Whether the uploaded mesh is the simple far version, and whether the camera's distance now asks for it. */
    public boolean lodBuilt;
    public boolean lodWanted;

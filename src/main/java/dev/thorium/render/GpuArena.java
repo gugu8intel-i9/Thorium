@@ -17,6 +17,8 @@ public final class GpuArena {
    private long maxTexelBytes;
    private int clearWord = -1;
    private boolean limitWarned;
+   /** Size of the bigger buffer this arena is moving to a piece at a time, or 0. */
+   private long growingTo;
 
    public GpuArena(String name, int unitBytes, long initialUnits, int textureFormat) {
       this(name, unitBytes, initialUnits, textureFormat, false);
@@ -117,6 +119,10 @@ public final class GpuArena {
       this.fill(offset, units);
    }
 
+   public long usedUnits() {
+      return this.allocator.used();
+   }
+
    public long capacityUnits() {
       return this.allocator.capacity();
    }
@@ -126,7 +132,26 @@ public final class GpuArena {
       this.fill(offset, units);
    }
 
+   /** Moves on to a bigger buffer without one long pause: grows ahead of need, copying at most {@code stepBytes} a frame. */
+   public void growAhead(long neededUnits, long limitUnits, long stepBytes) {
+      long current = this.allocator.capacity();
+      if (this.growingTo > 0L) {
+         if (this.gpu.arenaGrowStep(this.handle, stepBytes)) {
+            this.allocator.grow(this.growingTo);
+            this.growingTo = 0L;
+         }
+      } else if (neededUnits > current * 17L / 20L) {
+         long target = Math.min(current + current / 4L, limitUnits);
+         if (target > current + current / 20L) {
+            this.gpu.arenaGrowBegin(this.handle, target * this.unitBytes);
+            this.growingTo = target;
+         }
+      }
+   }
+
    private void grow(long newUnits) {
+      newUnits = Math.max(newUnits, this.growingTo);
+      this.growingTo = 0L;
       long oldBytes = this.allocator.capacity() * this.unitBytes;
       if (this.handle >= 0) {
          this.gpu.arenaGrow(this.handle, oldBytes, newUnits * this.unitBytes);

@@ -14,7 +14,7 @@ use std::ffi::c_void;
 use std::slice;
 use std::sync::atomic::Ordering;
 
-const ABI_VERSION: i32 = 8;
+const ABI_VERSION: i32 = 9;
 
 /// Runs `f`, turning a Rust panic into `fallback` instead of tearing down the game.
 fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
@@ -454,6 +454,20 @@ pub unsafe extern "C" fn thorium_arena_grow(handle: i32, old_bytes: i64, new_byt
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn thorium_arena_grow_begin(handle: i32, new_bytes: i64) {
+    guard((), || {
+        if let Some(g) = gpu::get() {
+            g.arena_grow_begin(handle, new_bytes)
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_arena_grow_step(handle: i32, max_bytes: i64) -> i32 {
+    guard(0, || gpu::get().map_or(0, |g| g.arena_grow_step(handle, max_bytes) as i32))
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn thorium_arena_fill(handle: i32, offset_units: i64, units: i64, unit_bytes: i32, word: i32) {
     guard((), || {
         if let Some(g) = gpu::get() {
@@ -488,9 +502,11 @@ pub unsafe extern "C" fn thorium_mirror_upload(
         let texels = if kind <= 1 { units } else { units * 2 };
         let src = sl(quads, texels * 4);
         let o = sl(origin, 4);
-        let mut out = Vec::new();
+        let mut out = std::mem::take(&mut g.vertex_scratch);
+        out.clear();
         gpu::mirror::convert(kind, src, units, [o[0], o[1], o[2], o[3]], sl(materials, material_floats.max(0) as usize), &mut out);
         g.arena_upload(handle, byte_offset, out.as_ptr() as *const c_void, out.len() as i64 * 4);
+        g.vertex_scratch = out;
     })
 }
 

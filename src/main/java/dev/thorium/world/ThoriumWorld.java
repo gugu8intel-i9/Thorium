@@ -151,6 +151,13 @@ public final class ThoriumWorld {
       }
    }
 
+   /** A chunk's light has arrived (or a server replaced the chunk in place). */
+   public void onChunkLit(int cx, int cz) {
+      if (this.manager != null) {
+         this.manager.onChunkLit(cx, cz);
+      }
+   }
+
    public void applyChunkChanges(ChunkLoadingRenderState chunks) {
       SectionManager manager = this.manager;
       if (manager != null) {

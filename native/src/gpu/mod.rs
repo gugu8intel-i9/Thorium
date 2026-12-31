@@ -19,6 +19,14 @@ pub struct Arena {
     pub texture: GLuint,
     pub format: GLenum,
     pub bytes: i64,
+    /// A bigger buffer being filled a piece at a time while this one is still drawn from.
+    next: Option<Next>,
+}
+
+struct Next {
+    buffer: GLuint,
+    bytes: i64,
+    copied: i64,
 }
 
 pub struct Gpu {
@@ -26,6 +34,8 @@ pub struct Gpu {
     pub has_indirect: bool,
     pub error: String,
     pub arenas: Vec<Option<Arena>>,
+    /// Reused between vertex uploads.
+    pub vertex_scratch: Vec<u32>,
     /// CPU ms inside our calls since the last read: state, chunk list, draws, uploads, depth copy.
     pub timings: [f64; 5],
     pub profiler: profiler::Profiler,
@@ -62,6 +72,7 @@ pub unsafe fn init(addresses: &[usize]) -> i32 {
                 has_indirect,
                 error: String::new(),
                 arenas: Vec::new(),
+                vertex_scratch: Vec::new(),
                 timings: [0.0; 5],
                 profiler: profiler::Profiler::default(),
                 hiz: hiz::Hiz::default(),
@@ -103,7 +114,7 @@ impl Gpu {
             (gl.glGenTextures)(1, &mut texture);
             self.attach_texture(texture, format, buffer);
         }
-        let arena = Arena { buffer, texture, format, bytes: bytes.max(16) };
+        let arena = Arena { buffer, texture, format, bytes: bytes.max(16), next: None };
         if let Some(i) = self.arenas.iter().position(|a| a.is_none()) {
             self.arenas[i] = Some(arena);
             i as i32
@@ -126,8 +137,15 @@ impl Gpu {
     }
 
     pub unsafe fn arena_grow(&mut self, handle: i32, old_bytes: i64, new_bytes: i64) {
+        if self.arena(handle).and_then(|a| a.next.as_ref()).is_some_and(|n| n.bytes >= new_bytes) {
+            self.arena_grow_step(handle, i64::MAX);
+            return;
+        }
         let t = Instant::now();
-        let Some(Some(a)) = self.arenas.get(handle as usize) else { return };
+        let Some(Some(a)) = self.arenas.get_mut(handle as usize) else { return };
+        if let Some(n) = a.next.take() {
+            (self.gl.glDeleteBuffers)(1, &n.buffer);
+        }
         let (old, texture, format) = (a.buffer, a.texture, a.format);
         let gl = &self.gl;
         let mut buffer = 0;
@@ -151,6 +169,47 @@ impl Gpu {
         self.timings[3] += ms_since(t);
     }
 
+    /// Starts moving an arena (without a texture) to a bigger buffer; arena_grow_step does the copying.
+    pub unsafe fn arena_grow_begin(&mut self, handle: i32, new_bytes: i64) {
+        let Some(Some(a)) = self.arenas.get_mut(handle as usize) else { return };
+        if a.next.is_some() || a.texture != 0 || new_bytes <= a.bytes {
+            return;
+        }
+        let gl = &self.gl;
+        let mut buffer = 0;
+        (gl.glGenBuffers)(1, &mut buffer);
+        (gl.glBindBuffer)(COPY_WRITE_BUFFER, buffer);
+        (gl.glBufferData)(COPY_WRITE_BUFFER, new_bytes as isize, std::ptr::null(), DYNAMIC_DRAW);
+        (gl.glBindBuffer)(COPY_WRITE_BUFFER, 0);
+        a.next = Some(Next { buffer, bytes: new_bytes, copied: 0 });
+    }
+
+    /// Copies up to max_bytes more. Returns true once the bigger buffer has taken over.
+    pub unsafe fn arena_grow_step(&mut self, handle: i32, max_bytes: i64) -> bool {
+        let t = Instant::now();
+        let Some(Some(a)) = self.arenas.get_mut(handle as usize) else { return false };
+        let Some(n) = a.next.as_mut() else { return false };
+        let gl = &self.gl;
+        let count = max_bytes.min(a.bytes - n.copied);
+        if count > 0 {
+            (gl.glBindBuffer)(COPY_READ_BUFFER, a.buffer);
+            (gl.glBindBuffer)(COPY_WRITE_BUFFER, n.buffer);
+            (gl.glCopyBufferSubData)(COPY_READ_BUFFER, COPY_WRITE_BUFFER, n.copied as isize, n.copied as isize, count as isize);
+            (gl.glBindBuffer)(COPY_READ_BUFFER, 0);
+            (gl.glBindBuffer)(COPY_WRITE_BUFFER, 0);
+            n.copied += count;
+        }
+        let done = n.copied >= a.bytes;
+        if done {
+            let n = a.next.take().unwrap();
+            (gl.glDeleteBuffers)(1, &a.buffer);
+            a.buffer = n.buffer;
+            a.bytes = n.bytes;
+        }
+        self.timings[3] += ms_since(t);
+        done
+    }
+
     pub unsafe fn arena_upload(&mut self, handle: i32, offset: i64, data: *const c_void, bytes: i64) {
         let t = Instant::now();
         let Some(a) = self.arena(handle) else { return };
@@ -160,6 +219,11 @@ impl Gpu {
         let gl = &self.gl;
         (gl.glBindBuffer)(COPY_WRITE_BUFFER, a.buffer);
         (gl.glBufferSubData)(COPY_WRITE_BUFFER, offset as isize, bytes as isize, data);
+        if let Some(n) = a.next.as_ref().filter(|n| offset < n.copied) {
+            // This part has been moved already: change it there too.
+            (gl.glBindBuffer)(COPY_WRITE_BUFFER, n.buffer);
+            (gl.glBufferSubData)(COPY_WRITE_BUFFER, offset as isize, bytes as isize, data);
+        }
         (gl.glBindBuffer)(COPY_WRITE_BUFFER, 0);
         self.timings[3] += ms_since(t);
     }
@@ -185,6 +249,9 @@ impl Gpu {
         if let Some(slot) = self.arenas.get_mut(handle as usize) {
             if let Some(a) = slot.take() {
                 (self.gl.glDeleteBuffers)(1, &a.buffer);
+                if let Some(n) = &a.next {
+                    (self.gl.glDeleteBuffers)(1, &n.buffer);
+                }
                 if a.texture != 0 {
                     (self.gl.glDeleteTextures)(1, &a.texture);
                 }
