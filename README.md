@@ -1,10 +1,30 @@
 # Thorium
 
-A Fabric mod that replaces Minecraft's terrain renderer to raise the frame rate, with its core written in Rust.
-It is built for older graphics cards, including Macs limited to OpenGL 4.1.
+A fast Minecraft client. It replaces Minecraft's world drawing to raise the frame rate, with its core written in Rust,
+and adds a menu full of HUD items and extras. It is built for older graphics cards, including Macs limited to OpenGL 4.1.
 
-**Minecraft 26.4 / 26.4.1**, Java 25, Fabric Loader and Fabric API. Needs Minecraft's OpenGL backend.
-If Sodium is installed, Sodium draws the terrain instead.
+## Install
+
+- **As a client:** double-click the jar (needs Java on the computer). It adds a "Thorium" entry to the normal Minecraft
+  launcher, with Fabric and Fabric API set up in a folder of its own.
+- **As a mod:** put the jar in the `mods` folder with Fabric Loader and Fabric API.
+
+**Minecraft 26.4 / 26.4.1**, Java 25 (the launcher brings its own). Needs Minecraft's OpenGL backend.
+If Sodium is installed, Sodium draws the world instead.
+
+## The menu: Right Shift
+
+| | |
+|---|---|
+| HUD | FPS, clicks, ping, coordinates, keystrokes, armour, potion effects, frame graph, clock, day, speed, arrows, combo, hit distance, server, memory, play time |
+| Game | Zoom (hold C, scroll to change), always sprint |
+| Looks | Fullbright, time of day, weather, crosshair, block outline, low fire, hide parts of the screen, your own name |
+| Chat | Times, joined repeats, click to copy |
+| Speed | The settings that decide the frame rate |
+| Profiles, Colours | Named sets of settings; light or dark menu and its main colour |
+
+"Move HUD" drags, snaps and resizes everything on screen. Anything switched off costs nothing.
+Some servers have rules about fullbright; check before using it there.
 
 ## Build
 
@@ -15,7 +35,8 @@ The jar lands in `build/libs/`. It packs the compiled Rust core from `native/pre
 
 ## Layout
 
-- `src/` - the mod (Java)
+- `src/main/` - the mod (Java); `client/` in it is the menu, HUD and extras
+- `src/installer/` - what runs when the jar is double-clicked
 - `native/src/` - the Rust core: mesh building, culling, OpenGL drawing, shaders
 - `tools/benchbed/` - the test mod used to measure frame rate
 

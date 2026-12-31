@@ -12,6 +12,7 @@ import dev.thorium.mesh.BlockStateTable;
 import dev.thorium.mesh.MaterialRegistry;
 import dev.thorium.mesh.SpriteRegistry;
 import dev.thorium.mesh.ThoriumMesher;
+import dev.thorium.render.ProjectionCapture;
 import dev.thorium.render.Residency;
 import dev.thorium.render.TerrainPipeline;
 import dev.thorium.render.TerrainStorage;
@@ -187,7 +188,7 @@ public final class ThoriumWorld {
          manager.update(camera.pos, renderDistance, this.graph.visible());
          this.storage.syncMaterials(this.materials, this.sprites);
          profiler.popPush("thorium_visibility");
-         this.viewProjection.set(camera.projectionMatrix).mul(camera.viewRotationMatrix);
+         ProjectionCapture.viewProjection(camera, this.viewProjection);
          this.graph.update(manager, camera.pos, this.viewProjection, renderDistance, Minecraft.getInstance().smartCull);
          profiler.popPush("thorium_residency");
          Residency.update(this.storage, this.graph.visible(), camera.pos.x, camera.pos.y, camera.pos.z);

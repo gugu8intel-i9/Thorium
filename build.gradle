@@ -28,8 +28,22 @@ processResources {
 }
 
 // The Rust native core, prebuilt per platform (native/prebuilt/<platform>/), packed under natives/.
+// The installer that runs when the jar is double-clicked goes in too; it must also start on old Java versions.
+sourceSets { installer }
 tasks.named('jar') {
 	from('native/prebuilt') { into 'natives' }
+	from(sourceSets.installer.output)
+	manifest { attributes 'Main-Class': 'dev.thorium.install.Installer' }
+}
+
+processInstallerResources {
+	def values = [version: project.version, minecraft: minecraft_version, loader: loader_version, fabricApi: fabric_api_version]
+	inputs.properties values
+	expand values
 }
 
 tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
+tasks.named('compileInstallerJava') {
+	options.release = 8
+	options.compilerArgs << '-Xlint:-options'
+}

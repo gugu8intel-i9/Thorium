@@ -48,5 +48,11 @@
 	"thorium.options.soundOptimiser": "Sound Optimiser",
 	"thorium.options.soundOptimiser.tooltip": "Keeps decoded sounds on disk (same samples, about 10x cheaper to load) and skips sounds nobody can hear: out of range, or too many copies at once.",
 	"thorium.options.entityLodPixels": "Tiny Entity Culling",
-	"thorium.options.entityLodPixels.tooltip": "Mobs and block entities smaller than this on screen aren't drawn. Doesn't affect gameplay."
+	"thorium.options.entityLodPixels.tooltip": "Mobs and block entities smaller than this on screen aren't drawn. Doesn't affect gameplay.",
+	"key.category.thorium.client": "Thorium",
+	"thorium.key.menu": "Open the Thorium menu",
+	"thorium.key.zoom": "Zoom",
+	"thorium.menu.button": "Thorium",
+	"thorium.menu.title": "Thorium",
+	"thorium.welcome": "Thorium is ready. Press %s for the menu."
 }

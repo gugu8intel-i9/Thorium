@@ -6,6 +6,7 @@ import dev.thorium.Thorium;
 import dev.thorium.config.ThoriumConfig;
 import dev.thorium.gpu.Gpu;
 import dev.thorium.nativebridge.NativeCore;
+import dev.thorium.render.ProjectionCapture;
 import dev.thorium.render.TerrainTuner;
 import dev.thorium.world.ThoriumSection;
 import java.util.Arrays;
@@ -54,7 +55,7 @@ public final class HiZ {
    }
 
    public void beginFrame(CameraRenderState camera) {
-      this.frameViewProjection.set(camera.projectionMatrix).mul(camera.viewRotationMatrix);
+      ProjectionCapture.viewProjection(camera, this.frameViewProjection);
       this.frameX = camera.pos.x;
       this.frameY = camera.pos.y;
       this.frameZ = camera.pos.z;

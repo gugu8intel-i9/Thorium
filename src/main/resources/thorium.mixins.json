@@ -39,7 +39,19 @@
 		"terrain.ProjectionMatrixBufferMixin",
 		"terrain.SectionOcclusionGraphMixin",
 		"misc.GameRendererProfileMixin",
-		"misc.DebugEntryFpsMixin"
+		"misc.DebugEntryFpsMixin",
+		"client.CameraMixin",
+		"client.MouseHandlerMixin",
+		"client.KeyMappingMixin",
+		"client.KeyboardInputMixin",
+		"client.LightmapMixin",
+		"client.ClientClockMixin",
+		"client.LevelWeatherMixin",
+		"client.HudCrosshairMixin",
+		"client.BlockOutlineMixin",
+		"client.ScreenFireMixin",
+		"client.ChatMixin",
+		"client.OwnNameMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

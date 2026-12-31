@@ -3,7 +3,7 @@
 	"id": "thorium",
 	"version": "${version}",
 	"name": "Thorium",
-	"description": "Maximum FPS for Minecraft: its own chunk builder with greedy-merged faces, vertex pulling, GPU-driven two-pass occlusion culling, and dynamic resolution with FSR upscaling.",
+	"description": "A fast Minecraft client: its own world renderer for the highest FPS, plus HUD, zoom, crosshair, chat and more in one menu (Right Shift).",
 	"authors": [],
 	"license": "MIT",
 	"icon": "assets/thorium/icon.png",

@@ -2,6 +2,7 @@ package dev.thorium.mixin.misc;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.thorium.client.Features;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
@@ -23,7 +24,7 @@ public class HudVignetteMixin {
       GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier texture, int x, int y, float u, float v, int width, int height, int texWidth, int texHeight, int color, Operation<Void> original
    ) {
       // A strength of 1 in 255 changes no pixel by more than one step.
-      if ((color & 0xFEFEFE) != 0) {
+      if ((color & 0xFEFEFE) != 0 && !(Features.CLEAN.on() && Features.CLEAN.vignette.get())) {
          original.call(graphics, pipeline, texture, x, y, u, v, width, height, texWidth, texHeight, color);
       }
    }

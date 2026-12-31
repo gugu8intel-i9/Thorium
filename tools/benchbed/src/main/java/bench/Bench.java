@@ -154,6 +154,7 @@ public final class Bench implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> this.tick(mc));
+		Ui.start();
 	}
 
 	/** With bench.turn: looks backwards first, then almost the right way, and faces the measured view 2 s into measuring. */
@@ -186,6 +187,10 @@ public final class Bench implements ClientModInitializer {
 		double t = since - (WARMUP - 20 - 2 * PRACTICE);
 		if (PRACTICE > 0 && t > 0 && t < 2 * PRACTICE) return Math.min(t, 2 * PRACTICE - t);
 		return Math.max(0, since - WARMUP);
+	}
+
+	static boolean running() {
+		return measuring;
 	}
 
 	private void tick(Minecraft mc) {
