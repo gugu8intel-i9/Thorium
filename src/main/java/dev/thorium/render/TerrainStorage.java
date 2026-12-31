@@ -79,7 +79,7 @@ public final class TerrainStorage {
          this.vertices = new GpuArena[5];
 
          for (int k = 0; k < 5; k++) {
-            long units = this.quads[k].capacityUnits();
+            long units = this.firstUnits(k);
             this.quads[k].close();
             this.pages[k].close();
             this.quads[k] = new GpuArena("Thorium " + KIND_NAMES[k] + " quads", unitBytes(k), units, 0, true);
@@ -87,6 +87,19 @@ public final class TerrainStorage {
             this.vertices[k] = new GpuArena("Thorium " + KIND_NAMES[k] + " vertices", VertexMirror.mirrorUnitBytes(k), this.quads[k].capacityUnits(), 0);
          }
       }
+   }
+
+   /** Room for a hilly world at the current view distance: reserving a bigger buffer later would hold up a frame. */
+   private long firstUnits(int kind) {
+      long units = this.quads[kind].capacityUnits();
+      long perColumn = kind == 0 ? 3400L : kind == 3 ? 1000L : 0L;
+      if (perColumn == 0L) {
+         return units;
+      }
+
+      long across = 2L * net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() + 1L;
+      long budgetShare = this.budgetBytes * (kind == 0 ? 6L : 1L) / 10L / VertexMirror.mirrorUnitBytes(kind);
+      return Math.max(units, Math.min(Math.min(across * across * perColumn, 1500000L), budgetShare));
    }
 
    public long usedBytes() {

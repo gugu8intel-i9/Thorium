@@ -33,8 +33,10 @@ public final class SectionSnapshot implements BlockAndTintGetter {
    private final ClientLevel level;
    private final CardinalLighting cardinalLighting;
    public final List<BlockEntity> blockEntities;
-   public final BlockState[] states = new BlockState[5832];
-   public final byte[] light = new byte[5832];
+   /** Filled by {@link #expand}; they belong to the building thread and are reused for its next section. */
+   public BlockState[] states;
+   public byte[] light;
+   private static final ThreadLocal<Work> WORK = ThreadLocal.withInitial(Work::new);
    private static final int LAYER_AFTER_ASKS = 16;
    private SectionSnapshot.@Nullable TintLayers tints;
    private final List<SectionSnapshot.TintLayers> allTints = new ArrayList<>(2);
@@ -81,6 +83,10 @@ public final class SectionSnapshot implements BlockAndTintGetter {
    }
 
    public void expand() {
+      Work work = WORK.get();
+      this.states = work.states;
+      this.light = work.light;
+
       for (int py = 0; py < 18; py++) {
          int ly = py - 1;
          int sy = ly < 0 ? 0 : (ly > 15 ? 2 : 1);
@@ -273,9 +279,17 @@ public final class SectionSnapshot implements BlockAndTintGetter {
          int x0 = this.originX() - 1 - dist;
          int z0 = this.originZ() - 1 - dist;
          int stride = size + 1;
-         int[] red = new int[stride * stride];
-         int[] green = new int[stride * stride];
-         int[] blue = new int[stride * stride];
+         Work work = WORK.get();
+         if (work.red.length != stride * stride) {
+            work.red = new int[stride * stride];
+            work.green = new int[stride * stride];
+            work.blue = new int[stride * stride];
+         }
+
+         // The first row and column are never written, so they stay 0.
+         int[] red = work.red;
+         int[] green = work.green;
+         int[] blue = work.blue;
          Holder<Biome> same = this.uniformBiome(y - this.originY() + 1);
          Holder<Biome>[] biomes = same != null ? null : ColumnBiomes.square(this.level, x0, y, z0, size);
 
@@ -325,6 +339,14 @@ public final class SectionSnapshot implements BlockAndTintGetter {
 
    public int getMinY() {
       return this.level.getMinY();
+   }
+
+   private static final class Work {
+      final BlockState[] states = new BlockState[5832];
+      final byte[] light = new byte[5832];
+      int[] red = new int[0];
+      int[] green = new int[0];
+      int[] blue = new int[0];
    }
 
    private static final class TintLayers {

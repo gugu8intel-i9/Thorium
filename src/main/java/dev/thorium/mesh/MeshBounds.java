@@ -10,12 +10,14 @@ public final class MeshBounds {
     * The solid grid faces merged again by shape alone (texture and light do not matter for what they hide), in the
     * layout of a grid quad's first word.
     */
+   private static final ThreadLocal<int[]> ROWS = ThreadLocal.withInitial(() -> new int[6 * 16 * 16]);
+
    static int[] occluders(int[] grid) {
       if (grid.length == 0) {
          return NO_FACES;
       }
 
-      int[] rows = new int[6 * 16 * 16]; // direction, layer, v: a bit per block along u
+      int[] rows = ROWS.get(); // direction, layer, v: a bit per block along u; the loop below leaves it all 0 again
       for (int i = 0; i < grid.length; i += ThoriumMesh.GRID_INTS) {
          int q = grid[i];
          int dir = q >> 12 & 7;

@@ -45,8 +45,9 @@ public final class SectionSource {
             LevelChunkSection section = chunk.getSections()[level.getSectionIndexFromSectionY(sectionY)];
             PalettedContainer<BlockState> states = section.hasOnlyAir() ? null : section.getStates().copy();
             SectionPos pos = SectionPos.of(sectionX, sectionY, sectionZ);
+            // Not copied: Minecraft replaces visible light data instead of changing it.
             DataLayer block = level.getLightEngine().getLayerListener(LightLayer.BLOCK).getDataLayerData(pos);
-            byte[] blockData = block != null && !block.isEmpty() ? (byte[])block.getData().clone() : null;
+            byte[] blockData = block != null && !block.isEmpty() ? block.getData() : null;
             byte[] skyData = null;
             byte[] skyColumns = null;
             int uniformSky = 0;
@@ -54,7 +55,7 @@ public final class SectionSource {
                LayerLightEventListener skyListener = level.getLightEngine().getLayerListener(LightLayer.SKY);
                DataLayer sky = skyListener.getDataLayerData(pos);
                if (sky != null && !sky.isEmpty()) {
-                  skyData = (byte[])sky.getData().clone();
+                  skyData = sky.getData();
                } else {
                   skyColumns = new byte[256];
                   MutableBlockPos probe = new MutableBlockPos();

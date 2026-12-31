@@ -31,7 +31,75 @@ public final class Bench implements ClientModInitializer {
 	public static void frame() {
 		long now = System.nanoTime();
 		if (measuring && lastFrame != 0 && frameCount < frameNanos.length) frameNanos[frameCount++] = now - lastFrame;
+		if (WHY && measuring) why(now - lastFrame);
 		lastFrame = now;
+	}
+
+	/** With bench.why: processor time each kind of thread used, in slow frames against the rest. */
+	private static final boolean WHY = Boolean.getBoolean("bench.why");
+	private static final java.util.Map<Long, Long> cpuLast = new java.util.HashMap<>();
+	private static final java.util.List<java.util.Map<String, Double>> whyFrames = new java.util.ArrayList<>();
+
+	private static final java.util.Map<Long, String> names = new java.util.HashMap<>();
+
+	private static void why(long nanos) {
+		java.util.Map<String, Double> m = new java.util.TreeMap<>();
+		// schedstat: nanoseconds on a processor, for every thread of the process (Java, compiler, collector, drawing).
+		for (java.io.File t : new java.io.File("/proc/self/task").listFiles()) {
+			try {
+				long id = Long.parseLong(t.getName());
+				String[] st = java.nio.file.Files.readString(t.toPath().resolve("schedstat")).split(" ");
+				long cpu = Long.parseLong(st[0]), wait = Long.parseLong(st[1]);
+				String name = names.get(id);
+				if (name == null) names.put(id, name = java.nio.file.Files.readString(t.toPath().resolve("comm")).trim().replaceAll("[-# ]*[0-9]+$", ""));
+				if (id == ProcessHandle.current().pid()) name = "main";
+				Long before = cpuLast.put(id, cpu), w0 = cpuLast.put(-id - 1000, wait);
+				if (before == null) continue;
+				m.merge(name, (cpu - before) / 1e6, Double::sum);
+				m.merge(name + " (waiting)", (wait - w0) / 1e6, Double::sum);
+			} catch (Exception e) {
+				// the thread ended
+			}
+		}
+		long gc = 0;
+		for (var g : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) gc += g.getCollectionTime();
+		Long g0 = cpuLast.put(-1L, gc);
+		m.put("~gc pause", g0 == null ? 0 : (double) (gc - g0));
+		long all = ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getProcessCpuTime();
+		Long a0 = cpuLast.put(-2L, all);
+		m.put("~whole program", a0 == null ? 0 : (all - a0) / 1e6);
+		m.put("~frame ms", nanos / 1e6);
+		whyFrames.add(m);
+	}
+
+	private static java.util.Map<String, Long> allocBefore;
+
+	/** Bytes each kind of thread has allocated so far. */
+	private static java.util.Map<String, Long> allocated() {
+		var bean = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+		java.util.Map<String, Long> m = new java.util.TreeMap<>();
+		long[] ids = bean.getAllThreadIds(), bytes = bean.getThreadAllocatedBytes(ids);
+		var infos = bean.getThreadInfo(ids);
+		for (int i = 0; i < ids.length; i++) if (infos[i] != null) m.merge(infos[i].getThreadName().replaceAll("[-# ]*[0-9]+.*", ""), bytes[i], Long::sum);
+		return m;
+	}
+
+	private static void whyReport() {
+		allocated().forEach((n, v) -> {
+			double mb = (v - allocBefore.getOrDefault(n, 0L)) / 1048576.0;
+			if (mb > 20) System.out.printf("[why] allocated by %-24s %.0f MB, %.2f MB a frame%n", n, mb, mb / frameCount);
+		});
+		if (whyFrames.size() < 40) return;
+		var f = new java.util.ArrayList<>(whyFrames.subList(1, whyFrames.size()));
+		f.sort(java.util.Comparator.comparingDouble(m -> -m.get("~frame ms")));
+		int w = f.size() / 20;
+		java.util.Set<String> names = new java.util.TreeSet<>();
+		f.forEach(m -> names.addAll(m.keySet()));
+		for (String n : names) {
+			double slow = f.subList(0, w).stream().mapToDouble(m -> m.getOrDefault(n, 0.0)).average().orElse(0);
+			double rest = f.subList(f.size() / 4, f.size() * 3 / 4).stream().mapToDouble(m -> m.getOrDefault(n, 0.0)).average().orElse(0);
+			if (slow > 1.5 || rest > 1.5) System.out.printf("[why] %-32s slow %.1f middle %.1f%n", n, slow, rest);
+		}
 	}
 
 	private static final double[] own = new double[1 << 20];
@@ -42,6 +110,21 @@ public final class Bench implements ClientModInitializer {
 		if (measuring && ownCount < own.length) own[ownCount++] = nanos / 1e6;
 	}
 
+	/** Chunk pieces Thorium has built so far. */
+	private static long built() {
+		try {
+			Class<?> w = Class.forName("dev.thorium.world.ThoriumWorld");
+			Object m = w.getMethod("manager").invoke(w.getField("INSTANCE").get(null));
+			var f = m.getClass().getDeclaredField("statBuiltTotal");
+			f.setAccessible(true);
+			return ((Number) f.get(m)).longValue();
+		} catch (Throwable e) {
+			return 0;
+		}
+	}
+
+	private static long builtBefore = -1;
+
 	private static String ownReport() {
 		if (ownCount == 0) return "";
 		double[] f = java.util.Arrays.copyOf(own, ownCount);
@@ -49,7 +132,7 @@ public final class Bench implements ClientModInitializer {
 		int n = f.length;
 		double sum = 0;
 		for (double v : f) sum += v;
-		return String.format(java.util.Locale.ROOT, "%n[bench] FRAMES own work ms: mean %.2f median %.2f p90 %.2f p99 %.2f max %.1f", sum / n, f[n / 2], f[n * 9 / 10], f[n * 99 / 100], f[n - 1]);
+		return String.format(java.util.Locale.ROOT, "%n[bench] FRAMES own work ms: mean %.2f median %.2f p90 %.2f p99 %.2f max %.1f, pieces built %d", sum / n, f[n / 2], f[n * 9 / 10], f[n * 99 / 100], f[n - 1], built() - builtBefore);
 	}
 
 	private static String frameReport() {
@@ -96,6 +179,15 @@ public final class Bench implements ClientModInitializer {
 		if (part == 3 || part == 6) System.out.println("[sky] shot " + SKY_TIMES[step] + (part == 3 ? "w" : "e"));
 	}
 
+	/** With bench.practice: flies there and back first, so Java has finished compiling, then waits 20 s at the start. */
+	private static final int PRACTICE = Integer.getInteger("bench.practice", 0);
+
+	private static double flown(double since) {
+		double t = since - (WARMUP - 20 - 2 * PRACTICE);
+		if (PRACTICE > 0 && t > 0 && t < 2 * PRACTICE) return Math.min(t, 2 * PRACTICE - t);
+		return Math.max(0, since - WARMUP);
+	}
+
 	private void tick(Minecraft mc) {
 		String create = System.getProperty("bench.create");
 		if (create != null && mc.level == null && !this.creating && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen title) {
@@ -127,7 +219,7 @@ public final class Bench implements ClientModInitializer {
 		} else {
 			mc.player.getAbilities().flying = true;
 			mc.player.setDeltaMovement(0, 0, 0);
-			mc.player.snapTo(X + 0.5 + Math.max(0, (now - this.joined) / 1.0E9 - WARMUP) * FLY, this.y, Z + 0.5,
+			mc.player.snapTo(X + 0.5 + flown((now - this.joined) / 1.0E9) * FLY, this.y, Z + 0.5,
 				SKY ? (this.samples.size() % 7 < 4 ? 90 : 270) : YAW + turn((now - this.joined) / 1.0E9), PITCH);
 		}
 		double since = (now - this.joined) / 1.0E9;
@@ -149,7 +241,19 @@ public final class Bench implements ClientModInitializer {
 			return;
 		}
 		GpuParts.INSTANCE.collect(true);
+		if (!measuring) builtBefore = built();
+		if (!measuring && WHY) allocBefore = allocated();
 		measuring = true;
+		if (Boolean.getBoolean("bench.edit") && now - this.lastSample >= 1_000_000_000L && (this.samples.size() == 3 || this.samples.size() == 8)) {
+			boolean first = this.samples.size() == 3;
+			net.minecraft.server.MinecraftServer server = mc.getSingleplayerServer();
+			int py = (int) this.y;
+			server.execute(() -> {
+				for (String cmd : first ? new String[] {"fill " + (X - 14) + " " + (py - 2) + " " + (Z + 14) + " " + (X + 2) + " " + (py + 5) + " " + (Z + 14) + " gold_block",
+					"setblock " + (X - 6) + " " + (py + 2) + " " + (Z + 13) + " glowstone"} : new String[] {"fill " + (X - 10) + " " + py + " " + (Z + 14) + " " + (X - 2) + " " + (py + 3) + " " + (Z + 14) + " air"})
+					server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), cmd);
+			});
+		}
 		if (now - this.lastSample >= 1_000_000_000L) {
 			this.lastSample = now;
 			this.samples.add(mc.getFps());
@@ -162,6 +266,7 @@ public final class Bench implements ClientModInitializer {
 			this.done = true;
 			measuring = false;
 			System.out.println(frameReport() + ownReport());
+			if (WHY) whyReport();
 			// The first sample can straddle the warmup edge.
 			java.util.List<Integer> s = this.samples.subList(1, this.samples.size());
 			double avg = s.stream().mapToInt(Integer::intValue).average().orElse(0);

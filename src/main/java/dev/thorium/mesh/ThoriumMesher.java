@@ -250,7 +250,13 @@ public final class ThoriumMesher {
                int hiddenNorth = s.fullRows[3][Grid.row(py, pz - 1)];
                int enclosed = hiddenEast & hiddenWest & hiddenUp & hiddenDown & hiddenSouth & hiddenNorth;
                candidates &= ~(enclosed & s.cullOnlyRows[row]);
-               int[] hidden = new int[]{hiddenDown, hiddenUp, hiddenNorth, hiddenSouth, hiddenWest, hiddenEast};
+               int[] hidden = s.hidden;
+               hidden[0] = hiddenDown;
+               hidden[1] = hiddenUp;
+               hidden[2] = hiddenNorth;
+               hidden[3] = hiddenSouth;
+               hidden[4] = hiddenWest;
+               hidden[5] = hiddenEast;
 
                while (candidates != 0) {
                   int px = Integer.numberOfTrailingZeros(candidates);
@@ -755,6 +761,7 @@ public final class ThoriumMesher {
       final int[] ids = new int[5832];
       final int[] flags = new int[5832];
       final int[] occRows = new int[324];
+      final int[] hidden = new int[6];
       final int[][] fullRows = new int[6][324];
       final int[] renderRows = new int[324];
       final int[] cullOnlyRows = new int[324];
