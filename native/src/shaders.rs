@@ -445,11 +445,10 @@ void main() {
 }
 "#;
 
-pub const ATTR_GRID_VSH: &str = r#"// Tier C block faces as plain vertices (36 bytes). Merged faces repeat their texture: the fragment stage
+pub const ATTR_GRID_VSH: &str = r#"// Tier C block faces as plain vertices (32 bytes). Merged faces repeat their texture: the fragment stage
 // tiles the sprite with fract() of the face position, like the pulled grid path.
 layout(location = 0) in uvec4 aVertex;   // position | light, colour, face position | transform, sprite min
-layout(location = 1) in ivec4 aSection;  // section origin (blocks) and fade start
-layout(location = 2) in uint aSpriteMax;
+layout(location = 1) in ivec4 aPacked;   // section x | y << 22, section z, fade start, sprite max
 
 #ifdef UNIT_FACES
 out vec2 vUv;
@@ -463,13 +462,15 @@ out float vFog;
 void main() {
     uint p = aVertex.x;
     vec3 local = vec3(float(p & 31u), float((p >> 5) & 31u), float((p >> 10) & 31u));
-    vec3 pos = vec3(aSection.xyz - uCameraBlock) - uCameraFrac + local;
+    ivec3 origin = ivec3((aPacked.x << 10) >> 6, (aPacked.x >> 22) << 4, (aPacked.y << 10) >> 6);
+    uint spriteMax = uint(aPacked.w);
+    vec3 pos = vec3(origin - uCameraBlock) - uCameraFrac + local;
     gl_Position = uView * vec4(pos, 1.0); // uView: projection x view, combined on the CPU
     uint light = p >> 16;
     vColor = unpackArgb(aVertex.y) * sampleLightmap(ivec2(int(light & 255u), int(light >> 8)));
     int face = int(aVertex.z);
     vec2 faceUv = vec2(float((face << 24) >> 24), float((face << 16) >> 24));
-    vec4 sprite = vec4(float(aVertex.w & 0xFFFFu), float(aVertex.w >> 16), float(aSpriteMax & 0xFFFFu), float(aSpriteMax >> 16)) / 65535.0;
+    vec4 sprite = vec4(float(aVertex.w & 0xFFFFu), float(aVertex.w >> 16), float(spriteMax & 0xFFFFu), float(spriteMax >> 16)) / 65535.0;
     // faceUv already has the sprite's rotation applied (done once when the vertices were built).
 #ifdef UNIT_FACES
     // One block face: the corner's atlas position is exact, so the fragment stage does a plain lookup.
@@ -478,6 +479,6 @@ void main() {
     vFaceUv = faceUv;
     vSprite = sprite;
 #endif
-    vFog = fogKeep(pos, aSection.w);
+    vFog = fogKeep(pos, aPacked.z);
 }
 "#;

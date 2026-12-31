@@ -64,8 +64,8 @@ public final class NativeCore {
       Option heap = Option.critical(true);
       MethodHandle abi = linker.downcallHandle(find(lookup, "thorium_abi_version"), FunctionDescriptor.of(INT));
       int version = (int)abi.invokeExact();
-      if (version != 9) {
-         throw new IllegalStateException("native core ABI " + version + ", expected 9");
+      if (version != 10) {
+         throw new IllegalStateException("native core ABI " + version + ", expected 10");
       } else {
          this.backgroundThread = linker.downcallHandle(find(lookup, "thorium_background_thread"), FunctionDescriptor.ofVoid());
          this.visgraph = linker.downcallHandle(find(lookup, "thorium_visgraph"), FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS), heap);

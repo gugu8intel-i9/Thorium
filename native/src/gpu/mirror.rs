@@ -44,6 +44,12 @@ fn pos16(v: f32) -> u32 {
     ((v + 8.0) * 2048.0 + 0.5).clamp(0.0, 65535.0) as u32
 }
 
+/// A section's origin (whole sections: x and z 22 bits, y 10) and fade start. Unpacked in ATTR_GRID_VSH.
+fn pack_section(origin: [i32; 4]) -> [u32; 3] {
+    let part = |v: i32, bits: u32| ((v >> 4) as u32) & ((1 << bits) - 1);
+    [part(origin[0], 22) | part(origin[1], 10) << 22, part(origin[2], 22), origin[3] as u32]
+}
+
 /// `src`: the kind's packed data (16-byte texels). `units`: grid quads, or free halves (2 texels each).
 pub fn convert(kind: i32, src: &[u32], units: usize, origin: [i32; 4], materials: &[f32], out: &mut Vec<u32>) {
     let section = [origin[0] as u32, origin[1] as u32, origin[2] as u32, origin[3] as u32];
@@ -56,15 +62,16 @@ pub fn convert(kind: i32, src: &[u32], units: usize, origin: [i32; 4], materials
         }
         return;
     }
-    // Block faces, 36 bytes per corner: x | y << 5 | z << 10 (whole blocks in the section) | light << 16, ARGB,
+    // Block faces, 32 bytes per corner: x | y << 5 | z << 10 (whole blocks in the section) | light << 16, ARGB,
     // face position (two signed bytes, repeats the texture across merged faces) | transform << 16,
-    // sprite min (u16 u16), section origin + fade start (ivec4), sprite max (u16 u16).
-    out.reserve(units * 36);
+    // sprite min (u16 u16), section origin + fade start (pack_section), sprite max (u16 u16).
+    let section = pack_section(origin);
+    out.reserve(units * 32);
     for q in 0..units {
         let a = &src[q * 4..q * 4 + 4];
         let h = a[0];
         if (h >> 27) & 1 != 0 {
-            out.extend(std::iter::repeat(0).take(36));
+            out.extend(std::iter::repeat(0).take(32));
             continue;
         }
         let block = [(h & 15) as i32, ((h >> 4) & 15) as i32, ((h >> 8) & 15) as i32];
@@ -103,6 +110,20 @@ pub fn convert(kind: i32, src: &[u32], units: usize, origin: [i32; 4], materials
             out.push(sprite_min);
             out.extend_from_slice(&section);
             out.push(sprite_max);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn section_origin_survives_packing() {
+        for o in [[0, 0, 0, 7], [-16, -64, 16, -1], [29_999_984, 2016, -30_000_000, 5], [-30_000_000, -2032, 29_999_984, 0]] {
+            let p = pack_section(o).map(|v| v as i32);
+            // The same steps as the shader.
+            assert_eq!([(p[0] << 10) >> 6, (p[0] >> 22) << 4, (p[1] << 10) >> 6, p[2]], o);
         }
     }
 }

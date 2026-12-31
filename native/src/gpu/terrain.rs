@@ -464,16 +464,9 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
             (gl.glBindBuffer)(ARRAY_BUFFER, vbo);
             (gl.glEnableVertexAttribArray)(0);
             (gl.glEnableVertexAttribArray)(1);
-            if kind <= 1 {
-                (gl.glEnableVertexAttribArray)(2);
-                (gl.glVertexAttribIPointer)(0, 4, UNSIGNED_INT, 36, std::ptr::null());
-                (gl.glVertexAttribIPointer)(1, 4, INT, 36, 16 as *const c_void);
-                (gl.glVertexAttribIPointer)(2, 1, UNSIGNED_INT, 36, 32 as *const c_void);
-            } else {
-                (gl.glDisableVertexAttribArray)(2);
-                (gl.glVertexAttribIPointer)(0, 4, UNSIGNED_INT, 32, std::ptr::null());
-                (gl.glVertexAttribIPointer)(1, 4, INT, 32, 16 as *const c_void);
-            }
+            // Block faces and free quads differ in what the second half holds; see mirror.rs.
+            (gl.glVertexAttribIPointer)(0, 4, UNSIGNED_INT, 32, std::ptr::null());
+            (gl.glVertexAttribIPointer)(1, 4, INT, 32, 16 as *const c_void);
         } else {
             (gl.glEnable)(CULL_FACE);
             (gl.glActiveTexture)(TEXTURE0 + 2);
