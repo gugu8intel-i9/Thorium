@@ -212,7 +212,9 @@ public final class Bench implements ClientModInitializer {
 				this.y = Integer.getInteger("bench.y", top + 3);
 			}
 		}
-		if (Double.isNaN(this.y)) {
+		if (Boolean.getBoolean("bench.free")) {
+			// An ordinary join: the player stays where the world put them.
+		} else if (Double.isNaN(this.y)) {
 			// The saved player may be far away: go there first, or the land at the test spot never loads.
 			mc.player.getAbilities().flying = true;
 			mc.player.snapTo(X + 0.5, 140, Z + 0.5, YAW, PITCH);
@@ -244,6 +246,13 @@ public final class Bench implements ClientModInitializer {
 		if (!measuring) builtBefore = built();
 		if (!measuring && WHY) allocBefore = allocated();
 		measuring = true;
+		if (System.getProperty("bench.command") != null && now - this.lastSample >= 1_000_000_000L && this.samples.size() == 1) {
+			mc.player.connection.sendCommand(System.getProperty("bench.command").replace('_', ' '));
+		}
+		if (Boolean.getBoolean("bench.boat") && now - this.lastSample >= 1_000_000_000L && this.samples.size() == 1) {
+			net.minecraft.server.MinecraftServer server = mc.getSingleplayerServer();
+			server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "summon oak_boat " + (X - 1) + " 63.2 " + (Z + 2.5)));
+		}
 		if (Boolean.getBoolean("bench.edit") && now - this.lastSample >= 1_000_000_000L && (this.samples.size() == 3 || this.samples.size() == 8)) {
 			boolean first = this.samples.size() == 3;
 			net.minecraft.server.MinecraftServer server = mc.getSingleplayerServer();

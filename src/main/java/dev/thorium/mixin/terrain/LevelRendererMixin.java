@@ -3,6 +3,7 @@ package dev.thorium.mixin.terrain;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import com.mojang.renderpearl.api.commands.RenderPass.Draw;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.thorium.cull.HiZ;
 import dev.thorium.misc.FrameProfiler;
 import dev.thorium.world.ThoriumWorld;
@@ -16,6 +17,7 @@ import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.CloudRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LevelTargetBundle;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -44,6 +46,10 @@ public abstract class LevelRendererMixin {
    @Shadow
    @Final
    private net.minecraft.client.renderer.state.OptionsRenderState optionsRenderState;
+
+   @Shadow
+   @Final
+   private LevelTargetBundle targets;
 
    @Shadow
    public abstract CloudRenderer cloudRenderer();
@@ -81,6 +87,12 @@ public abstract class LevelRendererMixin {
    )
    private void thorium$endFrame(CallbackInfo ci) {
       ThoriumWorld.INSTANCE.endFrame();
+   }
+
+   /** The clear that WaterMaskClearMixin leaves out, for the frames that need it. */
+   @Inject(method = "executeWaterMask", at = @At("HEAD"), require = 1)
+   private void thorium$clearWaterMask(CallbackInfo ci) {
+      RenderSystem.getDevice().createCommandEncoder().clearColorTexture(this.targets.waterMask.get().getColorTexture(), new Vector4f(-1.0F));
    }
 
    @Inject(

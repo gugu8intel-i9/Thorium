@@ -50,12 +50,22 @@ public final class Cost {
 		return a.length == 0 ? 0 : (a[a.length / 2] + a[(a.length - 1) / 2]) / 2;
 	}
 
+	/** Mean and its standard error, without the wildest tenth at either end. */
+	private static double[] stat(List<Double> v) {
+		double[] a = v.stream().mapToDouble(d -> d).sorted().toArray();
+		int cut = a.length / 10, n = a.length - 2 * cut;
+		double m = 0, q = 0;
+		for (int i = cut; i < cut + n; i++) m += a[i] / n;
+		for (int i = cut; i < cut + n; i++) q += (a[i] - m) * (a[i] - m);
+		return new double[] {m, n > 1 ? Math.sqrt(q / (n - 1) / n) : 0};
+	}
+
 	private static void print() {
 		StringBuilder b = new StringBuilder(String.format("[cost] rounds %d base %.1f ms", GAINS.get(0).size(), median(BASE)));
 		Integer[] order = new Integer[NAMES.size()];
 		Arrays.setAll(order, i -> i);
 		Arrays.sort(order, (x, y) -> Double.compare(median(GAINS.get(y)), median(GAINS.get(x))));
-		for (int i : order) b.append(String.format("%n[cost] %6.1f  %s", median(GAINS.get(i)), NAMES.get(i)));
+		for (int i : order) b.append(String.format("%n[cost] %6.1f  %s (mean %.2f +- %.2f)", median(GAINS.get(i)), NAMES.get(i), stat(GAINS.get(i))[0], stat(GAINS.get(i))[1]));
 		System.out.println(b);
 	}
 }

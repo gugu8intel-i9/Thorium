@@ -42,7 +42,7 @@ pub struct Hiz {
     program: GLuint,
     u_depth: GLint,
     u_size: GLint,
-    u_tile: GLint,
+    tile: i32,
     vao: GLuint,
     sampler: GLuint,
     slots: [Slot; SLOTS],
@@ -50,21 +50,28 @@ pub struct Hiz {
     failed: bool,
 }
 
-unsafe fn setup(g: &mut Gpu) -> bool {
-    if g.hiz.program != 0 {
+unsafe fn setup(g: &mut Gpu, tile: i32) -> bool {
+    if g.hiz.program != 0 && g.hiz.tile == tile {
         return true;
     }
     if g.hiz.failed {
         return false;
     }
     let v = format!("#version 330\n{}", shaders::HIZ_VSH);
-    let f = format!("#version 330\n{}", shaders::HIZ_FSH);
+    let f = format!("#version 330\n#define TILE {tile}\n{}", shaders::HIZ_FSH);
     let Some(p) = g.compile("depth copy", &v, &f) else {
         g.hiz.failed = true;
         return false;
     };
     let gl = &g.gl;
-    let (ud, us, ut) = (g.uniform(p, "Depth"), g.uniform(p, "SourceSize"), g.uniform(p, "Tile"));
+    let (ud, us) = (g.uniform(p, "Depth"), g.uniform(p, "SourceSize"));
+    if g.hiz.program != 0 {
+        // Only the window size changed.
+        (gl.glDeleteProgram)(g.hiz.program);
+        let h = &mut g.hiz;
+        (h.program, h.u_depth, h.u_size, h.tile) = (p, ud, us, tile);
+        return true;
+    }
     let mut vao = 0;
     (gl.glGenVertexArrays)(1, &mut vao);
     let mut sampler = 0;
@@ -75,7 +82,7 @@ unsafe fn setup(g: &mut Gpu) -> bool {
     h.program = p;
     h.u_depth = ud;
     h.u_size = us;
-    h.u_tile = ut;
+    h.tile = tile;
     h.vao = vao;
     h.sampler = sampler;
     for s in h.slots.iter_mut() {
@@ -89,13 +96,13 @@ unsafe fn setup(g: &mut Gpu) -> bool {
 /// Draws the small depth copy. Returns the slot it went to, or -1 on failure.
 pub unsafe fn capture(g: &mut Gpu, depth: GLuint, width: i32, height: i32) -> i32 {
     let t = Instant::now();
-    if width <= 0 || height <= 0 || !setup(g) {
+    let tile = ((width + TARGET_WIDTH - 1) / TARGET_WIDTH).max(1);
+    if width <= 0 || height <= 0 || !setup(g, tile) {
         if g.error.is_empty() {
             g.error = "depth copy: bad target".into();
         }
         return -1;
     }
-    let tile = ((width + TARGET_WIDTH - 1) / TARGET_WIDTH).max(1);
     let dw = (width + tile - 1) / tile;
     let dh = (height + tile - 1) / tile;
     let saved = SavedState::save(g, 1, false);
@@ -144,7 +151,6 @@ pub unsafe fn capture(g: &mut Gpu, depth: GLuint, width: i32, height: i32) -> i3
     (gl.glBindSampler)(0, h.sampler);
     (gl.glUniform1i)(h.u_depth, 0);
     (gl.glUniform2i)(h.u_size, width, height);
-    (gl.glUniform1i)(h.u_tile, tile);
     (gl.glBindVertexArray)(h.vao);
     (gl.glDrawArrays)(TRIANGLES, 0, 3);
     s.width = dw;

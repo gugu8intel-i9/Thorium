@@ -127,6 +127,11 @@ public final class GpuArena {
       return this.allocator.capacity();
    }
 
+   /** The size it has, or the one it is growing to. */
+   public long plannedUnits() {
+      return Math.max(this.allocator.capacity(), this.growingTo);
+   }
+
    public void free(long offset, long units) {
       this.allocator.free(offset, units);
       this.fill(offset, units);

@@ -275,7 +275,7 @@ pub const TERRAIN_FSH: &str = r#"// Fragment stage for both quad kinds. GRID rep
 // letting mip selection jump at the seams between repeats.
 uniform sampler2D uAtlas;
 uniform vec2 uAtlasSize;
-uniform int uUseRgss;
+uniform vec2 uPixelSize; // 1 / uAtlasSize
 // 1 = sample at an explicit mip level instead of with gradients (cheaper on some older GPUs; no anisotropy).
 uniform int uSampleMode;
 
@@ -291,6 +291,9 @@ in float vFog;
 #ifdef SKY_FOG
 uniform sampler2D uSky;
 in float vBack;
+#endif
+#ifdef WATER_MASK
+uniform sampler2D uWaterMask;
 #endif
 
 out vec4 fragColor;
@@ -321,37 +324,47 @@ vec4 sampleNearest(vec2 uv, vec2 pixelSize, vec2 du, vec2 dv) {
     return sampleGrad((texelCenter + texelOffset) * pixelSize, du, dv);
 }
 
-vec4 sampleRgss(vec2 uv, vec2 pixelSize, vec2 du, vec2 dv) {
-    vec2 texelScreenSize = sqrt(du * du + dv * dv);
-    float maxTexelSize = max(texelScreenSize.x, texelScreenSize.y);
-    float minPixelSize = min(pixelSize.x, pixelSize.y);
-    float blendFactor = smoothstep(minPixelSize, minPixelSize * 2.0, maxTexelSize);
-    float duLength = length(du);
-    float dvLength = length(dv);
-    // Same picture as doing everything everywhere, but each pixel only pays for the lookups it shows: one up close,
-    // four in the distance, both only in the narrow band between.
+// Everything is compared as squares: old cards do one root, division or logarithm at a time, and this needs three
+// where the plain way needs sixteen. Same picture.
+vec4 sampleRgss(vec2 uv, vec2 du, vec2 dv) {
+    float scale = max(uAtlasSize.x, uAtlasSize.y);
+    scale *= scale;
+    vec2 texelScreen = du * du + dv * dv;
+    float size = max(texelScreen.x, texelScreen.y) * scale; // texels per pixel, squared
+    float duTexels = dot(du, du) * scale;
+    float dvTexels = dot(dv, dv) * scale;
+    // Each pixel only pays for the lookups it shows: one up close, four in the distance, both only in the narrow
+    // band between.
     vec4 near = vec4(0.0);
-    if (blendFactor < 1.0) {
-        vec2 uvTexelCoords = uv / pixelSize;
-        vec2 texelCenter = round(uvTexelCoords) - 0.5;
-        vec2 texelOffset = (uvTexelCoords - texelCenter - 0.5) * pixelSize / max(texelScreenSize, vec2(1e-8)) + 0.5;
-        float lod = max(0.0, log2(max(max(duLength, dvLength) / minPixelSize, 1e-8)));
-        near = textureLod(uAtlas, (texelCenter + clamp(texelOffset, 0.0, 1.0)) * pixelSize, lod);
-        if (blendFactor <= 0.0) {
+    if (size < 4.0) {
+        vec2 texel = uv * uAtlasSize;
+        vec2 center = round(texel) - 0.5;
+        vec2 offset = (texel - center - 0.5) * inversesqrt(max(texelScreen * uAtlasSize * uAtlasSize, vec2(1e-10))) + 0.5;
+        float lod = max(0.0, 0.5 * log2(max(max(duTexels, dvTexels), 1e-10)));
+        near = textureLod(uAtlas, (center + clamp(offset, 0.0, 1.0)) * uPixelSize, lod);
+        if (size <= 1.0) {
             return near;
         }
     }
-    // The sampler blends the two mip levels itself, so one lookup per sample point is enough.
-    float mip = max(0.0, log2(max(sqrt(duLength * dvLength) / minPixelSize, 1e-8)));
-    if (mip >= 1.0) {
+    float area = duTexels * dvTexels;
+    vec4 far;
+    if (area >= 16.0) {
         // The four points lie within a fifth of a texel of the middle at this size and cancel out: one shows the same.
-        return mix(near, textureLod(uAtlas, uv, mip), blendFactor);
+        far = textureLod(uAtlas, uv, 0.25 * log2(area));
+    } else {
+        // The sampler blends the two mip levels itself, so one lookup per sample point is enough.
+        float mip = max(0.0, 0.25 * log2(max(area, 1e-10)));
+        far = textureLod(uAtlas, uv + vec2(0.125, 0.375) * uPixelSize, mip);
+        far += textureLod(uAtlas, uv + vec2(-0.125, -0.375) * uPixelSize, mip);
+        far += textureLod(uAtlas, uv + vec2(0.375, -0.125) * uPixelSize, mip);
+        far += textureLod(uAtlas, uv + vec2(-0.375, 0.125) * uPixelSize, mip);
+        far *= 0.25;
     }
-    vec4 rgss = textureLod(uAtlas, uv + vec2(0.125, 0.375) * pixelSize, mip);
-    rgss += textureLod(uAtlas, uv + vec2(-0.125, -0.375) * pixelSize, mip);
-    rgss += textureLod(uAtlas, uv + vec2(0.375, -0.125) * pixelSize, mip);
-    rgss += textureLod(uAtlas, uv + vec2(-0.375, 0.125) * pixelSize, mip);
-    return mix(near, rgss * 0.25, blendFactor);
+    if (size >= 4.0) {
+        return far;
+    }
+    float t = sqrt(size) - 1.0;
+    return mix(near, far, t * t * (3.0 - 2.0 * t));
 }
 
 float linearFog(float d, float start, float end) {
@@ -366,7 +379,6 @@ void main() {
         discard;
     }
 #endif
-    vec2 pixelSize = 1.0 / uAtlasSize;
 #ifdef MERGED_GRID
     vec2 size = vSprite.zw - vSprite.xy;
     vec2 uv = vSprite.xy + fract(vFaceUv) * size;
@@ -397,11 +409,20 @@ void main() {
 #endif
 #endif
 #else
-    vec4 color = (uUseRgss == 1 ? sampleRgss(uv, pixelSize, du, dv) : sampleNearest(uv, pixelSize, du, dv)) * vColor;
+#ifdef RGSS
+    vec4 color = sampleRgss(uv, du, dv) * vColor;
+#else
+    vec4 color = sampleNearest(uv, uPixelSize, du, dv) * vColor;
+#endif
 #endif
 #ifdef ALPHA_CUTOUT
     if (color.a < ALPHA_CUTOUT) {
         discard;
+    }
+#endif
+#ifdef WATER_MASK
+    if (gl_FragCoord.z <= texelFetch(uWaterMask, ivec2(gl_FragCoord.xy), 0).r) {
+        discard; // inside a boat
     }
 #endif
     // vFog: how much of the surface colour survives fade-in and fog (worked out per corner).
@@ -427,15 +448,15 @@ void main() {
 
 pub const HIZ_FSH: &str = r#"uniform sampler2D Depth;
 uniform ivec2 SourceSize;
-uniform int Tile;
+// TILE: how many pixels each way one texel stands for. A constant, so old cards run no loop.
 // The float's bits as four bytes, read back as BGRA / UNSIGNED_INT_8_8_8_8_REV: the one readback format Apple's
 // older drivers copy without converting on the processor. The packed 32-bit value is exactly the float's bits.
 out vec4 depthBytes;
 void main() {
-    ivec2 origin = ivec2(gl_FragCoord.xy) * Tile;
+    ivec2 origin = ivec2(gl_FragCoord.xy) * TILE;
     float result = 1.0;
-    for (int y = 0; y < Tile; y++) {
-        for (int x = 0; x < Tile; x++) {
+    for (int y = 0; y < TILE; y++) {
+        for (int x = 0; x < TILE; x++) {
             ivec2 p = min(origin + ivec2(x, y), SourceSize - 1);
             result = min(result, texelFetch(Depth, p, 0).r);
         }

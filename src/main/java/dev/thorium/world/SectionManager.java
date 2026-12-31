@@ -154,9 +154,12 @@ public final class SectionManager {
    }
 
    public void onChunkLit(int cx, int cz) {
-      if (this.unlit.containsKey(ChunkPos.pack(cx, cz))) {
-         this.addChunk(cx, cz);
-      } else if (this.loadedChunks.contains(ChunkPos.pack(cx, cz))) {
+      if (!this.loadedChunks.contains(ChunkPos.pack(cx, cz))) {
+         if (this.unlit.containsKey(ChunkPos.pack(cx, cz))) {
+            this.addChunk(cx, cz);
+         }
+      } else {
+         this.unlit.remove(ChunkPos.pack(cx, cz));
          // A chunk already drawn was replaced: everything it touches may have changed.
          for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
@@ -499,6 +502,7 @@ public final class SectionManager {
                sectionx.blockEntities = List.of();
                sectionx.appliedVersion = sectionx.version;
                sectionx.built = true;
+               sectionx.builtEarly = !this.neighborsLoaded(sectionx.x, sectionx.z);
             } else if (scheduled < frameLimit && System.nanoTime() < deadline || sectionx.playerDirty) {
                boolean edited = sectionx.playerDirty;
                this.dirty.remove(sectionx.key);

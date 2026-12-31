@@ -1,6 +1,7 @@
 package dev.thorium.mixin.misc;
 
 import dev.thorium.misc.FrameProfiler;
+import dev.thorium.misc.PartCosts;
 import dev.thorium.render.TerrainTuner;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -94,5 +95,6 @@ public abstract class MinecraftProfilerMixin {
       FrameProfiler.endFrame();
       long now = System.nanoTime();
       TerrainTuner.INSTANCE.onFrame(now);
+      PartCosts.INSTANCE.onFrame(now);
    }
 }

@@ -245,7 +245,8 @@ public final class TerrainStorage {
 
       for (int k = 0; k < 5; k++) {
          if (k != kind) {
-            others += this.quads[k].capacityUnits() * this.bytesPerQuadByte(k);
+            long units = this.quads[k].capacityUnits();
+            others += (this.vertices != null ? Math.max(units, this.vertices[k].plannedUnits()) : units) * this.bytesPerQuadByte(k);
          }
       }
 

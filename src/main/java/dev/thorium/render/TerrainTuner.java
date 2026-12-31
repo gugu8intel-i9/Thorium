@@ -69,7 +69,7 @@ public final class TerrainTuner {
 
    public boolean start(@Nullable Consumer<String> output) {
       TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
-      if (pipeline == null || this.search != null) {
+      if (pipeline == null || this.search != null || dev.thorium.misc.PartCosts.INSTANCE.running()) {
          return false;
       } else if (pipeline.gpuCullingActive()) {
          this.say(output, "Thorium: this GPU draws terrain itself (tier A); nothing to tune.");
@@ -225,7 +225,7 @@ public final class TerrainTuner {
 
    private void maybeAutoStart(long now, TerrainPipeline pipeline) {
       ThoriumConfig config = ThoriumConfig.get();
-      if (!this.autoChecked && config.autoTune && now - this.worldSince >= AUTO_DELAY_NANOS) {
+      if (!this.autoChecked && !dev.thorium.misc.PartCosts.INSTANCE.running() && config.autoTune && now - this.worldSince >= AUTO_DELAY_NANOS) {
          SectionManager manager = ThoriumWorld.INSTANCE.manager();
          if (manager != null && (manager.activeBuilds() <= 300 || now - this.worldSince >= AUTO_DEADLINE_NANOS)) {
             this.autoChecked = true;

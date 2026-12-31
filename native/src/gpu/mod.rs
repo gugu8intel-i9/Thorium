@@ -335,9 +335,9 @@ pub struct SavedState {
     read_fbo: GLint,
     viewport: [GLint; 4],
     active_texture: GLint,
-    tex2d: [GLint; 6],
-    texbuf: [GLint; 6],
-    samplers: [GLint; 6],
+    tex2d: [GLint; 7],
+    texbuf: [GLint; 7],
+    samplers: [GLint; 7],
     depth_test: bool,
     depth_func: GLint,
     depth_mask: GLboolean,
@@ -358,9 +358,9 @@ impl SavedState {
     pub unsafe fn save(g: &Gpu, units: usize, indirect: bool) -> SavedState {
         let gl = &g.gl;
         let active = g.get_int(ACTIVE_TEXTURE);
-        let mut tex2d = [0; 6];
-        let mut texbuf = [0; 6];
-        let mut samplers = [0; 6];
+        let mut tex2d = [0; 7];
+        let mut texbuf = [0; 7];
+        let mut samplers = [0; 7];
         for u in 0..units {
             (gl.glActiveTexture)(TEXTURE0 + u as u32);
             tex2d[u] = g.get_int(TEXTURE_BINDING_2D);

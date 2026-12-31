@@ -10,6 +10,7 @@ import dev.thorium.config.ThoriumConfig;
 import dev.thorium.gpu.Gpu;
 import dev.thorium.mesh.GreedyMerger;
 import dev.thorium.misc.GpuProfiler;
+import dev.thorium.misc.PartCosts;
 import dev.thorium.world.ThoriumSection;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.lang.foreign.MemorySegment;
@@ -70,14 +71,15 @@ public final class TerrainPipeline {
    private static final int I_VERTEX_BUFFER = 64;
    private static final int I_PIECE_QUADS = 69;
    private static final int I_SKY = 70;
-   private static final int INTS = 71;
+   private static final int INTS = 72;
+   private int waterMask;
    private static final int F_VIEW = 0;
    private static final int F_CAMERA_FRAC = 16;
    private static final int F_FADE = 19;
    private static final int FLOATS = 20;
    private final TerrainStorage storage;
    private final Gpu gpu = Gpu.require();
-   private final MemorySegment ints = Gpu.ints(71);
+   private final MemorySegment ints = Gpu.ints(INTS);
    /** Mesa's llvmpipe and the like: the drawing runs on the processor. */
    private final boolean softwareRenderer;
    private boolean sizeLogged;
@@ -578,7 +580,16 @@ public final class TerrainPipeline {
 
    private static final String DEBUG_SKIP = System.getProperty("thorium.debugSkip", "");
 
+   /** GL name of the depths water must stay behind (inside boats), or 0 without any. */
+   public void setWaterMask(int texture) {
+      this.waterMask = texture;
+   }
+
    public boolean render(GpuTexture colorTexture, GpuTexture depthTexture, int width, int height, int sky, boolean translucent) {
+      if (PartCosts.skips(translucent ? PartCosts.Part.WATER : PartCosts.Part.LAND)) {
+         return this.prepared;
+      }
+
       if (!DEBUG_SKIP.isEmpty() && (DEBUG_SKIP.equals("all") || DEBUG_SKIP.equals(translucent ? "translucent" : "opaque"))) {
          return this.prepared;
       }
@@ -615,7 +626,7 @@ public final class TerrainPipeline {
             set(p, 15, atlas.getHeight(0));
             set(p, 16, GlIds.texture(var19.gameRenderer.lightmap().texture()));
             set(p, 17, this.storage.materials.texture());
-            boolean rgss = var19.options.textureFiltering().get() == TextureFilteringMethod.RGSS;
+            boolean rgss = var19.options.textureFiltering().get() == TextureFilteringMethod.RGSS && !PartCosts.skips(PartCosts.Part.SMOOTH_TEXTURES);
             set(p, 18, ThoriumConfig.get().fastTextureFiltering && !rgss ? (this.variant.sampling() == 3 ? 2 : 1) : 0);
             set(p, 19, rgss ? 1 : 0);
             set(
@@ -632,6 +643,7 @@ public final class TerrainPipeline {
             boolean pieces = this.tier == TerrainPipeline.Tier.C && this.variant.piecesFor(this.softwareRenderer);
             set(p, 69, pieces ? 4096 : 0);
             set(p, 70, sky);
+            set(p, 71, translucent ? this.waterMask : 0);
             GpuProfiler.flushBetweenParts = pieces;
             GpuArena[] vertices = this.storage.vertices;
             set(p, 63, vertices != null ? 1 : 0);

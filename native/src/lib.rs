@@ -14,7 +14,7 @@ use std::ffi::c_void;
 use std::slice;
 use std::sync::atomic::Ordering;
 
-const ABI_VERSION: i32 = 10;
+const ABI_VERSION: i32 = 11;
 
 /// Runs `f`, turning a Rust panic into `fallback` instead of tearing down the game.
 fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
@@ -572,7 +572,7 @@ pub unsafe extern "C" fn thorium_terrain_render(
 ) -> i32 {
     guard(-1, || {
         let Some(g) = gpu::get() else { return -1 };
-        gpu::terrain::render(g, sl(ints, 71), sl(floats, 20), commands, command_ints, sl(segments, segment_count.max(0) as usize))
+        gpu::terrain::render(g, sl(ints, 72), sl(floats, 20), commands, command_ints, sl(segments, segment_count.max(0) as usize))
     })
 }
 

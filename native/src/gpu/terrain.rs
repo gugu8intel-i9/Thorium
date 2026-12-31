@@ -12,7 +12,7 @@ use std::time::Instant;
 const SHARED_QUADS: usize = 65536;
 const FOG_BINDING: u32 = 10;
 const PROJECTION_BINDING: u32 = 11;
-const UNITS: usize = 6;
+const UNITS: usize = 6; // and one more when water has to stay out of boats
 
 // Indices into the ints block (TerrainPipeline.java).
 const I_TRANSLUCENT: usize = 0;
@@ -46,6 +46,7 @@ const I_ATTRIBUTES: usize = 63;
 const I_VERTEX_BUFFER: usize = 64;
 const I_PIECE_QUADS: usize = 69;
 const I_SKY: usize = 70;
+const I_WATER_MASK: usize = 71;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Key {
@@ -56,6 +57,8 @@ struct Key {
     fast: bool,
     sample_lod: bool,
     sky_fog: bool,
+    water_mask: bool,
+    rgss: bool,
 }
 
 struct Program {
@@ -66,7 +69,7 @@ struct Program {
     time: GLint,
     fade: GLint,
     atlas_size: GLint,
-    rgss: GLint,
+    pixel_size: GLint,
     sample_mode: GLint,
 }
 
@@ -156,14 +159,18 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
     });
     // Build the common programs now so a broken driver shows up at start, not mid-frame.
     for stage in [0u8, 1, 2, 3] {
-        if program(g, Key { stage, cutout: 0, two_sided: false, unit_faces: false, fast: true, sample_lod: false, sky_fog: false }).is_none() {
+        if program(g, Key { stage, cutout: 0, two_sided: false, unit_faces: false, fast: true, sample_lod: false, sky_fog: false, water_mask: false, rgss: false }).is_none() {
             return -1;
         }
     }
     // The plain-vertex programs a frame really uses, too: compiling one on first sight makes a visible pause.
+    // Smooth textures (Minecraft's "Fancy" setting) or plain ones, whichever the player has.
     for sky_fog in [false, true] {
-        for (stage, cutout, two_sided) in [(3u8, 0u8, false), (3, 1, false), (2, 0, false), (2, 1, false), (2, 2, true)] {
-            program(g, Key { stage, cutout, two_sided, unit_faces: false, fast: true, sample_lod: false, sky_fog });
+        for fast in [false, true] {
+            let list = [(3u8, 0u8, false, false), (3, 1, false, false), (2, 0, false, false), (2, 1, false, false), (2, 2, true, false), (2, 2, true, true)];
+            for (stage, cutout, two_sided, water_mask) in list {
+                program(g, Key { stage, cutout, two_sided, unit_faces: false, fast, sample_lod: false, sky_fog, water_mask, rgss: !fast });
+            }
         }
     }
     0
@@ -212,6 +219,12 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
         if key.sky_fog {
             defines.push_str("#define SKY_FOG\n");
         }
+        if key.rgss {
+            defines.push_str("#define RGSS\n");
+        }
+        if key.water_mask {
+            defines.push_str("#define WATER_MASK\n");
+        }
         let body = match key.stage {
             0 => shaders::GRID_VSH,
             1 => shaders::FREE_VSH,
@@ -236,7 +249,7 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
             Some(id) => {
                 let gl = &g.gl;
                 (gl.glUseProgram)(id);
-                for (n, unit) in [("uAtlas", 0), ("uLightmap", 1), ("uQuads", 2), ("uPageTable", 3), ("uMaterials", 4), ("uSky", 5)] {
+                for (n, unit) in [("uAtlas", 0), ("uLightmap", 1), ("uQuads", 2), ("uPageTable", 3), ("uMaterials", 4), ("uSky", 5), ("uWaterMask", 6)] {
                     let loc = g.uniform(id, n);
                     if loc >= 0 {
                         (gl.glUniform1i)(loc, unit);
@@ -256,7 +269,7 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
                     time: g.uniform(id, "uTime"),
                     fade: g.uniform(id, "uFadeDuration"),
                     atlas_size: g.uniform(id, "uAtlasSize"),
-                    rgss: g.uniform(id, "uUseRgss"),
+                    pixel_size: g.uniform(id, "uPixelSize"),
                     sample_mode: g.uniform(id, "uSampleMode"),
                 })
             }
@@ -315,7 +328,7 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
                 (false, true) => 0,
                 (false, false) => 1,
             };
-            (kind, Key { stage, cutout, two_sided: tier_c && kind == 4, unit_faces: unit_faces && (stage == 0 || stage == 3), fast, sample_lod: p[I_SAMPLE_MODE] == 1, sky_fog: p[I_SKY] > 0 })
+            (kind, Key { stage, cutout, two_sided: tier_c && kind == 4, unit_faces: unit_faces && (stage == 0 || stage == 3), fast, sample_lod: p[I_SAMPLE_MODE] == 1, sky_fog: p[I_SKY] > 0, water_mask: kind == 4 && p[I_WATER_MASK] > 0, rgss: !fast && p[I_RGSS] != 0 })
         })
         .collect();
     for &(_, k) in &keys {
@@ -324,7 +337,8 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         }
     }
 
-    let saved = SavedState::save(g, UNITS, !tier_c);
+    let units = UNITS + (p[I_WATER_MASK] > 0) as usize;
+    let saved = SavedState::save(g, units, !tier_c);
     let gl = &g.gl;
     let t = g.terrain.as_mut().unwrap();
 
@@ -401,6 +415,11 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         (gl.glBindTexture)(TEXTURE_2D, p[I_SKY] as u32);
         (gl.glBindSampler)(5, t.sampler_lightmap); // no mip levels: keeps the texture complete for texelFetch
     }
+    if p[I_WATER_MASK] > 0 {
+        (gl.glActiveTexture)(TEXTURE0 + 6);
+        (gl.glBindTexture)(TEXTURE_2D, p[I_WATER_MASK] as u32);
+        (gl.glBindSampler)(6, t.sampler_lightmap);
+    }
 
     if tier_c {
         (gl.glBindVertexArray)(t.vao_attr);
@@ -446,7 +465,7 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         (gl.glUniform1i)(prog.time, p[I_TIME]);
         (gl.glUniform1f)(prog.fade, f[19]);
         (gl.glUniform2f)(prog.atlas_size, p[I_ATLAS_W] as f32, p[I_ATLAS_H] as f32);
-        (gl.glUniform1i)(prog.rgss, p[I_RGSS]);
+        (gl.glUniform2f)(prog.pixel_size, 1.0 / p[I_ATLAS_W] as f32, 1.0 / p[I_ATLAS_H] as f32);
         (gl.glUniform1i)(prog.sample_mode, p[I_SAMPLE_MODE]);
 
         let elements = if kind == 4 { p[I_INDEX_BUFFER] as u32 } else { g.terrain.as_ref().unwrap().shared_indices };
@@ -561,7 +580,7 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
     }
 
     let tr = Instant::now();
-    saved.restore(g, UNITS, !tier_c);
+    saved.restore(g, units, !tier_c);
     g.timings[0] += state_ms + ms_since(tr);
     g.timings[2] += draw_ms;
     0

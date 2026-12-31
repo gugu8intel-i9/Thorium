@@ -24,7 +24,7 @@ public final class ThoriumCommands {
       ClientCommandRegistrationCallback.EVENT
          .register(
             (ClientCommandRegistrationCallback)(dispatcher, registryAccess) -> dispatcher.register(
-               (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)ClientCommands.literal(
+               (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)ClientCommands.literal(
                                  "thorium"
                               )
                               .then(ClientCommands.literal("stats").executes(context -> {
@@ -103,7 +103,15 @@ public final class ThoriumCommands {
                      int seconds = IntegerArgumentType.getInteger(context, "seconds");
                      Benchmark.start(seconds, line -> ((FabricClientCommandSource)context.getSource()).sendFeedback(Component.literal(line)));
                      return 1;
-                  })))
+                  }))))
+                  .then(ClientCommands.literal("cost").executes(context -> {
+                     FabricClientCommandSource source = (FabricClientCommandSource)context.getSource();
+                     if (TerrainTuner.INSTANCE.running() || !PartCosts.INSTANCE.start(line -> source.sendFeedback(Component.literal(line)))) {
+                        source.sendFeedback(Component.literal("Thorium: another test is running; try again in a minute."));
+                     }
+
+                     return 1;
+                  }))
             )
          );
    }
