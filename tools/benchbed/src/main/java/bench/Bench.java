@@ -221,7 +221,7 @@ public final class Bench implements ClientModInitializer {
 		} else {
 			mc.player.getAbilities().flying = true;
 			mc.player.setDeltaMovement(0, 0, 0);
-			mc.player.snapTo(X + 0.5 + flown((now - this.joined) / 1.0E9) * FLY, this.y, Z + 0.5,
+			mc.player.snapTo(X + 0.5 + (this.samples.size() >= 4 ? Integer.getInteger("bench.jump", 0) : 0) + flown((now - this.joined) / 1.0E9) * FLY, this.y, Z + 0.5,
 				SKY ? (this.samples.size() % 7 < 4 ? 90 : 270) : YAW + turn((now - this.joined) / 1.0E9), PITCH);
 		}
 		double since = (now - this.joined) / 1.0E9;

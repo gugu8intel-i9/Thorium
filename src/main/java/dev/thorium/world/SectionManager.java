@@ -42,6 +42,10 @@ public final class SectionManager {
    private static final int THREADS = Math.clamp((long)(Runtime.getRuntime().availableProcessors() - 2), 1, 8);
    private static final int MAX_CAPTURES_PER_FRAME = 96;
    private static final long REBUILD_INTERVAL_MS = 50L;
+   private static final long BATCH_NANOS = 60_000_000L;
+   private static final long SPREAD_NANOS = 400_000_000L;
+   private static final int URGENT_SECTIONS = 3;
+   private long lastBatch;
    private static final boolean DISTANCE_ONLY = Boolean.getBoolean("thorium.distanceOnlyBuilds");
    private static final boolean NO_EARLY_BUILDS = Boolean.getBoolean("thorium.noEarlyBuilds");
    private static final int QUEUE_PER_THREAD = 24;
@@ -421,8 +425,10 @@ public final class SectionManager {
 
       int capacity = THREADS * 24 - this.inFlight.get();
       // Looking through every waiting chunk costs time, so refill the builders' queue in batches, not every frame.
-      if ((this.editsPending || capacity >= THREADS * 12) && !this.dirty.isEmpty()) {
+      long sinceBatch = System.nanoTime() - this.lastBatch;
+      if ((this.editsPending || capacity >= THREADS * 12 && sinceBatch >= BATCH_NANOS) && !this.dirty.isEmpty()) {
          this.editsPending = false;
+         this.lastBatch = System.nanoTime();
          List<ThoriumSection> candidates = new ArrayList<>();
          List<ThoriumSection> offscreen = new ArrayList<>();
          long now = Util.getMillis();
@@ -478,7 +484,13 @@ public final class SectionManager {
                }
             }
          });
-         int frameLimit = Math.min(capacity, 96);
+         int frameLimit = Math.min(capacity, MAX_CAPTURES_PER_FRAME);
+         // A row of chunks arrives while Minecraft is busy loading it. Building it all at once too makes that frame slow,
+         // so far-off pieces are spread evenly over the next frames. Big backlogs still go at full speed.
+         if (candidates.stream().noneMatch(s -> !s.built && distanceSqr(s, camX, camY, camZ) <= URGENT_SECTIONS * URGENT_SECTIONS)) {
+            frameLimit = Math.min(frameLimit, Math.max(2, (int)(candidates.size() * Math.min(sinceBatch, SPREAD_NANOS) / SPREAD_NANOS)));
+         }
+
          int scheduled = 0;
          // Copied here, on this thread: waiting for helpers that share the processor's cores made some frames far longer.
          long deadline = System.nanoTime() + budgetNanos(0.12, 1.5, 6.0);
