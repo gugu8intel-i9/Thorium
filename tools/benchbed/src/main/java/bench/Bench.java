@@ -233,7 +233,7 @@ public final class Bench implements ClientModInitializer {
 			if (server != null) {
 				server.execute(() -> {
 					for (String cmd : new String[] {"gamerule spawn_mobs false", "gamerule spawn_monsters false", "gamerule advance_time false",
-						"gamerule advance_weather false", "gamerule random_tick_speed 0", "time set 6000", "weather clear", "kill @e[type=!player]"}) {
+						"gamerule advance_weather false", "gamerule random_tick_speed 0", "time set " + Integer.getInteger("bench.time", 6000), "weather clear", "kill @e[type=!player]"}) {
 						server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), cmd);
 					}
 				});
