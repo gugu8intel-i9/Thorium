@@ -401,7 +401,7 @@ public final class TerrainPipeline {
                   int quads = s.freeQuads[layer];
                   if (quads > 0 && !(layer == 1 && (together || distanceSq(s, camera) > detailSq))) {
                      long start = s.kindOffset[kind] / 2L;
-                     this.addRange(start, start + s.kindUnits[kind] / 2L);
+                     this.addRange(start, start + s.kindDataUnits[kind] / 2L);
                   }
                }
 
@@ -484,7 +484,8 @@ public final class TerrainPipeline {
       long start = s.kindOffset[kind];
       if (start >= 0L) {
          long dataEnd = start + s.kindDataUnits[kind];
-         long allocEnd = start + s.kindUnits[kind];
+         // The page tail holds hidden quads: worth drawing only where it joins two draws into one.
+         long allocEnd = this.tier == TerrainPipeline.Tier.C ? dataEnd : start + s.kindUnits[kind];
          int[] counts = s.gridGroupCounts[layer];
          long mask = faceCulling ? s.cullMask : 281474976710655L;
          long cursor = start;
@@ -640,7 +641,7 @@ public final class TerrainPipeline {
             }
 
             set(p, 23, this.storage.indices.buffer());
-            set(p, 24, this.storage.sectionData.buffer());
+            set(p, 24, 0);
             set(p, 25, ThoriumConfig.get().faceCulling ? 1 : 0);
             set(p, 26, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1 : 0);
             int bx = (int)Math.floor(this.camera.x);

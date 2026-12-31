@@ -18,7 +18,55 @@ public final class Bench implements ClientModInitializer {
 	private double y = Double.NaN;
 	private final java.util.List<Integer> samples = new java.util.ArrayList<>();
 	private boolean done;
+	private boolean creating;
 	private int freezes;
+	/** With bench.fly: blocks a second along x while measuring, over land a first flight already generated. */
+	private static final double FLY = Double.parseDouble(System.getProperty("bench.fly", "0"));
+	private static long[] frameNanos = new long[1 << 20];
+	private static int frameCount;
+	private static long lastFrame;
+	private static boolean measuring;
+
+	/** Start of each frame, from MinecraftMixin. */
+	public static void frame() {
+		long now = System.nanoTime();
+		if (measuring && lastFrame != 0 && frameCount < frameNanos.length) frameNanos[frameCount++] = now - lastFrame;
+		lastFrame = now;
+	}
+
+	private static final double[] own = new double[1 << 20];
+	private static int ownCount;
+
+	/** Milliseconds Thorium's own work took in a frame (chunk updates, culling, draw lists). */
+	public static void own(long nanos) {
+		if (measuring && ownCount < own.length) own[ownCount++] = nanos / 1e6;
+	}
+
+	private static String ownReport() {
+		if (ownCount == 0) return "";
+		double[] f = java.util.Arrays.copyOf(own, ownCount);
+		java.util.Arrays.sort(f);
+		int n = f.length;
+		double sum = 0;
+		for (double v : f) sum += v;
+		return String.format(java.util.Locale.ROOT, "%n[bench] FRAMES own work ms: mean %.2f median %.2f p90 %.2f p99 %.2f max %.1f", sum / n, f[n / 2], f[n * 9 / 10], f[n * 99 / 100], f[n - 1]);
+	}
+
+	private static String frameReport() {
+		long[] f = java.util.Arrays.copyOf(frameNanos, frameCount);
+		java.util.Arrays.sort(f);
+		int n = f.length;
+		if (n < 20) return "[bench] FRAMES too few";
+		double sum = 0, worst = 0;
+		for (long v : f) sum += v;
+		int w = Math.max(1, n / 100);
+		for (int i = n - w; i < n; i++) worst += f[i];
+		double median = f[n / 2] / 1e6;
+		int hitches = 0;
+		for (long v : f) if (v / 1e6 > median * 2) hitches++;
+		return String.format(java.util.Locale.ROOT, "[bench] FRAMES n %d fps %.1f low1 %.1f median %.2f p95 %.2f p99 %.2f max %.1f hitches %d",
+			n, n / (sum / 1e9), w / (worst / 1e9), median, f[n * 95 / 100] / 1e6, f[n * 99 / 100] / 1e6, f[n - 1] / 1e6, hitches);
+	}
 
 	@Override
 	public void onInitializeClient() {
@@ -49,6 +97,16 @@ public final class Bench implements ClientModInitializer {
 	}
 
 	private void tick(Minecraft mc) {
+		String create = System.getProperty("bench.create");
+		if (create != null && mc.level == null && !this.creating && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen title) {
+			this.creating = true;
+			mc.createWorldOpenFlows().createFreshLevel("benchworld",
+				new net.minecraft.world.level.LevelSettings("benchworld", net.minecraft.world.level.GameType.CREATIVE,
+					new net.minecraft.world.level.LevelSettings.DifficultySettings(net.minecraft.world.Difficulty.PEACEFUL, false, false), true,
+					net.minecraft.world.level.WorldDataConfiguration.DEFAULT),
+				new net.minecraft.world.level.levelgen.WorldOptions(Long.parseLong(create), true, false),
+				net.minecraft.world.level.levelgen.presets.WorldPresets::createNormalWorldDimensions, title);
+		}
 		if (mc.player == null || mc.level == null || this.done) {
 			return;
 		}
@@ -62,10 +120,14 @@ public final class Bench implements ClientModInitializer {
 				this.y = Integer.getInteger("bench.y", top + 3);
 			}
 		}
-		if (!Double.isNaN(this.y)) {
+		if (Double.isNaN(this.y)) {
+			// The saved player may be far away: go there first, or the land at the test spot never loads.
+			mc.player.getAbilities().flying = true;
+			mc.player.snapTo(X + 0.5, 140, Z + 0.5, YAW, PITCH);
+		} else {
 			mc.player.getAbilities().flying = true;
 			mc.player.setDeltaMovement(0, 0, 0);
-			mc.player.snapTo(X + 0.5, this.y, Z + 0.5,
+			mc.player.snapTo(X + 0.5 + Math.max(0, (now - this.joined) / 1.0E9 - WARMUP) * FLY, this.y, Z + 0.5,
 				SKY ? (this.samples.size() % 7 < 4 ? 90 : 270) : YAW + turn((now - this.joined) / 1.0E9), PITCH);
 		}
 		double since = (now - this.joined) / 1.0E9;
@@ -87,15 +149,19 @@ public final class Bench implements ClientModInitializer {
 			return;
 		}
 		GpuParts.INSTANCE.collect(true);
+		measuring = true;
 		if (now - this.lastSample >= 1_000_000_000L) {
 			this.lastSample = now;
 			this.samples.add(mc.getFps());
 			System.out.println("[bench] second " + this.samples.size() + " fps " + mc.getFps());
+			if (this.samples.size() == 1) System.out.println("[bench] CAMERA at " + mc.gameRenderer.mainCamera().position() + " player " + mc.player.position() + " asked y " + this.y + " under water " + mc.player.isUnderWater() + " surface " + mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, X, Z));
 			if (SKY) this.sky(mc);
 			if (Boolean.getBoolean("bench.f3") && this.samples.size() == 1) mc.debugEntries.setOverlayVisible(true);
 		}
 		if (this.samples.size() >= SECONDS) {
 			this.done = true;
+			measuring = false;
+			System.out.println(frameReport() + ownReport());
 			// The first sample can straddle the warmup edge.
 			java.util.List<Integer> s = this.samples.subList(1, this.samples.size());
 			double avg = s.stream().mapToInt(Integer::intValue).average().orElse(0);

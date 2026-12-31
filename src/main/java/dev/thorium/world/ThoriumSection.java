@@ -45,6 +45,8 @@ public final class ThoriumSection {
    public double sortY;
    public double sortZ;
    public boolean sortQueued;
+   /** Its see-through faces all lie in one level sheet (still water), so their order never shows. */
+   public boolean flatTranslucent;
    public int visitedFrame = -1;
    public int seenStamp = -1;
    public long cullMask = 281474976710655L;

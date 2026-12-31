@@ -14,7 +14,7 @@ use std::ffi::c_void;
 use std::slice;
 use std::sync::atomic::Ordering;
 
-const ABI_VERSION: i32 = 7;
+const ABI_VERSION: i32 = 8;
 
 /// Runs `f`, turning a Rust panic into `fallback` instead of tearing down the game.
 fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
@@ -602,4 +602,34 @@ pub unsafe extern "C" fn thorium_mac_swap_interval(want: i32) -> i32 {
 #[no_mangle]
 pub extern "C" fn thorium_mac_swap_interval(_want: i32) -> i32 {
     -1
+}
+
+/// Runs the calling thread behind the game's own threads when the processor is busy.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_background_thread() {
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn pthread_set_qos_class_self_np(class: u32, relative: i32) -> i32;
+        }
+        const UTILITY: u32 = 0x11;
+        pthread_set_qos_class_self_np(UTILITY, 0);
+    }
+    #[cfg(target_os = "linux")]
+    {
+        extern "C" {
+            fn setpriority(which: u32, who: u32, priority: i32) -> i32;
+        }
+        // PRIO_PROCESS with 0 means the calling thread on Linux.
+        setpriority(0, 0, 5);
+    }
+    #[cfg(target_os = "windows")]
+    {
+        extern "system" {
+            fn GetCurrentThread() -> isize;
+            fn SetThreadPriority(thread: isize, priority: i32) -> i32;
+        }
+        const BELOW_NORMAL: i32 = -1;
+        SetThreadPriority(GetCurrentThread(), BELOW_NORMAL);
+    }
 }

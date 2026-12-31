@@ -19,6 +19,7 @@ public class MinecraftMixin {
 
 	@Inject(method = "renderFrame", at = @At("HEAD"))
 	private void bench$frame(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		bench.Bench.frame();
 		if (bench.Cost.ACTIVE) bench.Cost.frame();
 	}
 }

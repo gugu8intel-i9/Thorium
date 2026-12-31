@@ -124,7 +124,7 @@ public final class GpuProfiler implements ProfilerFiller {
             if (finished < 0) {
                byWaiting = true;
                finished = -finished;
-               waitedMs = smooth(waitedMs, results[19]);
+               waitedMs = waitedMs == 0.0 ? results[19] : waitedMs + (results[19] - waitedMs) * 0.3;
                results[19] = 0.0;
             }
 
@@ -135,17 +135,17 @@ public final class GpuProfiler implements ProfilerFiller {
                   anyNonZero = true;
                }
 
-               gpuFrameMs = smooth(gpuFrameMs, total);
-               opaqueMs = smooth(opaqueMs, results[o + 1]);
-               translucentMs = smooth(translucentMs, results[o + 3]);
+               gpuFrameMs = timed(gpuFrameMs, total);
+               opaqueMs = timed(opaqueMs, results[o + 1]);
+               translucentMs = timed(translucentMs, results[o + 3]);
                double named = 0.0;
 
                for (int l = 1; l < 20; l++) {
-                  labelMs[l] = smooth(labelMs[l], results[o + l]);
+                  labelMs[l] = timed(labelMs[l], results[o + l]);
                   named += results[o + l];
                }
 
-               labelMs[0] = smooth(labelMs[0], Math.max(0.0, total - named));
+               labelMs[0] = timed(labelMs[0], Math.max(0.0, total - named));
             }
          }
       }
@@ -161,6 +161,11 @@ public final class GpuProfiler implements ProfilerFiller {
 
    public static boolean available() {
       return ready && anyNonZero;
+   }
+
+   /** Frames timed by waiting are rare, so each counts for more. */
+   private static double timed(double current, double sample) {
+      return byWaiting && current != 0.0 ? current + (sample - current) * 0.3 : smooth(current, sample);
    }
 
    private static double smooth(double current, double sample) {

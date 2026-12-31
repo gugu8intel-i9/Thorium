@@ -30,11 +30,13 @@ public final class TerrainTuner {
    private long lastFrame;
    private boolean measuring;
    private boolean rebuilding;
-   private static final int CHECKS = 1;
+   private static final int CHECKS = 2;
    /** 0, or the occlusion check after the search: 1 measures hiding with the card's depth, 2 with depth drawn on the processor, 3 none. */
    private int occlusionPhase;
    private double occlusionOnMs;
    private double occlusionRasterMs;
+   private double occlusionOffMs;
+   private int occlusionRounds;
    private boolean gpuTimed;
    private boolean autoChecked;
    private double[] samples = new double[4096];
@@ -111,15 +113,16 @@ public final class TerrainTuner {
             this.measuring = false;
          } else if (this.rebuilding) {
             SectionManager manager = ThoriumWorld.INSTANCE.manager();
-            boolean done = manager != null && manager.pendingBuilds() == 0 && ThoriumWorld.INSTANCE.visibleSections().stream().allMatch(s -> s.built);
+            boolean done = manager != null && manager.activeBuilds() == 0 && ThoriumWorld.INSTANCE.visibleSections().stream().allMatch(s -> s.built);
             if (done || now - this.phaseStart > 40000000000L) {
                this.rebuilding = false;
                this.phaseStart = now;
             }
          } else if (!this.measuring) {
-            if (now - this.phaseStart >= 1500000000L) {
+            if (now - this.phaseStart >= (search.pairs() && this.occlusionPhase == 0 ? 500000000L : 1500000000L)) {
                this.measuring = true;
-               this.gpuTimed = GpuProfiler.available() && !GpuProfiler.byWaiting();
+               // Drivers that need the plain-vertex path also get timers wrong; whole frames are what the player feels.
+               this.gpuTimed = pipeline.tier() != TerrainPipeline.Tier.C && GpuProfiler.available() && !GpuProfiler.byWaiting();
                this.phaseStart = now;
                this.sampleCount = 0;
                pipeline.drawNanos = 0L;
@@ -134,11 +137,11 @@ public final class TerrainTuner {
                this.samples[this.sampleCount++] = sample;
             }
 
-            if (now - this.phaseStart >= (this.occlusionPhase > 0 ? 3000000000L : 2000000000L)) {
+            if (now - this.phaseStart >= (this.occlusionPhase > 0 ? 2000000000L : search.pairs() ? 1200000000L : 2000000000L)) {
                double ms = median(this.samples, this.sampleCount);
                ThoriumConfig config = ThoriumConfig.get();
                if (this.occlusionPhase == 1) {
-                  this.occlusionOnMs = ms;
+                  this.occlusionOnMs = Math.min(this.occlusionOnMs, ms);
                   config.rasterOcclusion = true;
                   HiZ.INSTANCE.reset();
                   this.occlusionPhase = 2;
@@ -148,7 +151,7 @@ public final class TerrainTuner {
                }
 
                if (this.occlusionPhase == 2) {
-                  this.occlusionRasterMs = ms;
+                  this.occlusionRasterMs = Math.min(this.occlusionRasterMs, ms);
                   config.occlusionPays = false;
                   this.occlusionPhase = 3;
                   this.phaseStart = now;
@@ -157,6 +160,19 @@ public final class TerrainTuner {
                }
 
                if (this.occlusionPhase == 3) {
+                  this.occlusionOffMs = Math.min(this.occlusionOffMs, ms);
+                  if (++this.occlusionRounds < 2) {
+                     // A second round: the game speeds up while it warms up, which would favour whatever is tried last.
+                     config.occlusionPays = true;
+                     config.rasterOcclusion = false;
+                     HiZ.INSTANCE.reset();
+                     this.occlusionPhase = 1;
+                     this.phaseStart = now;
+                     this.measuring = false;
+                     return;
+                  }
+
+                  ms = this.occlusionOffMs;
                   config.rasterOcclusion = this.occlusionRasterMs < this.occlusionOnMs * 0.97;
                   HiZ.INSTANCE.reset();
                   double on = config.rasterOcclusion ? this.occlusionRasterMs : this.occlusionOnMs;
@@ -177,6 +193,8 @@ public final class TerrainTuner {
                      config.rasterOcclusion = false;
                      HiZ.INSTANCE.reset();
                      this.occlusionPhase = 1;
+                     this.occlusionRounds = 0;
+                     this.occlusionOnMs = this.occlusionRasterMs = this.occlusionOffMs = Double.MAX_VALUE;
                      this.apply(pipeline, search.best());
                      this.phaseStart = now;
                      this.measuring = false;
@@ -209,7 +227,7 @@ public final class TerrainTuner {
       ThoriumConfig config = ThoriumConfig.get();
       if (!this.autoChecked && config.autoTune && now - this.worldSince >= AUTO_DELAY_NANOS) {
          SectionManager manager = ThoriumWorld.INSTANCE.manager();
-         if (manager != null && (manager.pendingBuilds() <= 300 || now - this.worldSince >= AUTO_DEADLINE_NANOS)) {
+         if (manager != null && (manager.activeBuilds() <= 300 || now - this.worldSince >= AUTO_DEADLINE_NANOS)) {
             this.autoChecked = true;
             if (!pipeline.gpuCullingActive() && (!renderer().equals(config.tunedRenderer) || config.tunedChecks < CHECKS)) {
                this.start(null);
@@ -275,6 +293,10 @@ public final class TerrainTuner {
       private static final double MIN_GAIN = 0.97;
       private final List<TerrainVariant> queue = new ArrayList<>();
       private final List<String> rows = new ArrayList<>();
+      private final double[] pair = new double[4];
+      private int step;
+      @Nullable
+      private TerrainVariant rival;
       private TerrainVariant best;
       private double bestMs = Double.MAX_VALUE;
       private int dimension = -1;
@@ -303,7 +325,46 @@ public final class TerrainTuner {
          return this.current == null;
       }
 
+      /**
+       * Whole-frame times drift while the game warms up, so each setting takes turns with the best one so far:
+       * best, new, best, new. It wins only if it was faster both times.
+       */
+      boolean pairs() {
+         return this.plainVertices;
+      }
+
+      private void reportPair(double ms) {
+         this.pair[this.step++] = ms;
+         if (this.step < 4) {
+            this.current = this.step % 2 == 0 ? this.best : this.rival;
+            return;
+         }
+
+         this.step = 0;
+         double before = this.pair[0] + this.pair[2];
+         double after = this.pair[1] + this.pair[3];
+         this.rows.add(String.format(java.util.Locale.ROOT, "  %6.2f ms  %s (was %.2f)", after / 2.0, this.rival.describe(), before / 2.0));
+         if (after < before * MIN_GAIN && this.pair[1] < this.pair[0] && this.pair[3] < this.pair[2]) {
+            this.best = this.rival;
+         }
+
+         this.advance();
+         this.startPair();
+      }
+
+      private void startPair() {
+         this.rival = this.current;
+         if (this.rival != null) {
+            this.current = this.best;
+         }
+      }
+
       void report(double ms) {
+         if (this.rival != null) {
+            this.reportPair(ms);
+            return;
+         }
+
          this.rows.add(String.format("  %6.2f ms  %s", ms, this.current.describe()));
          if (this.dimension < 0) {
             this.bestMs = ms;
@@ -313,6 +374,9 @@ public final class TerrainTuner {
          }
 
          this.advance();
+         if (this.plainVertices) {
+            this.startPair();
+         }
       }
 
       private void advance() {
@@ -342,7 +406,8 @@ public final class TerrainTuner {
                case 2 -> List.of(b.withRegions(false), b.withRegions(true));
                case 3 -> List.of(b.withSampling(0), b.withSampling(1), b.withSampling(2), b.withSampling(3));
                case 4 -> this.plainVertices ? List.of(b.withPieces(false), b.withPieces(true)) : List.of(b.withDummyAttribute(false), b.withDummyAttribute(true));
-               default -> List.of(b.withMerge(b.merge() != 1));
+               // Merging changes every chunk: trying it would reload the world in the middle of play, and it always won.
+               default -> this.plainVertices ? List.of() : List.of(b.withMerge(b.merge() != 1));
             };
          } else {
             return List.of();
@@ -350,7 +415,7 @@ public final class TerrainTuner {
       }
 
       String table() {
-         StringBuilder out = new StringBuilder("Thorium tune (median terrain time per setting):");
+         StringBuilder out = new StringBuilder("Thorium tune (median time per setting):");
 
          for (String row : this.rows) {
             out.append('\n').append(row);

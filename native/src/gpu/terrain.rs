@@ -160,6 +160,12 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
             return -1;
         }
     }
+    // The plain-vertex programs a frame really uses, too: compiling one on first sight makes a visible pause.
+    for sky_fog in [false, true] {
+        for (stage, cutout, two_sided) in [(3u8, 0u8, false), (3, 1, false), (2, 0, false), (2, 1, false), (2, 2, true)] {
+            program(g, Key { stage, cutout, two_sided, unit_faces: false, fast: true, sample_lod: false, sky_fog });
+        }
+    }
     0
 }
 

@@ -7,6 +7,7 @@ import dev.thorium.mesh.MeshCache;
 import dev.thorium.mesh.RadixSort;
 import dev.thorium.mesh.ThoriumMesh;
 import dev.thorium.mesh.ThoriumMesher;
+import dev.thorium.misc.GpuProfiler;
 import dev.thorium.nativebridge.NativeCore;
 import dev.thorium.render.TerrainStorage;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -19,10 +20,11 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.IntStream;
+import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Util;
@@ -54,6 +56,8 @@ public final class SectionManager {
    private int waitCamZ = Integer.MIN_VALUE;
    private final ExecutorService executor;
    private final ConcurrentLinkedQueue<SectionManager.BuildResult> results = new ConcurrentLinkedQueue<>();
+   private final ConcurrentLinkedQueue<SectionManager.BuildResult> edited = new ConcurrentLinkedQueue<>();
+   private boolean editsPending;
    private final ConcurrentLinkedQueue<SectionManager.SortResult> sortResults = new ConcurrentLinkedQueue<>();
    private final AtomicInteger inFlight = new AtomicInteger();
    private final int minSectionY;
@@ -87,8 +91,14 @@ public final class SectionManager {
       this.minSectionY = level.getMinSectionY();
       this.maxSectionY = level.getMaxSectionY();
       AtomicInteger threadIndex = new AtomicInteger();
-      this.executor = Executors.newFixedThreadPool(THREADS, runnable -> {
-         Thread thread = new Thread(runnable, "Thorium Chunk Builder " + threadIndex.incrementAndGet());
+      this.executor = new ThreadPoolExecutor(THREADS, THREADS, 0L, TimeUnit.MILLISECONDS, new PriorityBlockingQueue<>(), runnable -> {
+         Thread thread = new Thread(() -> {
+            if (core != null) {
+               core.backgroundThread();
+            }
+
+            runnable.run();
+         }, "Thorium Chunk Builder " + threadIndex.incrementAndGet());
          thread.setDaemon(true);
          thread.setPriority(4);
          return thread;
@@ -107,6 +117,11 @@ public final class SectionManager {
       boolean changed = this.graphChanged;
       this.graphChanged = false;
       return changed;
+   }
+
+   /** Builds that can happen now, without the ring of chunks still waiting for neighbours. */
+   public int activeBuilds() {
+      return this.dirty.size() + this.inFlight.get();
    }
 
    public int pendingBuilds() {
@@ -202,6 +217,7 @@ public final class SectionManager {
             section.version++;
             section.dirty = true;
             section.playerDirty |= playerChanged;
+            this.editsPending |= playerChanged;
             this.waiting.remove(key);
             this.dirty.add(key);
          }
@@ -231,11 +247,19 @@ public final class SectionManager {
       profiler.pop();
    }
 
+   /** Time for one kind of chunk work this frame: a share of the frame, so slow machines still load, capped so none stands out. */
+   private static long budgetNanos(double share, double minMs, double maxMs) {
+      return (long)(Math.clamp(GpuProfiler.cpuFrameMs * share, minMs, maxMs) * 1.0E6);
+   }
+
    private void applyResults() {
       long now = Util.getMillis();
+      long deadline = System.nanoTime() + budgetNanos(0.12, 1.5, 6.0);
 
+      // Blocks the player changed always show at once; the rest of a burst is spread over the next frames.
       SectionManager.BuildResult result;
-      while ((result = this.results.poll()) != null) {
+      while ((result = this.edited.poll()) != null || System.nanoTime() < deadline && (result = this.results.poll()) != null) {
+         this.inFlight.decrementAndGet();
          ThoriumSection section = result.section;
          if (this.sections.get(section.key) == section && result.version >= section.appliedVersion) {
             ThoriumMesh mesh = result.mesh;
@@ -256,6 +280,7 @@ public final class SectionManager {
 
             section.blockEntities = mesh.blockEntities;
             section.animated = mesh.animated;
+            section.flatTranslucent = mesh.flatTranslucent();
             section.lodBuilt = mesh.lod;
             section.appliedVersion = result.version;
             section.built = true;
@@ -263,7 +288,7 @@ public final class SectionManager {
       }
 
       SectionManager.SortResult sort;
-      while ((sort = this.sortResults.poll()) != null) {
+      while (System.nanoTime() < deadline && (sort = this.sortResults.poll()) != null) {
          ThoriumSection section = sort.section;
          section.sortQueued = false;
          if (this.sections.get(section.key) == section && section.hasGeometry() && section.freeQuads[2] == sort.order.length) {
@@ -330,7 +355,9 @@ public final class SectionManager {
       }
 
       int capacity = THREADS * 24 - this.inFlight.get();
-      if (capacity > 0 && !this.dirty.isEmpty()) {
+      // Looking through every waiting chunk costs time, so refill the builders' queue in batches, not every frame.
+      if ((this.editsPending || capacity >= THREADS * 12) && !this.dirty.isEmpty()) {
+         this.editsPending = false;
          List<ThoriumSection> candidates = new ArrayList<>();
          List<ThoriumSection> offscreen = new ArrayList<>();
          long now = Util.getMillis();
@@ -385,8 +412,11 @@ public final class SectionManager {
                }
             }
          });
-         List<ThoriumSection> toBuild = new ArrayList<>();
          int frameLimit = Math.min(capacity, 96);
+         int scheduled = 0;
+         // Copied here, on this thread: waiting for helpers that share the processor's cores made some frames far longer.
+         long deadline = System.nanoTime() + budgetNanos(0.12, 1.5, 6.0);
+         ConcurrentHashMap<Long, SectionSource> cache = new ConcurrentHashMap<>();
 
          for (ThoriumSection sectionx : candidates) {
             if (this.isAirOnly(sectionx)) {
@@ -406,7 +436,8 @@ public final class SectionManager {
                sectionx.blockEntities = List.of();
                sectionx.appliedVersion = sectionx.version;
                sectionx.built = true;
-            } else if (toBuild.size() < frameLimit || sectionx.playerDirty) {
+            } else if (scheduled < frameLimit && System.nanoTime() < deadline || sectionx.playerDirty) {
+               boolean edited = sectionx.playerDirty;
                this.dirty.remove(sectionx.key);
                sectionx.dirty = false;
                sectionx.playerDirty = false;
@@ -417,27 +448,14 @@ public final class SectionManager {
                   this.statBuiltEarly++;
                }
 
-               toBuild.add(sectionx);
+               int version = sectionx.queuedVersion;
+               SectionSnapshot snapshot = SectionSnapshot.capture(this.level, sectionx.x, sectionx.y, sectionx.z, cache);
+               this.inFlight.incrementAndGet();
+               this.executor.execute(new Job(edited, () -> this.build(sectionx, version, snapshot, camera, edited)));
+               scheduled++;
             }
          }
 
-         ConcurrentHashMap<Long, SectionSource> cache = new ConcurrentHashMap<>();
-         SectionSnapshot[] snapshots = new SectionSnapshot[toBuild.size()];
-         IntStream.range(0, snapshots.length).parallel().forEach(i -> {
-            ThoriumSection sectionxx = toBuild.get(i);
-            snapshots[i] = SectionSnapshot.capture(this.level, sectionxx.x, sectionxx.y, sectionxx.z, cache);
-         });
-         Vec3 sortFrom = camera;
-
-         for (int i = 0; i < snapshots.length; i++) {
-            ThoriumSection sectionxx = toBuild.get(i);
-            SectionSnapshot snapshot = snapshots[i];
-            int version = sectionxx.queuedVersion;
-            this.inFlight.incrementAndGet();
-            this.executor.execute(() -> this.build(sectionxx, version, snapshot, sortFrom));
-         }
-
-         int scheduled = snapshots.length;
          this.statBuildsQueued = scheduled;
       }
    }
@@ -460,7 +478,8 @@ public final class SectionManager {
       return dx * dx + dy * dy + dz * dz;
    }
 
-   private void build(ThoriumSection section, int version, SectionSnapshot snapshot, Vec3 camera) {
+   private void build(ThoriumSection section, int version, SectionSnapshot snapshot, Vec3 camera, boolean edited) {
+      ConcurrentLinkedQueue<SectionManager.BuildResult> results = edited ? this.edited : this.results;
       try {
          if (!this.closed) {
             long start = System.nanoTime();
@@ -484,7 +503,7 @@ public final class SectionManager {
             this.statBuiltTotal++;
             this.statMergeInput = this.statMergeInput + mesh.mergeInput;
             this.statMergeOutput = this.statMergeOutput + mesh.mergeOutput;
-            this.results.add(new SectionManager.BuildResult(section, version, mesh));
+            results.add(new SectionManager.BuildResult(section, version, mesh));
             return;
          }
       } catch (Throwable var12) {
@@ -504,15 +523,12 @@ public final class SectionManager {
          }
 
          empty.visibility = 68719476735L;
-         this.results.add(new SectionManager.BuildResult(section, version, empty));
-         return;
-      } finally {
-         this.inFlight.decrementAndGet();
+         results.add(new SectionManager.BuildResult(section, version, empty));
       }
    }
 
    private void scheduleSorts(Vec3 camera, Collection<ThoriumSection> visible) {
-      int budget = 64;
+      int budget = 8;
 
       for (ThoriumSection section : visible) {
          if (budget <= 0) {
@@ -520,13 +536,13 @@ public final class SectionManager {
          }
 
          int quads = section.freeQuads[2];
-         if (quads != 0 && !section.sortQueued && section.translucentCentroids != null) {
+         if (quads != 0 && !section.sortQueued && !section.flatTranslucent && section.translucentCentroids != null) {
             double cx = section.minBlockX() + 8.0 - camera.x;
             double cy = section.minBlockY() + 8.0 - camera.y;
             double cz = section.minBlockZ() + 8.0 - camera.z;
-            boolean near = cx * cx + cy * cy + cz * cz < 2304.0;
+            double distance = cx * cx + cy * cy + cz * cz;
             double moved = Double.isNaN(section.sortX) ? Double.POSITIVE_INFINITY : camera.distanceToSqr(section.sortX, section.sortY, section.sortZ);
-            if (!(moved < (near ? 1.0 : 64.0))) {
+            if (!(moved < (distance < 576.0 ? 1.0 : distance < NEAR_SORT_DISTANCE_SQR ? 16.0 : 64.0))) {
                section.sortX = camera.x;
                section.sortY = camera.y;
                section.sortZ = camera.z;
@@ -536,7 +552,7 @@ public final class SectionManager {
                float relX = (float)(camera.x - section.minBlockX());
                float relY = (float)(camera.y - section.minBlockY());
                float relZ = (float)(camera.z - section.minBlockZ());
-               this.executor.execute(() -> this.sortResults.add(new SectionManager.SortResult(section, sortTranslucent(centroids, quads, relX, relY, relZ))));
+               this.executor.execute(new Job(true, () -> this.sortResults.add(new SectionManager.SortResult(section, sortTranslucent(centroids, quads, relX, relY, relZ)))));
             }
          }
       }
@@ -578,6 +594,29 @@ public final class SectionManager {
       }
 
       this.sections.clear();
+   }
+
+   /** Work for the builder threads: the player's changes and re-sorts first, then in the order given. */
+   private static final class Job implements Runnable, Comparable<Job> {
+      private static final AtomicLong COUNT = new AtomicLong();
+      private final boolean first;
+      private final long number = COUNT.getAndIncrement();
+      private final Runnable work;
+
+      Job(boolean first, Runnable work) {
+         this.first = first;
+         this.work = work;
+      }
+
+      @Override
+      public void run() {
+         this.work.run();
+      }
+
+      @Override
+      public int compareTo(Job other) {
+         return this.first != other.first ? (this.first ? -1 : 1) : Long.compare(this.number, other.number);
+      }
    }
 
    private record BuildResult(ThoriumSection section, int version, ThoriumMesh mesh) {

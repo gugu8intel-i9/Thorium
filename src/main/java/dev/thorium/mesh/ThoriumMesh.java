@@ -20,6 +20,18 @@ public final class ThoriumMesh {
    /** Solid faces merged by shape alone, for finding what they hide. */
    public int[] occluders = MeshBounds.NO_FACES;
    public int[] translucentOrder;
+
+   /** Whether every see-through face lies in one level plane: none can cover another, so any order looks the same. */
+   public boolean flatTranslucent() {
+      int[] data = this.free[2];
+      for (int i = 4; i < data.length; i += 4) {
+         if (data[i] >>> 16 != data[0] >>> 16) {
+            return false;
+         }
+      }
+
+      return true;
+   }
    public double sortX = Double.NaN;
    public double sortY;
    public double sortZ;

@@ -36,6 +36,7 @@ public final class NativeCore {
    private static NativeCore instance;
    private static boolean tried;
    private final MethodHandle visgraph;
+   private final MethodHandle backgroundThread;
    private final MethodHandle greedyMerge;
    private final MethodHandle setMergeFaces;
    private final MethodHandle radixSort;
@@ -63,9 +64,10 @@ public final class NativeCore {
       Option heap = Option.critical(true);
       MethodHandle abi = linker.downcallHandle(find(lookup, "thorium_abi_version"), FunctionDescriptor.of(INT));
       int version = (int)abi.invokeExact();
-      if (version != 7) {
-         throw new IllegalStateException("native core ABI " + version + ", expected 7");
+      if (version != 8) {
+         throw new IllegalStateException("native core ABI " + version + ", expected 8");
       } else {
+         this.backgroundThread = linker.downcallHandle(find(lookup, "thorium_background_thread"), FunctionDescriptor.ofVoid());
          this.visgraph = linker.downcallHandle(find(lookup, "thorium_visgraph"), FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS), heap);
          this.greedyMerge = linker.downcallHandle(
             find(lookup, "thorium_greedy_merge"), FunctionDescriptor.of(INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS), heap
@@ -333,6 +335,15 @@ public final class NativeCore {
          }
       } else {
          return "lz4";
+      }
+   }
+
+   /** Asks the system to run the calling thread behind the game's own threads (Java's thread priorities do nothing on macOS and Linux). */
+   public void backgroundThread() {
+      try {
+         this.backgroundThread.invokeExact();
+      } catch (Throwable error) {
+         throw new IllegalStateException(error);
       }
    }
 

@@ -35,7 +35,6 @@ public final class TerrainStorage {
    public final GpuArena[] pages = new GpuArena[5];
    public final GpuArena indices = new GpuArena("Thorium index arena", 4, 1048576L, 0);
    public final GpuArena materials = new GpuArena("Thorium material table", 32, 4096L, 34836);
-   public final GpuArena sectionData = new GpuArena("Thorium section draw data", 64, 16384L, 0);
    private final IntArrayList freeSlots = new IntArrayList();
    private int nextSlot;
    private int materialsUploaded;
@@ -85,7 +84,6 @@ public final class TerrainStorage {
             this.quads[k] = new GpuArena("Thorium " + KIND_NAMES[k] + " quads", unitBytes(k), units, 0, true);
             this.pages[k] = new GpuArena("Thorium " + KIND_NAMES[k] + " pages", 16, units / pageUnits(k), 0, true);
             this.vertices[k] = new GpuArena("Thorium " + KIND_NAMES[k] + " vertices", VertexMirror.mirrorUnitBytes(k), this.quads[k].capacityUnits(), 0);
-            this.vertices[k].keepCleared(0);
          }
       }
    }
@@ -139,7 +137,8 @@ public final class TerrainStorage {
          for (int kind = 0; kind < 5; kind++) {
             int[] data = kindData(mesh, kind);
             int intsPerUnit = unitBytes(kind) / 4;
-            int pageUnits = pageUnits(kind);
+            // Whole pages only matter where the shader looks the section up by page; plain vertices carry it themselves.
+            int pageUnits = this.vertices != null ? 8 : pageUnits(kind);
             long dataUnits = data.length / intsPerUnit;
             long units = (dataUnits + pageUnits - 1L) / pageUnits * pageUnits;
             section.kindDataUnits[kind] = dataUnits;
@@ -286,7 +285,7 @@ public final class TerrainStorage {
             if (this.vertices == null) {
                this.quads[kindx].upload(offsets[kindx] * unitBytes(kindx), slice);
             } else {
-               this.uploadVertices(kindx, offsets[kindx], section.kindUnits[kindx], slice.order(ByteOrder.nativeOrder()), section);
+               this.uploadVertices(kindx, offsets[kindx], section.kindDataUnits[kindx], slice.order(ByteOrder.nativeOrder()), section);
             }
 
             if (this.vertices == null) {
@@ -304,7 +303,6 @@ public final class TerrainStorage {
          this.uploadIndices(section, order);
       }
 
-      this.writeSectionData(section);
       this.resident.add(section);
       this.evictedCount--;
       return true;
@@ -358,10 +356,6 @@ public final class TerrainStorage {
             }
 
             this.quads[home].free(section.kindOffset[kind], homeUnits);
-            if (this.vertices != null) {
-               this.vertices[home].clear(section.kindOffset[kind], homeUnits);
-            }
-
             section.kindOffset[kind] = -1L;
          }
       }
@@ -373,9 +367,6 @@ public final class TerrainStorage {
       }
 
       if (section.slot >= 0) {
-         ByteBuffer zero = MemoryUtil.memCalloc(64);
-         this.sectionData.upload(section.slot * 64L, zero);
-         MemoryUtil.memFree(zero);
          this.freeSlots.add(section.slot);
          section.slot = -1;
       }
@@ -432,27 +423,6 @@ public final class TerrainStorage {
       }
 
       this.pages[kind].upload(first, entries, entries.length);
-   }
-
-   private void writeSectionData(ThoriumSection section) {
-      this.sectionData.ensureCapacity(section.slot + 1L);
-      ByteBuffer data = MemoryUtil.memCalloc(64);
-      data.putInt(0, section.minBlockX()).putInt(4, section.minBlockY()).putInt(8, section.minBlockZ());
-      data.putInt(16, (int)Math.max(section.gridOffset[0], 0L)).putInt(20, (int)Math.max(section.gridOffset[1], 0L));
-      data.putInt(24, (int)Math.max(section.freeOffset[0], 0L)).putInt(28, (int)Math.max(section.freeOffset[1], 0L));
-
-      for (int layer = 0; layer < 2; layer++) {
-         int[] counts = section.gridDirCounts[layer];
-
-         for (int pair = 0; pair < 3; pair++) {
-            int packed = Math.min(counts[pair * 2], 65535) | Math.min(counts[pair * 2 + 1], 65535) << 16;
-            data.putInt(32 + (layer * 3 + pair) * 4, packed);
-         }
-      }
-
-      data.putInt(56, section.freeQuads[0]).putInt(60, section.freeQuads[1]);
-      this.sectionData.upload(section.slot * 64L, data);
-      MemoryUtil.memFree(data);
    }
 
    public void uploadIndices(ThoriumSection section, int[] order) {
@@ -600,7 +570,6 @@ public final class TerrainStorage {
 
       this.indices.close();
       this.materials.close();
-      this.sectionData.close();
       if (this.vertices != null) {
          for (GpuArena arena : this.vertices) {
             arena.close();

@@ -100,6 +100,8 @@ public final class ThoriumMesher {
          ThoriumMesh cached = cache.get(key, hash);
          if (cached != null) {
             cached.blockEntities = snapshot.blockEntities;
+            // The cache keeps geometry only. Without this a far chunk looks wrong-sized forever and rebuilds as you walk.
+            cached.lod = lod;
             return cached;
          }
       }

@@ -16,7 +16,8 @@ const MAX_PENDING: usize = 6;
 const WAITED: usize = 19;
 /// Frames without a single time before the timers are given up.
 const GIVE_UP_AFTER: u32 = 60;
-const SAMPLE_EVERY: u32 = 20;
+/// Rare enough that these slower frames stay out of the slowest 1%.
+const SAMPLE_EVERY: u32 = 120;
 
 struct Sample {
     since: Instant,
@@ -131,7 +132,7 @@ pub unsafe fn begin_frame(gpu: &mut Gpu, out: &mut [f64]) -> i32 {
         }
         p.frames += 1;
         p.sample = None;
-        if p.frames % SAMPLE_EVERY == 0 {
+        if p.frames % SAMPLE_EVERY == 1 {
             // Work left over from before this frame is not this frame's.
             (g.glFinish)();
             p.sample = Some(Sample { since: Instant::now(), label: 0, ms: [0.0; LABELS] });
