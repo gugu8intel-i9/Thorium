@@ -25,7 +25,7 @@ final class SpeedSettings {
               true,
               () -> C.entityOcclusion,
               v -> C.entityOcclusion = v),
-          new Toggle("Less input delay", true, () -> C.latencyControl, v -> C.latencyControl = v),
+          new Toggle("Steadier ping", true, () -> C.latencyControl, v -> C.latencyControl = v),
           distance(
               "Simpler far chunks from",
               48,

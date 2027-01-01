@@ -9,7 +9,7 @@ The starting values suit most computers.
 | Fast world drawing | Thorium draws the world. Needs a restart | On |
 | Skip what hills hide | Doesn't draw land hidden behind hills and walls | On |
 | Skip hidden mobs and chests | Doesn't draw mobs, chests and signs behind blocks | On |
-| Less input delay | On servers, slows chunk downloads only while they clog your connection, so ping stays low | On |
+| Steadier ping | On servers, slows chunk downloads only while they clog your connection, so ping stays low | On |
 | Simpler far chunks from | Land further than this is built simpler | 48 blocks |
 | Grass and flowers up to | Small plants further than this are not drawn | 64 blocks |
 | Particles up to | Particles further than this are not drawn | 48 blocks |
