@@ -4,7 +4,6 @@ import dev.thorium.misc.FramePart;
 import dev.thorium.misc.GpuProfiler;
 import dev.thorium.misc.PartCosts;
 import dev.thorium.render.DrawTier;
-import dev.thorium.render.TerrainPipeline;
 import dev.thorium.world.ThoriumWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.profiling.Profiler;
@@ -39,8 +38,8 @@ public final class OcclusionCapture {
     if (this.averageMs > VERY_SLOW_MS) {
       return 3;
     }
-    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
-    boolean oldCard = pipeline != null && pipeline.tier() == DrawTier.C;
+    boolean oldCard =
+        ThoriumWorld.INSTANCE.pipeline().filter(drawn -> drawn.tier() == DrawTier.C).isPresent();
     return oldCard || this.averageMs > SLOW_MS ? 2 : 1;
   }
 }

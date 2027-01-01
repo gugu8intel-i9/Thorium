@@ -49,7 +49,7 @@ abstract class LevelRendererMixin {
     if (!ThoriumWorld.INSTANCE.isActive()) {
       return;
     }
-    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
+    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline().orElse(null);
     if (pipeline != null) {
       // Only with improved fog does complete fog equal the sky behind it.
       boolean sky = this.optionsRenderState.improvedFog;

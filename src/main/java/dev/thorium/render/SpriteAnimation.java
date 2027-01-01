@@ -3,7 +3,6 @@ package dev.thorium.render;
 import dev.thorium.config.ThoriumConfig;
 import dev.thorium.world.ThoriumWorld;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -23,6 +22,9 @@ public final class SpriteAnimation {
 
   /** Added to every texture: the last frame a terrain piece in view used it. */
   public interface Seen {
+    /** What Minecraft calls it. */
+    Identifier name();
+
     /** The last frame it was in view. */
     int thoriumLastSeen();
 
@@ -33,14 +35,15 @@ public final class SpriteAnimation {
   /** Added to every running animation: the texture it belongs to. */
   public interface Owned {
     /** Tells the animation which texture it moves. */
-    void thoriumSetSprite(SpriteContents sprite);
+    void thoriumSetSprite(Seen sprite);
   }
 
   static void nextFrame() {
     frame++;
   }
 
-  static void see(Seen[] sprites) {
+  /** These textures are in view. */
+  public static void see(Seen[] sprites) {
     for (Seen sprite : sprites) {
       sprite.thoriumSee(frame);
     }
@@ -74,9 +77,8 @@ public final class SpriteAnimation {
   }
 
   /** Whether this texture may be redrawn on this tick. */
-  public static boolean due(SpriteContents sprite) {
-    if (frame - ((Seen) sprite).thoriumLastSeen() <= 1
-        || (tick + sprite.hashCode()) % IDLE_TICKS == 0) {
+  public static boolean due(Seen sprite) {
+    if (frame - sprite.thoriumLastSeen() <= 1 || (tick + sprite.hashCode()) % IDLE_TICKS == 0) {
       return true;
     }
     // Also drawn outside the terrain, right in front of the player.

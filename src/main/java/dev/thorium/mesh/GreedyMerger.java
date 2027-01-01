@@ -19,7 +19,7 @@ public final class GreedyMerger {
     MERGE_FACES.set(merge);
     NativeCore core = NativeCore.get();
     if (core != null) {
-      core.setMergeFaces(merge);
+      core.mergeFaces(merge);
     }
   }
 

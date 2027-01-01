@@ -1,6 +1,7 @@
 package dev.thorium.cull;
 
 import dev.thorium.nativebridge.NativeCore;
+import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -24,8 +25,8 @@ public final class DepthPyramid {
     public static final Levels NONE = new Levels(new Sizes(0, 0), false);
 
     private final Sizes sizes;
-    private final float[] data;
-    private final float[] matrix;
+    final float[] data;
+    final float[] matrix;
     private final boolean zeroToOne;
 
     private Levels(Sizes sizes, boolean zeroToOne) {
@@ -40,8 +41,8 @@ public final class DepthPyramid {
     }
 
     /** All the pictures, biggest first. */
-    public float[] data() {
-      return this.data;
+    public MemorySegment data() {
+      return MemorySegment.ofArray(this.data);
     }
 
     /** How wide each one is. */
@@ -60,8 +61,8 @@ public final class DepthPyramid {
     }
 
     /** Turns places in the world into places in the picture. */
-    public float[] matrix() {
-      return this.matrix;
+    public MemorySegment matrix() {
+      return MemorySegment.ofArray(this.matrix);
     }
 
     /** Whether depth goes from 0 to 1 instead of from -1 to 1. */

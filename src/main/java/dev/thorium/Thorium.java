@@ -1,7 +1,6 @@
 package dev.thorium;
 
 import dev.thorium.client.ThoriumClient;
-import dev.thorium.config.ThoriumConfig;
 import dev.thorium.misc.ThoriumCommands;
 import net.fabricmc.api.ClientModInitializer;
 import org.slf4j.Logger;
@@ -14,7 +13,6 @@ public final class Thorium implements ClientModInitializer {
 
   @Override
   public void onInitializeClient() {
-    ThoriumConfig.load();
     ThoriumCommands.register();
     ThoriumClient.init();
   }

@@ -108,14 +108,13 @@ final class BuildQueue {
       } else if (section.playerDirty
           || !section.built
           || now - section.lastBuildMs >= REBUILD_INTERVAL_MS) {
-        (section.playerDirty || !section.built || inView(section) ? urgent : offscreen)
-            .add(section);
+        (section.playerDirty || !section.built || section.inView ? urgent : offscreen).add(section);
       }
     }
     List<ThoriumSection> chosen = urgent.isEmpty() && idle ? offscreen : urgent;
     chosen.sort(
         Comparator.<ThoriumSection, Boolean>comparing(section -> !section.playerDirty)
-            .thenComparing(section -> !inView(section))
+            .thenComparing(section -> !section.inView)
             .thenComparingInt(view::distanceSqr));
     return chosen;
   }
@@ -126,13 +125,9 @@ final class BuildQueue {
     }
     return this.neighborsLoaded.test(section)
         || (!section.built
-            && inView(section)
+            && section.inView
             && view.insideFog(section)
             && this.chunkLoaded.test(section));
-  }
-
-  private static boolean inView(ThoriumSection section) {
-    return section.seenStamp == SectionGraph.lastStamp();
   }
 
   /**

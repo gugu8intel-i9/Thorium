@@ -86,7 +86,7 @@ public final class ThoriumCommands {
   }
 
   private static String renderer() {
-    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
+    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline().orElse(null);
     if (pipeline == null) {
       return "vanilla terrain";
     }

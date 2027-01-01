@@ -45,9 +45,9 @@ abstract class SoundBufferLibraryMixin {
     String key = BlobCache.key(ogg, ogg.length, 0);
     BlobCache.Entry entry = AssetCaches.SOUNDS.get(key);
     if (entry != null) {
-      ByteBuffer pcm = ByteBuffer.allocateDirect(entry.data().length).put(entry.data()).flip();
+      ByteBuffer pcm = ByteBuffer.allocateDirect(entry.data().remaining()).put(entry.data()).flip();
       return new SoundBuffer(
-          pcm, new AudioFormat(entry.meta()[0], Short.SIZE, entry.meta()[1], true, false));
+          pcm, new AudioFormat(entry.number(0), Short.SIZE, entry.number(1), true, false));
     }
     try (JOrbisAudioStream stream = new JOrbisAudioStream(new ByteArrayInputStream(ogg))) {
       ByteBuffer pcm = stream.readAll();

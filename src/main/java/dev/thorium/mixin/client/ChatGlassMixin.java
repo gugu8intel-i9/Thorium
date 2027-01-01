@@ -11,6 +11,7 @@ import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Constant;
@@ -34,6 +35,8 @@ abstract class ChatGlassMixin {
           + "minecraft/client/gui/components/ChatComponent$AlphaCalculator;Lnet/"
           + "minecraft/client/gui/components/ChatComponent$LineConsumer;)I";
 
+  @Unique private GuiGraphicsExtractor thoriumGraphics;
+
   @Shadow
   public abstract boolean isChatFocused();
 
@@ -42,7 +45,8 @@ abstract class ChatGlassMixin {
       CallbackInfo unusedCi,
       @Local(argsOnly = true) GuiGraphicsExtractor g,
       @Local(argsOnly = true) Font font) {
-    ChatGlass.begin(g, font, this.isChatFocused());
+    this.thoriumGraphics = g;
+    ChatGlass.begin(font, this.isChatFocused());
   }
 
   @Inject(method = PICTURE, at = @At("RETURN"))
@@ -80,7 +84,7 @@ abstract class ChatGlassMixin {
       method = LINES,
       at = @At(value = "INVOKE", target = FOR_EACH, ordinal = 0, shift = At.Shift.AFTER))
   void thoriumPane(CallbackInfo unusedCi) {
-    ChatGlass.draw();
+    ChatGlass.draw(this.thoriumGraphics);
   }
 
   /**

@@ -11,32 +11,20 @@ public final class TerrainDrawing {
   private final Gpu gpu = Gpu.require();
   private boolean failureLogged;
 
-  /** The draws of a frame: the commands, and where each run of them ends. */
-  public record DrawList(long address, int ints, MemorySegment segmentEnds, int segments) {}
+  /** The draws of a frame: the commands, in how many runs. */
+  public record DrawList(long address, int ints, int segments) {}
 
   /** What the graphics card needs to cull by itself. */
   public static final class Candidates {
-    private final int[] slots;
+    private final MemorySegment slots;
     private final int count;
     private final int slotCapacity;
 
     /** Shares the array with the caller. */
     public Candidates(int[] slots, int count, int slotCapacity) {
-      this.slots = slots;
+      this.slots = MemorySegment.ofArray(slots);
       this.count = count;
       this.slotCapacity = slotCapacity;
-    }
-
-    int[] slots() {
-      return this.slots;
-    }
-
-    int count() {
-      return this.count;
-    }
-
-    int slotCapacity() {
-      return this.slotCapacity;
     }
   }
 
@@ -75,7 +63,7 @@ public final class TerrainDrawing {
   public void prepareCulling(Candidates candidates, float[] viewProjection, double[] camera) {
     NativeLibrary.run(() -> {
       GpuFunctions.TERRAIN_CULLING_PREPARE.invokeExact(
-          MemorySegment.ofArray(candidates.slots),
+          candidates.slots,
           candidates.count,
           candidates.slotCapacity,
           MemorySegment.ofArray(viewProjection),
@@ -83,8 +71,8 @@ public final class TerrainDrawing {
     });
   }
 
-  /** Draws everything in the list. */
-  public void draw(MemorySegment ints, MemorySegment floats, DrawList list) {
+  /** Draws everything in the list, {@code ends} being where each run of it ends. */
+  public void draw(MemorySegment ints, MemorySegment floats, MemorySegment ends, DrawList list) {
     int result;
     result =
         NativeLibrary.call(() ->
@@ -94,7 +82,7 @@ public final class TerrainDrawing {
                     floats,
                     MemorySegment.ofAddress(list.address),
                     list.ints,
-                    list.segmentEnds,
+                    ends,
                     list.segments));
     if (result < 0 && !this.failureLogged) {
       this.failureLogged = true;

@@ -130,20 +130,19 @@ public final class BlobCache {
     private final int[] meta;
     private final byte[] data;
 
-    /** Shares both arrays with the caller. */
-    public Entry(int[] meta, byte[] data) {
+    Entry(int[] meta, byte[] data) {
       this.meta = meta;
       this.data = data;
     }
 
-    /** The few numbers. */
-    public int[] meta() {
-      return this.meta;
+    /** One of the few numbers. */
+    public int number(int at) {
+      return this.meta[at];
     }
 
     /** The data, unpacked. */
-    public byte[] data() {
-      return this.data;
+    public ByteBuffer data() {
+      return ByteBuffer.wrap(this.data).asReadOnlyBuffer();
     }
   }
 }

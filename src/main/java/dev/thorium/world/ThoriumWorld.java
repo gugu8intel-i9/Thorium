@@ -20,6 +20,7 @@ import dev.thorium.render.TerrainTuner;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -83,15 +84,14 @@ public final class ThoriumWorld {
     return true;
   }
 
-  /** Null outside a world. */
-  @Nullable
-  public SectionManager manager() {
-    return this.manager;
+  /** Empty outside a world. */
+  public Optional<SectionManager> manager() {
+    return Optional.ofNullable(this.manager);
   }
 
-  /** Null until the first world. */
-  public @Nullable TerrainPipeline pipeline() {
-    return this.pipeline;
+  /** Empty until the first world. */
+  public Optional<TerrainPipeline> pipeline() {
+    return Optional.ofNullable(this.pipeline);
   }
 
   /** Null until the first world. */

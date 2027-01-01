@@ -56,7 +56,7 @@ public final class ThoriumMesher {
     boolean anythingToDraw = work.gatherer.read(snapshot);
     long hash = 0L;
     if (cache != null) {
-      hash = MeshCache.hash(work.gatherer.scan.ids, snapshot.light) ^ (lod ? FAR_KEY : 0L);
+      hash = MeshCache.hash(work.gatherer.scan.ids, work.gatherer.light) ^ (lod ? FAR_KEY : 0L);
       ThoriumMesh cached = cache.get(key, hash);
       if (cached != null) {
         // The cache keeps geometry only. Without this a far chunk looks wrong-sized forever and

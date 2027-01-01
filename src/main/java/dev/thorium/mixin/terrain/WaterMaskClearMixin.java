@@ -2,6 +2,7 @@ package dev.thorium.mixin.terrain;
 
 import com.mojang.blaze3d.resource.RenderTargetDescriptor;
 import com.mojang.renderpearl.api.GpuFormat;
+import org.joml.Vector4fc;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,10 +25,11 @@ class WaterMaskClearMixin {
       at = @At("HEAD"),
       cancellable = true)
   void thoriumSkipWaterMask(CallbackInfo ci) {
-    if (this.depth == null
-        && this.color != null
-        && this.color.format() == GpuFormat.R32_FLOAT
-        && this.color.clearColor().x() == -1.0F) {
+    if (this.depth != null || this.color == null || this.color.format() != GpuFormat.R32_FLOAT) {
+      return;
+    }
+    Vector4fc clearColour = this.color.clearColor();
+    if (clearColour != null && clearColour.x() == -1.0F) {
       ci.cancel();
     }
   }

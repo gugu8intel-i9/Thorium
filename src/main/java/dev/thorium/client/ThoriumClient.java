@@ -6,6 +6,7 @@ import dev.thorium.client.hud.HudItem;
 import dev.thorium.client.ui.HudEditorScreen;
 import dev.thorium.client.ui.MenuScreen;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -60,7 +61,7 @@ public final class ThoriumClient {
       }
       return InteractionResult.PASS;
     });
-    ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> addButton(mc, screen));
+    ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> addButton(screen));
     HudElementRegistry.attachElementBefore(
         VanillaHudElements.CHAT, id("hud"), ThoriumClient::drawHud);
     hide(VanillaHudElements.SCOREBOARD, Features.CLEAN, Features.CLEAN.scoreboard);
@@ -81,14 +82,13 @@ public final class ThoriumClient {
     };
   }
 
-  private static void addButton(Minecraft mc, Screen screen) {
+  private static void addButton(Screen screen) {
     if (screen instanceof TitleScreen
         || (screen instanceof PauseScreen pause && pause.showsPauseMenu())) {
       Screens.getWidgets(screen)
           .add(
               Button.builder(
-                      Component.translatable("thorium.menu.button"),
-                      b -> mc.gui.setScreen(new MenuScreen(screen)))
+                      Component.translatable("thorium.menu.button"), b -> MenuScreen.show(screen))
                   .bounds(4, 4, 70, 20)
                   .build());
     }
@@ -96,7 +96,7 @@ public final class ThoriumClient {
 
   /** Everything that can be switched on, except what is on the screen. */
   public static List<Feature> features() {
-    return FEATURES;
+    return Collections.unmodifiableList(FEATURES);
   }
 
   /** Everything that can be put on the screen. */
@@ -111,7 +111,7 @@ public final class ThoriumClient {
 
   private static void tick(Minecraft mc) {
     while (MENU.consumeClick()) {
-      mc.gui.setScreen(new MenuScreen(null));
+      MenuScreen.show(null);
     }
     Combat.tick(mc);
     if (mc.player != null && mc.gui.screen() == null && Profiles.welcome()) {

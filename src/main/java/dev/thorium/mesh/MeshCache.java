@@ -27,19 +27,12 @@ public final class MeshCache {
     this.budgetBytes = budgetBytes;
   }
 
-  /** How many bytes are in use. */
-  public synchronized long usedBytes() {
-    return this.usedBytes;
-  }
+  /** How many bytes are in use, and how often a mesh could be used again or not. */
+  public record Use(long bytes, long hits, long misses) {}
 
-  /** How often a finished mesh could be used again. */
-  public synchronized long hits() {
-    return this.hits;
-  }
-
-  /** How often there was none to use again. */
-  public synchronized long misses() {
-    return this.misses;
+  /** How it is doing. */
+  public synchronized Use use() {
+    return new Use(this.usedBytes, this.hits, this.misses);
   }
 
   /** Sums up what a mesh is made from. */

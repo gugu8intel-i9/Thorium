@@ -2,6 +2,7 @@ package dev.thorium.world;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -35,7 +36,8 @@ public final class GraphParity {
               .rotateX(0.2F);
       View view = View.of(CAMERA, VIEW_DISTANCE);
       Look look = new Look(view, viewProjection, true);
-      ThoriumSection start = sections.get(view.x(), view.y(), view.z());
+      ThoriumSection start =
+          Objects.requireNonNull(sections.get(view.x(), view.y(), view.z()), "no section there");
       SectionGraph java = new SectionGraph();
       java.walk(start, look);
       List<ThoriumSection> found = new ArrayList<>();

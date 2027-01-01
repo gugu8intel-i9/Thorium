@@ -54,7 +54,7 @@ public final class TerrainTuner {
 
   /** What the last tuning measured, line by line. */
   public List<String> lastTable() {
-    return this.lastTable;
+    return List.copyOf(this.lastTable);
   }
 
   /** Uses what an earlier tuning found, if it was for this graphics card. */
@@ -67,7 +67,7 @@ public final class TerrainTuner {
 
   /** Starts tuning and reports to the player, or returns false if that isn't possible now. */
   public boolean start(Consumer<String> listener) {
-    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
+    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline().orElse(null);
     if (pipeline == null || this.running() || PartCosts.INSTANCE.running()) {
       return false;
     }
@@ -88,7 +88,7 @@ public final class TerrainTuner {
   public void onFrame(long now) {
     final long interval = this.lastFrame == 0L ? 0L : now - this.lastFrame;
     this.lastFrame = now;
-    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
+    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline().orElse(null);
     if (Minecraft.getInstance().level == null || pipeline == null) {
       this.leave();
       return;
@@ -125,7 +125,7 @@ public final class TerrainTuner {
   }
 
   private void awaitRebuild(long now) {
-    SectionManager manager = ThoriumWorld.INSTANCE.manager();
+    SectionManager manager = ThoriumWorld.INSTANCE.manager().orElse(null);
     boolean done =
         manager != null
             && manager.activeBuilds() == 0
@@ -195,7 +195,7 @@ public final class TerrainTuner {
 
   private void maybeAutoStart(long now, TerrainPipeline pipeline) {
     ThoriumConfig config = ThoriumConfig.get();
-    SectionManager manager = ThoriumWorld.INSTANCE.manager();
+    SectionManager manager = ThoriumWorld.INSTANCE.manager().orElse(null);
     long inWorld = now - this.worldSince;
     if (this.autoChecked
         || !config.autoTune

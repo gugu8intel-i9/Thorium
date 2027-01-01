@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.FormattedCharSequence;
-import org.jspecify.annotations.Nullable;
 
 /** Gathers the chat's visible lines and puts a single pane of glass behind them. */
 public final class ChatGlass {
@@ -19,7 +18,7 @@ public final class ChatGlass {
    */
   private static final float FADED = 0.2F;
 
-  @Nullable private static GuiGraphicsExtractor graphics;
+  private static boolean on;
   private static Font font;
   private static boolean open;
   private static int width;
@@ -30,9 +29,9 @@ public final class ChatGlass {
   private ChatGlass() {}
 
   /** The chat is about to be drawn. */
-  public static void begin(GuiGraphicsExtractor g, Font chatFont, boolean chatOpen) {
+  public static void begin(Font chatFont, boolean chatOpen) {
     if (Features.GLASS_BARS.chat()) {
-      graphics = g;
+      on = true;
       font = chatFont;
       open = chatOpen;
       width = 0;
@@ -44,7 +43,7 @@ public final class ChatGlass {
 
   /** The chat is done. */
   public static void end() {
-    graphics = null;
+    on = false;
   }
 
   /** Where the chat's lines start, given where Minecraft puts them. */
@@ -54,7 +53,7 @@ public final class ChatGlass {
 
   /** Whether one pane is drawn behind all lines instead of Minecraft's strip behind each. */
   public static boolean on() {
-    return graphics != null;
+    return on;
   }
 
   /** Takes one line into the pane, {@code strip} being what Minecraft would draw behind it. */
@@ -72,11 +71,11 @@ public final class ChatGlass {
   }
 
   /** Draws the pane behind all lines found so far. */
-  public static void draw() {
-    if (graphics != null && shown > 0.0F) {
+  public static void draw(GuiGraphicsExtractor g) {
+    if (on && shown > 0.0F) {
       int tall = Math.round(height) + 2 * PADDING - 1;
       Glass.fadingPane(
-          graphics,
+          g,
           new Box(
               1 - TEXT_LEFT - PADDING,
               bottom + PADDING - 1 - tall,

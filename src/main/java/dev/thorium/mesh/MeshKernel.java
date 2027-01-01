@@ -93,7 +93,7 @@ final class MeshKernel {
     int slot = in.quads()[quad + MeshInput.QUAD_TINT];
     return new Paint(
         (flags & MeshInput.TINTED) != 0 ? in.cells()[cell + MeshInput.CELL_TINTS + slot] : -1,
-        (flags & MeshInput.SHADED) != 0 ? in.shade()[in.quads()[quad + MeshInput.QUAD_DIR]] : 1.0F);
+        (flags & MeshInput.SHADED) != 0 ? in.shade(in.quads()[quad + MeshInput.QUAD_DIR]) : 1.0F);
   }
 
   private record Paint(int tint, float shade) {}

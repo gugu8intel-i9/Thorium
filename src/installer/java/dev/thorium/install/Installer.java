@@ -100,9 +100,8 @@ public final class Installer {
       }
     }
     for (String name : LISTS) {
-      Path list = this.minecraft.resolve(name);
-      if (Files.exists(list)) {
-        addEntry(list, versionId, own);
+      if (Files.exists(this.minecraft.resolve(name))) {
+        this.addEntry(name, versionId, own);
       }
     }
   }
@@ -139,7 +138,8 @@ public final class Installer {
     }
   }
 
-  private static void addEntry(Path list, String versionId, Path own) throws IOException {
+  private void addEntry(String name, String versionId, Path own) throws IOException {
+    Path list = this.minecraft.resolve(name);
     String before = new String(Files.readAllBytes(list), StandardCharsets.UTF_8);
     String now = Instant.now().toString();
     String after =
@@ -160,10 +160,8 @@ public final class Installer {
                 + quote(javaArgs())
                 + "\n    }");
     Files.copy(
-        list,
-        list.resolveSibling(list.getFileName() + ".before-thorium"),
-        StandardCopyOption.REPLACE_EXISTING);
-    Path written = Files.createTempFile(list.getParent(), "profiles", ".json");
+        list, list.resolveSibling(name + ".before-thorium"), StandardCopyOption.REPLACE_EXISTING);
+    Path written = Files.createTempFile(this.minecraft, "profiles", ".json");
     Files.write(written, after.getBytes(StandardCharsets.UTF_8));
     Files.move(written, list, StandardCopyOption.REPLACE_EXISTING);
   }

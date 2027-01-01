@@ -109,9 +109,11 @@ final class Huds {
   private Huds() {}
 
   private static List<String> ping(Minecraft mc) {
-    PlayerInfo info =
-        mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
-    return info == null || mc.isLocalServer() ? List.of() : List.of(info.getLatency() + "\tms");
+    if (mc.player == null || mc.isLocalServer()) {
+      return List.of();
+    }
+    PlayerInfo info = mc.player.connection.getPlayerInfo(mc.player.getUUID());
+    return info == null ? List.of() : List.of(info.getLatency() + "\tms");
   }
 
   private static List<String> position(Minecraft mc) {

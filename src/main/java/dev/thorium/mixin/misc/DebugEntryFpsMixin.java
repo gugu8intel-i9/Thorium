@@ -41,7 +41,7 @@ class DebugEntryFpsMixin {
   @Unique
   private static String thoriumLine() {
     ThoriumWorld world = ThoriumWorld.INSTANCE;
-    TerrainPipeline pipeline = world.pipeline();
+    TerrainPipeline pipeline = world.pipeline().orElse(null);
     if (world.isActive() && pipeline != null) {
       String how = pipeline.gpuCullingActive() ? "GPU culling" : pipeline.variant().describe();
       return "Terrain: Thorium "

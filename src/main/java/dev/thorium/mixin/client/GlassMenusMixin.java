@@ -9,12 +9,19 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /** Minecraft's own menus as glass: see {@link GlassMenus} and {@link GlassPanels}. */
 @Mixin(GuiGraphicsExtractor.class)
 class GlassMenusMixin {
+  /** This class becomes part of Minecraft's, which the compiler can't know. */
+  @Unique
+  private static GuiGraphicsExtractor thoriumSelf(Object self) {
+    return (GuiGraphicsExtractor) self;
+  }
+
   @WrapMethod(
       method =
           "blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/"
@@ -29,7 +36,7 @@ class GlassMenusMixin {
       int colour,
       Operation<Void> original) {
     Box box = new Box(x, y, width, height);
-    if (!GlassMenus.sprite((GuiGraphicsExtractor) (Object) this, id, box, colour)) {
+    if (!GlassMenus.sprite(thoriumSelf(this), id, box, colour)) {
       original.call(pipeline, id, x, y, width, height, colour);
     }
   }
@@ -55,7 +62,7 @@ class GlassMenusMixin {
       Operation<Void> original) {
     Box box = new Box(x, y, width, height);
     GlassPanels.Part part = new GlassPanels.Part(u, v, sheetWidth, sheetHeight);
-    if (!GlassPanels.draw((GuiGraphicsExtractor) (Object) this, id, box, part)) {
+    if (!GlassPanels.draw(thoriumSelf(this), id, box, part)) {
       original.call(
           pipeline,
           id,

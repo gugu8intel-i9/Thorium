@@ -11,6 +11,7 @@ import dev.thorium.config.ThoriumOptionsScreen;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -65,14 +66,18 @@ public final class MenuScreen extends PageScreen {
   private int contentHeight;
   private Box panel = new Box(0, 0, 0, 0);
 
-  /** Goes back to {@code parent} when closed, or to the game if that is null. */
-  public MenuScreen(@Nullable Screen parent) {
+  /** Shows the menu; closing it goes back to {@code parent}, or to the game if that is null. */
+  public static void show(@Nullable Screen parent) {
+    Minecraft.getInstance().gui.setScreen(new MenuScreen(parent));
+  }
+
+  private MenuScreen(@Nullable Screen parent) {
     super(Component.translatable("thorium.menu.title"));
     this.parent = parent;
   }
 
   /** Straight to one feature's settings. */
-  public MenuScreen(@Nullable Screen parent, Feature feature) {
+  MenuScreen(@Nullable Screen parent, Feature feature) {
     this(parent);
     this.opened = feature;
   }
@@ -127,8 +132,12 @@ public final class MenuScreen extends PageScreen {
     this.minecraft.gui.setScreen(new HudEditorScreen(this));
   }
 
-  private void go(Tab next, @Nullable Feature feature) {
+  private static void remember(Tab next) {
     tab = next;
+  }
+
+  private void go(Tab next, @Nullable Feature feature) {
+    remember(next);
     this.opened = feature;
     this.typed = "";
     this.scroll = 0.0;

@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
@@ -21,17 +22,12 @@ public sealed interface Setting {
   /** Back to how it was at first. */
   void reset();
 
-  /** Takes a yes or no. */
-  interface BooleanSetter {
-    void set(boolean value);
-  }
-
   /** On or off. */
   final class Toggle implements Setting {
     private final String name;
     private final boolean initial;
     private final BooleanSupplier getter;
-    private final BooleanSetter setter;
+    private final Consumer<Boolean> setter;
     private boolean value;
 
     public Toggle(String name, boolean initial) {
@@ -43,7 +39,7 @@ public sealed interface Setting {
     }
 
     /** A switch for a value kept somewhere else. */
-    public Toggle(String name, boolean initial, BooleanSupplier getter, BooleanSetter setter) {
+    public Toggle(String name, boolean initial, BooleanSupplier getter, Consumer<Boolean> setter) {
       this.name = name;
       this.initial = initial;
       this.getter = getter;
@@ -55,7 +51,7 @@ public sealed interface Setting {
     }
 
     public void set(boolean value) {
-      this.setter.set(value);
+      this.setter.accept(value);
     }
 
     @Override

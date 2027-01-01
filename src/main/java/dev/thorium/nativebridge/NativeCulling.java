@@ -13,21 +13,13 @@ public final class NativeCulling {
 
   /** What is in view, and where to write what shows of each section. */
   public static final class Frustum {
-    private final float[] planes;
-    private final long[] masks;
+    private final MemorySegment planes;
+    private final MemorySegment masks;
 
     /** Shares both arrays with the caller. */
     public Frustum(float[] planes, long[] masks) {
-      this.planes = planes;
-      this.masks = masks;
-    }
-
-    float[] planes() {
-      return this.planes;
-    }
-
-    long[] masks() {
-      return this.masks;
+      this.planes = MemorySegment.ofArray(planes);
+      this.masks = MemorySegment.ofArray(masks);
     }
   }
 
@@ -39,8 +31,8 @@ public final class NativeCulling {
   public void buildPyramid(DepthPyramid.Levels levels) {
     NativeLibrary.run(() -> {
       CoreFunctions.PYRAMID_BUILD.invokeExact(
-          MemorySegment.ofArray(levels.data()),
-          levels.data().length,
+          levels.data(),
+          levels.dataLength(),
           MemorySegment.ofArray(levels.widths()),
           MemorySegment.ofArray(levels.heights()),
           MemorySegment.ofArray(levels.offsets()),
@@ -53,16 +45,16 @@ public final class NativeCulling {
     return NativeLibrary.call(() ->
         (int)
             CoreFunctions.RASTER.invokeExact(
-                MemorySegment.ofArray(canvas.depth()),
+                canvas.depth(),
                 canvas.width(),
                 canvas.height(),
-                MemorySegment.ofArray(canvas.matrix()),
-                MemorySegment.ofArray(canvas.camera()),
+                canvas.matrix(),
+                canvas.camera(),
                 flag(canvas.zeroToOne()),
-                MemorySegment.ofArray(faces.positions()),
-                MemorySegment.ofArray(faces.starts()),
+                faces.positions(),
+                faces.starts(),
                 faces.count(),
-                MemorySegment.ofArray(faces.faces())));
+                faces.faces()));
   }
 
   /** Fills the frustum's masks; returns how many sections show. */
@@ -71,21 +63,21 @@ public final class NativeCulling {
     return NativeLibrary.call(() ->
         (int)
             CoreFunctions.CULL_SECTIONS.invokeExact(
-                MemorySegment.ofArray(levels.data()),
+                levels.data(),
                 levels.dataLength(),
                 MemorySegment.ofArray(levels.widths()),
                 MemorySegment.ofArray(levels.heights()),
                 MemorySegment.ofArray(levels.offsets()),
                 levels.count(),
-                MemorySegment.ofArray(levels.matrix()),
+                levels.matrix(),
                 MemorySegment.ofArray(params),
                 flag(levels.zeroToOne()),
-                MemorySegment.ofArray(boxes.positions()),
-                MemorySegment.ofArray(boxes.whole()),
-                MemorySegment.ofArray(boxes.groups()),
-                MemorySegment.ofArray(frustum.planes),
+                boxes.positions(),
+                boxes.whole(),
+                boxes.groups(),
+                frustum.planes,
                 boxes.count(),
-                MemorySegment.ofArray(frustum.masks)));
+                frustum.masks));
   }
 
   /** Six numbers a box; sets those hidden to 1 in {@code out} and returns how many there are. */
@@ -94,13 +86,13 @@ public final class NativeCulling {
     return NativeLibrary.call(() ->
         (int)
             CoreFunctions.CULL_BOXES.invokeExact(
-                MemorySegment.ofArray(levels.data()),
+                levels.data(),
                 levels.dataLength(),
                 MemorySegment.ofArray(levels.widths()),
                 MemorySegment.ofArray(levels.heights()),
                 MemorySegment.ofArray(levels.offsets()),
                 levels.count(),
-                MemorySegment.ofArray(levels.matrix()),
+                levels.matrix(),
                 MemorySegment.ofArray(params),
                 flag(levels.zeroToOne()),
                 MemorySegment.ofArray(boxes),

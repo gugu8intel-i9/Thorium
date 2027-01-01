@@ -169,10 +169,10 @@ public final class HiZ {
    * Draws the nearest solid faces of this frame's view, nearest sections first, and makes them the
    * depth picture.
    */
-  public void raster(List<ThoriumSection> visible, int[] positions) {
+  public void raster(List<ThoriumSection> visible, SectionBoxes boxes) {
     NativeCore core = NativeCore.get();
     if (core != null && enabled() && usesRaster() && !this.resting()) {
-      this.pyramid.update(this.raster.draw(core.culling(), visible, positions, this.view()));
+      this.pyramid.update(this.raster.draw(core.culling(), visible, boxes, this.view()));
     }
   }
 

@@ -7,7 +7,6 @@ import dev.thorium.misc.FrameProfiler;
 import dev.thorium.nativebridge.NativeCore;
 import dev.thorium.render.TerrainStorage;
 import java.util.Collection;
-import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
@@ -72,9 +71,9 @@ public final class SectionManager {
     return this.mesher;
   }
 
-  /** The finished meshes kept for reuse. */
-  public MeshCache meshCache() {
-    return this.meshCache;
+  /** How the finished meshes kept for reuse are doing. */
+  public MeshCache.Use cacheUse() {
+    return this.meshCache.use();
   }
 
   /** What was built so far. */
@@ -251,8 +250,7 @@ public final class SectionManager {
       if (this.isAirOnly(section)) {
         this.markClean(section);
         this.storage.release(section);
-        section.visibility = ThoriumSection.ALL_VISIBLE;
-        section.blockEntities = List.of();
+        section.takeAir();
         this.finish(section, section.version);
       } else if (section.playerDirty || (left > 0 && System.nanoTime() < deadline)) {
         left--;

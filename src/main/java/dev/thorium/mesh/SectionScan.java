@@ -51,7 +51,7 @@ final class SectionScan {
     BlockState lastState = null;
     int id = 0;
     for (int i = 0; i < Grid.VOLUME; i++) {
-      BlockState state = snapshot.states[i];
+      BlockState state = snapshot.state(i);
       if (!state.equals(lastState)) {
         id = BlockStateTable.id(state);
         lastState = state;
@@ -136,7 +136,7 @@ final class SectionScan {
   }
 
   private int visibleSides(SectionSnapshot snapshot, BlockPlace at, int leaves) {
-    BlockState state = snapshot.states[at.index];
+    BlockState state = snapshot.state(at.index);
     boolean isLeaves = leaves != 0 && state.getBlock() instanceof LeavesBlock;
     int visible = 0;
     for (int d = 0; d < SIDES; d++) {
@@ -162,7 +162,7 @@ final class SectionScan {
     int nx = at.x + Dir.DX[d];
     int ny = at.y + Dir.DY[d];
     int nz = at.z + Dir.DZ[d];
-    if (!(snapshot.states[Grid.index(nx, ny, nz)].getBlock() instanceof LeavesBlock)) {
+    if (!(snapshot.state(Grid.index(nx, ny, nz)).getBlock() instanceof LeavesBlock)) {
       return false;
     }
     if (mode == ThoriumMesher.OUTER_LEAVES_ONLY) {
@@ -174,7 +174,7 @@ final class SectionScan {
     if (!Grid.contains(bx, by, bz)) {
       return false;
     }
-    BlockState behind = snapshot.states[Grid.index(bx, by, bz)];
+    BlockState behind = snapshot.state(Grid.index(bx, by, bz));
     return behind.getBlock() instanceof LeavesBlock || behind.canOcclude();
   }
 
@@ -184,7 +184,7 @@ final class SectionScan {
     if (this.faceKeys[slot] != key) {
       this.faceKeys[slot] = key;
       this.faceVisible[slot] =
-          Block.shouldRenderFace(snapshot.states[from], snapshot.states[to], DIRECTIONS[dir]);
+          Block.shouldRenderFace(snapshot.state(from), snapshot.state(to), DIRECTIONS[dir]);
     }
     return this.faceVisible[slot];
   }

@@ -36,8 +36,8 @@ public final class ThoriumSection {
 
   boolean lodWanted;
   long lastBuildMs;
-  public long visibility = ALL_VISIBLE;
-  public List<BlockEntity> blockEntities = List.of();
+  long visibility = ALL_VISIBLE;
+  private List<BlockEntity> blockEntities = List.of();
   public final long[] kindOffset = new long[] {-1L, -1L, -1L, -1L, -1L};
   public final long[] kindUnits = new long[5];
   public final long[] kindDataUnits = new long[5];
@@ -58,20 +58,20 @@ public final class ThoriumSection {
   boolean sortQueued;
 
   /** Its see-through faces all lie in one level sheet (still water), so their order never shows. */
-  public boolean flatTranslucent;
+  boolean flatTranslucent;
 
   int visitedFrame = -1;
-  int seenStamp = -1;
+  boolean inView;
   public long cullMask = 281474976710655L;
   public static final long ALL_GROUPS = 281474976710655L;
   public static final long HIDDEN = Long.MIN_VALUE;
-  public int[][] gridGroupCounts = new int[2][48];
-  public byte[] groupBoxes = MeshBounds.FULL_BOXES;
-  public float[] allBox = UNBUILT.allBox;
-  public SpriteAnimation.Seen[] animated = ThoriumMesh.NO_SPRITES;
+  private int[][] gridGroupCounts = UNBUILT.gridGroupCounts;
+  private byte[] groupBoxes = UNBUILT.groupBoxes;
+  private float[] allBox = UNBUILT.allBox;
+  private SpriteAnimation.Seen[] animated = ThoriumMesh.NO_SPRITES;
 
   /** Solid faces (first word of each), drawn to find what is hidden behind them. */
-  public int[] occluders = MeshBounds.NO_FACES;
+  private int[] occluders = MeshBounds.NO_FACES;
 
   int travelDirs;
   int entryFace = -1;
@@ -93,6 +93,44 @@ public final class ThoriumSection {
     this.animated = mesh.animated;
     this.flatTranslucent = mesh.flatTranslucent();
     this.lodBuilt = mesh.lod;
+  }
+
+  /** It holds nothing but air. */
+  void takeAir() {
+    this.visibility = ALL_VISIBLE;
+    this.blockEntities = List.of();
+  }
+
+  /** The chests, signs and the like in it. */
+  public List<BlockEntity> blockEntities() {
+    return List.copyOf(this.blockEntities);
+  }
+
+  /** How many whole-block faces of a layer are in a group. */
+  public int groupQuads(int layer, int group) {
+    return this.gridGroupCounts[layer][group];
+  }
+
+  /** Notes that its animated textures are in view. */
+  public void seeTextures() {
+    SpriteAnimation.see(this.animated);
+  }
+
+  /** How many faces {@link #copyOccluders} copies. */
+  public int occluderCount() {
+    return this.occluders.length;
+  }
+
+  /** Copies the solid faces that may hide something. */
+  public void copyOccluders(int[] into, int at) {
+    System.arraycopy(this.occluders, 0, into, at, this.occluders.length);
+  }
+
+  /** Copies the box around it all and those around its groups, as the one numbered {@code at}. */
+  public void copyBoxes(int at, float[] whole, byte[] groups) {
+    System.arraycopy(this.allBox, 0, whole, at * this.allBox.length, this.allBox.length);
+    System.arraycopy(
+        this.groupBoxes, 0, groups, at * this.groupBoxes.length, this.groupBoxes.length);
   }
 
   /** Whether anything of it can be drawn. */

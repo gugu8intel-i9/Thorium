@@ -144,13 +144,11 @@ public final class Glass {
     if (clip != null) {
       bounds = clip.intersection(bounds);
     }
-    if (bounds != null) {
+    if (bounds != null && g instanceof GuiAccess access) {
       TextureSetup behind =
           TextureSetup.singleTexture(
               GlassBlur.behind(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-      ((GuiAccess) g)
-          .thoriumState()
-          .addGuiElement(new Shape(pose, box, look, behind, clip, bounds));
+      access.thoriumState().addGuiElement(new Shape(pose, box, look, behind, clip, bounds));
     }
     return bounds;
   }

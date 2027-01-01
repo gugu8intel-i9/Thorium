@@ -20,40 +20,22 @@ public final class GpuBuffer {
 
   /** A section's quads in memory, and what is needed to make plain vertices of them. */
   public static final class Quads {
-    private final ByteBuffer data;
+    private final MemorySegment data;
     private final Shape shape;
-    private final int[] origin;
-    private final float[] materials;
+    private final MemorySegment origin;
+    private final MemorySegment materials;
+    private final int materialCount;
 
     /** What kind of quads, and how many units of them. */
     public record Shape(int kind, long units) {}
 
     /** Shares everything with the caller. */
     public Quads(ByteBuffer data, Shape shape, int[] origin, float[] materials) {
-      this.data = data;
+      this.data = MemorySegment.ofBuffer(data);
       this.shape = shape;
-      this.origin = origin;
-      this.materials = materials;
-    }
-
-    ByteBuffer data() {
-      return this.data;
-    }
-
-    int kind() {
-      return this.shape.kind;
-    }
-
-    long units() {
-      return this.shape.units;
-    }
-
-    int[] origin() {
-      return this.origin;
-    }
-
-    float[] materials() {
-      return this.materials;
+      this.origin = MemorySegment.ofArray(origin);
+      this.materials = MemorySegment.ofArray(materials);
+      this.materialCount = materials.length;
     }
   }
 
@@ -126,11 +108,11 @@ public final class GpuBuffer {
           this.handle,
           byteOffset,
           quads.shape.kind,
-          MemorySegment.ofAddress(MemoryUtil.memAddress(quads.data)),
+          quads.data,
           quads.shape.units,
-          MemorySegment.ofArray(quads.origin),
-          MemorySegment.ofArray(quads.materials),
-          quads.materials.length);
+          quads.origin,
+          quads.materials,
+          quads.materialCount);
     });
   }
 }

@@ -71,7 +71,7 @@ final class FluidGatherer {
     if (!this.tableReady) {
       this.fillTable();
     }
-    BlockState state = this.snapshot.states[place.index()];
+    BlockState state = this.snapshot.state(place.index());
     Look look = this.look(state.getFluidState());
     ModelEncoder.noteAnimated(look.still, animated);
     ModelEncoder.noteAnimated(look.flowing, animated);
@@ -129,7 +129,7 @@ final class FluidGatherer {
       if ((this.scan.flags[i] & BlockStateTable.HAS_FLUID) == 0) {
         this.groups[i] = 0;
       } else {
-        Look look = this.look(this.snapshot.states[i].getFluidState());
+        Look look = this.look(this.snapshot.state(i).getFluidState());
         this.groups[i] = look.group;
         this.heights[i] = look.height;
       }

@@ -11,7 +11,7 @@ record ScreenBox(int x0, int y0, int x1, int y1, float nearest) {
   /** Returns null for a box that reaches behind the camera or off the picture. */
   @Nullable
   static ScreenBox of(AABB box, DepthPyramid.Levels levels) {
-    Bounds bounds = new Bounds(levels.matrix(), levels.zeroToOne());
+    Bounds bounds = new Bounds(levels.matrix, levels.zeroToOne());
     for (int corner = 0; corner < CORNERS; corner++) {
       boolean inFront =
           bounds.add(

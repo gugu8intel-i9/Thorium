@@ -1,5 +1,7 @@
 package dev.thorium.mesh;
 
+import java.lang.foreign.MemorySegment;
+
 /**
  * Everything the mesh kernels, in Rust and in Java, need to know about one section. Cells are the
  * blocks to draw, each pointing at its model's quads; quads and fluids are shared lists. Flags,
@@ -75,9 +77,14 @@ public final class MeshInput {
     return this.around.light;
   }
 
+  /** How bright one of the six directions is. */
+  float shade(int dir) {
+    return this.shade[dir];
+  }
+
   /** How bright each of the six directions is. */
-  public float[] shade() {
-    return this.shade;
+  public MemorySegment shades() {
+    return MemorySegment.ofArray(this.shade);
   }
 
   /** Which kind of fluid each block has; 0 for none. */

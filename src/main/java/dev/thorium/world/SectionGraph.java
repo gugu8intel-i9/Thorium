@@ -13,21 +13,16 @@ import org.joml.FrustumIntersection;
  */
 final class SectionGraph {
   private static final int FIRST_SECTIONS = 8192;
-  private static int visibleStamp;
   private final List<ThoriumSection> visible = new ArrayList<>(FIRST_SECTIONS);
   private final FrustumIntersection frustum = new FrustumIntersection();
   private int frame;
-
-  /** What {@link ThoriumSection#seenStamp} is for those in the latest view. */
-  static int lastStamp() {
-    return visibleStamp;
-  }
 
   List<ThoriumSection> visible() {
     return this.visible;
   }
 
   void update(SectionManager manager, Look look) {
+    this.visible.forEach(section -> section.inView = false);
     View view = look.view();
     ThoriumSection start = manager.sections().get(view.x(), view.y(), view.z());
     NativeGraph nativeGraph = manager.nativeGraph();
@@ -39,10 +34,7 @@ final class SectionGraph {
     } else {
       this.walk(start, look);
     }
-    visibleStamp++;
-    for (ThoriumSection section : this.visible) {
-      section.seenStamp = visibleStamp;
-    }
+    this.visible.forEach(section -> section.inView = true);
   }
 
   /** From above or below the world: everything in view. */

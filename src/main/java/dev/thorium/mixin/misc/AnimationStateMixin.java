@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(SpriteContents.AnimationState.class)
 abstract class AnimationStateMixin implements SpriteAnimation.Owned {
   @Shadow private boolean isDirty;
-  @Unique private SpriteContents thoriumSprite;
+  @Unique private SpriteAnimation.Seen thoriumSprite;
 
   /** Its picture in the texture sheet is behind the animation. */
   @Unique private boolean thoriumBehind;
@@ -22,7 +22,7 @@ abstract class AnimationStateMixin implements SpriteAnimation.Owned {
   @Unique private int thoriumDrawnFrame;
 
   @Override
-  public void thoriumSetSprite(SpriteContents sprite) {
+  public void thoriumSetSprite(SpriteAnimation.Seen sprite) {
     this.thoriumSprite = sprite;
   }
 

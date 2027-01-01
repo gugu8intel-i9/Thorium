@@ -3,7 +3,6 @@ package dev.thorium.mixin.terrain;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.thorium.cull.OcclusionCapture;
 import dev.thorium.gpu.GlIds;
-import dev.thorium.render.TerrainPipeline;
 import dev.thorium.world.ThoriumWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
@@ -31,9 +30,9 @@ class ChunkSectionsToRenderMixin {
       return;
     }
     boolean translucent = group == ChunkSectionLayerGroup.TRANSLUCENT;
-    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
-    if (translucent && pipeline != null) {
-      pipeline.setWaterMask(waterMask ? thoriumWaterMask() : 0);
+    if (translucent) {
+      int mask = waterMask ? thoriumWaterMask() : 0;
+      ThoriumWorld.INSTANCE.pipeline().ifPresent(pipeline -> pipeline.setWaterMask(mask));
     }
     ThoriumWorld.INSTANCE.render(
         Minecraft.getInstance().gameRenderer.mainRenderTarget(),
@@ -45,8 +44,9 @@ class ChunkSectionsToRenderMixin {
 
   @Unique
   private static int thoriumWaterMask() {
-    LevelRendererAccessor renderer = (LevelRendererAccessor) Minecraft.getInstance().levelRenderer;
-    return Math.max(GlIds.texture(renderer.thoriumTargets().waterMask.get().getColorTexture()), 0);
+    return Minecraft.getInstance().levelRenderer instanceof LevelRendererAccessor renderer
+        ? Math.max(GlIds.texture(renderer.thoriumTargets().waterMask.get().getColorTexture()), 0)
+        : 0;
   }
 
   @Inject(

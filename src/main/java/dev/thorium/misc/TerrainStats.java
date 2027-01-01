@@ -7,7 +7,6 @@ import dev.thorium.render.TerrainStorage;
 import dev.thorium.world.BuildStats;
 import dev.thorium.world.SectionManager;
 import dev.thorium.world.ThoriumWorld;
-import java.util.Arrays;
 import java.util.Locale;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
@@ -23,8 +22,8 @@ final class TerrainStats {
   static String line() {
     ThoriumWorld world = ThoriumWorld.INSTANCE;
     String fps = Minecraft.getInstance().getFps() + " fps";
-    TerrainPipeline pipeline = world.pipeline();
-    SectionManager manager = world.manager();
+    TerrainPipeline pipeline = world.pipeline().orElse(null);
+    SectionManager manager = world.manager().orElse(null);
     if (pipeline == null || manager == null) {
       return fps + " | Thorium terrain off | " + culled();
     }
@@ -33,16 +32,14 @@ final class TerrainStats {
         fps,
         drawing(world, pipeline),
         building(manager),
-        memory(pipeline.storage(), manager.meshCache()),
+        memory(pipeline.storage(), manager.cacheUse()),
         culled());
   }
 
   private static String drawing(ThoriumWorld world, TerrainPipeline pipeline) {
     TerrainPipeline.DrawStats stats = pipeline.stats();
     String byKind =
-        Arrays.stream(stats.quads())
-            .mapToObj(quads -> quads / THOUSAND + "k")
-            .collect(Collectors.joining(" "));
+        stats.quads().mapToObj(quads -> quads / THOUSAND + "k").collect(Collectors.joining(" "));
     return String.format(
         Locale.ROOT,
         "visible sections %d (%d not built yet), draws %d (%d before merging), quads %dk (%s),"
@@ -73,7 +70,7 @@ final class TerrainStats {
         stats.mergeOutput());
   }
 
-  private static String memory(TerrainStorage storage, MeshCache cache) {
+  private static String memory(TerrainStorage storage, MeshCache.Use cache) {
     return String.format(
         Locale.ROOT,
         "VRAM %d/%d MB, %d sections only in RAM, %d evictions, %d restores,"
@@ -83,7 +80,7 @@ final class TerrainStats {
         storage.evictedCount(),
         storage.evictedTotal(),
         storage.restoredTotal(),
-        cache.usedBytes() / MEGABYTE,
+        cache.bytes() / MEGABYTE,
         cache.hits(),
         cache.misses());
   }

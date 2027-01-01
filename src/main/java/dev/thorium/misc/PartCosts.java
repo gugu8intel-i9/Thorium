@@ -46,7 +46,7 @@ public final class PartCosts {
     }
   }
 
-  private static @Nullable Part skipped;
+  private @Nullable Part skipped;
   private @Nullable Consumer<String> output;
 
   /** Even phases draw everything, odd ones leave a part out. */
@@ -68,12 +68,13 @@ public final class PartCosts {
 
   /** Whether this part is being left out right now. */
   public static boolean skips(Part part) {
-    return skipped == part;
+    return INSTANCE.skipped == part;
   }
 
   /** Whether to leave out a draw of Minecraft's own, by the name of its pipeline. */
   public static boolean skipsPipeline(String name) {
-    return skipped != null && skipped == partOf(name.substring(name.lastIndexOf('/') + 1));
+    return INSTANCE.skipped != null
+        && INSTANCE.skipped == partOf(name.substring(name.lastIndexOf('/') + 1));
   }
 
   static @Nullable Part partOf(String name) {
@@ -125,7 +126,7 @@ public final class PartCosts {
     this.phaseStart = now;
     this.sum = 0.0;
     this.frames = 0;
-    skipped = phase % 2 == 1 ? Part.values()[phase / 2 % Part.values().length] : null;
+    this.skipped = phase % 2 != 0 ? Part.values()[phase / 2 % Part.values().length] : null;
   }
 
   /** Called after every frame. */
@@ -150,7 +151,7 @@ public final class PartCosts {
   private void endPhase(double ms, long now) {
     int parts = Part.values().length;
     int index = this.phase / 2;
-    if (this.phase % 2 == 1) {
+    if (this.phase % 2 != 0) {
       this.gains.get(Part.values()[index % parts])[index / parts] = this.before / 2.0 - ms;
     } else {
       this.whole.add(ms);
@@ -171,7 +172,7 @@ public final class PartCosts {
 
   private void stop() {
     this.output = null;
-    skipped = null;
+    this.skipped = null;
   }
 
   private void report() {

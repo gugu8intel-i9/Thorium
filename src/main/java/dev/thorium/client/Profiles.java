@@ -94,7 +94,7 @@ public final class Profiles {
   public static List<String> names() {
     try (Stream<Path> files = Files.list(PROFILES)) {
       return files
-          .map(f -> f.getFileName().toString())
+          .map(f -> PROFILES.relativize(f).toString())
           .filter(f -> f.endsWith(".json"))
           .map(f -> f.substring(0, f.length() - 5))
           .sorted()

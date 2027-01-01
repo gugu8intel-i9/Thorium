@@ -13,8 +13,10 @@ import dev.thorium.misc.PartCosts;
 import dev.thorium.world.ThoriumSection;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.LongStream;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -76,8 +78,8 @@ public final class TerrainPipeline {
     }
 
     /** By {@link Kind}. */
-    public long[] quads() {
-      return this.quads;
+    public LongStream quads() {
+      return Arrays.stream(this.quads);
     }
 
     /** The faces that weren't drawn, and why. */
@@ -273,7 +275,8 @@ public final class TerrainPipeline {
     this.drawing.draw(
         this.block.ints(),
         this.block.floats(),
-        new TerrainDrawing.DrawList(commands.address(), commands.ints(), this.segments, count));
+        this.segments,
+        new TerrainDrawing.DrawList(commands.address(), commands.ints(), count));
     this.drawNanos += System.nanoTime() - start;
   }
 }

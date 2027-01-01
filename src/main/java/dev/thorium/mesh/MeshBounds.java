@@ -17,7 +17,7 @@ public final class MeshBounds {
   private static final int SIZE = 16;
   private static final byte EMPTY_LOW = 17;
   private static final int ROWS = SIDES * SIZE * SIZE;
-  public static final byte[] FULL_BOXES = boxes((byte) 0, (byte) SIZE);
+  static final byte[] FULL_BOXES = boxes((byte) 0, (byte) SIZE);
   static final float[] FULL_UNION = {0.0F, 0.0F, 0.0F, SIZE, SIZE, SIZE};
 
   /**

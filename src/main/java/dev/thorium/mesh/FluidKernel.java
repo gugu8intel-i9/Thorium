@@ -131,7 +131,7 @@ final class FluidKernel {
 
   private void emit(int dir, Face face) {
     int tint = this.in.fluids()[this.at + MeshInput.FLUID_COLOUR];
-    int colour = VoxelLighting.shadeColor(tint, this.in.shade()[dir]);
+    int colour = VoxelLighting.shadeColor(tint, this.in.shade(dir));
     if (this.layer == ThoriumMesh.TRANSLUCENT) {
       colour = (colour & 0xFFFFFF) | DOUBLE_SIDED;
     }

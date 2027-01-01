@@ -4,7 +4,6 @@ import dev.thorium.client.Box;
 import dev.thorium.client.GlassPanels;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,8 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 class ContainerGlassMixin {
   @Inject(method = "extractBackground", at = @At("TAIL"))
   void thoriumPane(GuiGraphicsExtractor g, CallbackInfo unusedCi) {
-    if ((Object) this instanceof AbstractContainerScreen<?> screen) {
-      ContainerAccess at = (ContainerAccess) screen;
+    if (this instanceof ContainerAccess at) {
       GlassPanels.background(
           g, new Box(at.thoriumLeft(), at.thoriumTop(), at.thoriumWidth(), at.thoriumHeight()));
     }

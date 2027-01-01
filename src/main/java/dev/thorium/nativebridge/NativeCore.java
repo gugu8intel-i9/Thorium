@@ -82,7 +82,7 @@ public final class NativeCore {
   }
 
   /** Whether the joining does anything. */
-  public void setMergeFaces(boolean merge) {
+  public void mergeFaces(boolean merge) {
     NativeLibrary.run(() -> {
       CoreFunctions.SET_MERGE_FACES.invokeExact(merge ? 1 : 0);
     });
@@ -107,7 +107,7 @@ public final class NativeCore {
                 in.quadCount(),
                 MemorySegment.ofArray(in.flags()),
                 MemorySegment.ofArray(in.light()),
-                MemorySegment.ofArray(in.shade()),
+                in.shades(),
                 MemorySegment.ofArray(in.fluids()),
                 in.fluidCount(),
                 MemorySegment.ofArray(in.fluidGroup()),

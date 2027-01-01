@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 final class SectionGatherer {
   private static final Direction[] DIRECTIONS = Direction.values();
   final SectionScan scan = new SectionScan();
+  final byte[] light = new byte[Grid.VOLUME];
   private final BlockStateTable table;
   private final BlockColors colors;
   private final ModelEncoder models;
@@ -54,6 +55,7 @@ final class SectionGatherer {
   /** Reads which blocks there are, and returns whether any can be drawn. */
   boolean read(SectionSnapshot section) {
     this.snapshot = section;
+    section.copyLight(this.light);
     return this.scan.read(section, this.table);
   }
 
@@ -77,7 +79,7 @@ final class SectionGatherer {
     return new MeshInput(
         new MeshInput.Items(this.cells, this.quads, this.fluids.records()),
         new MeshInput.Around(
-            this.scan.flags, this.snapshot.light, this.fluids.groups(), this.fluids.heights()),
+            this.scan.flags, this.light, this.fluids.groups(), this.fluids.heights()),
         this.shade);
   }
 
@@ -112,7 +114,7 @@ final class SectionGatherer {
     if (model == null) {
       return;
     }
-    final BlockState state = this.snapshot.states[index];
+    final BlockState state = this.snapshot.state(index);
     this.random.setSeed(mixSeed(this.pos.getX(), this.pos.getY(), this.pos.getZ()));
     this.parts.clear();
     model.collectParts(this.random, this.parts);
@@ -130,7 +132,7 @@ final class SectionGatherer {
   }
 
   private void cell(int index, int visible, ModelEncoder.Variant variant) {
-    final BlockState state = this.snapshot.states[index];
+    final BlockState state = this.snapshot.state(index);
     boolean solid =
         (this.scan.flags[index] & BlockStateTable.FORCE_OPAQUE) != 0
             || (this.solidLeaves && state.getBlock() instanceof LeavesBlock);

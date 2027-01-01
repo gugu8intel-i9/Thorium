@@ -70,7 +70,7 @@ final class DrawPlanner {
       boolean hidden = !culledLater && (section.cullMask & ThoriumSection.HIDDEN) != 0L;
       if (section.hasGeometry() && !hidden && !this.lostInFog(section)) {
         this.drawn.add(section);
-        SpriteAnimation.see(section.animated);
+        section.seeTextures();
       }
     }
   }
@@ -121,7 +121,7 @@ final class DrawPlanner {
     long cursor = start;
     long runStart = -1L;
     for (int group = 0; group < MeshBounds.GROUPS; group++) {
-      int count = section.gridGroupCounts[layer][group];
+      int count = section.groupQuads(layer, group);
       if (count == 0) {
         continue;
       }

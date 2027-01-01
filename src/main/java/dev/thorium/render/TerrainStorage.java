@@ -241,14 +241,14 @@ public final class TerrainStorage {
     long overfull = this.usedBytes() + bytes - this.budget * 9L / 10L;
     List<ThoriumSection> victims = this.residency.victims(kind, Math.max(bytes, overfull));
     for (ThoriumSection victim : victims) {
-      this.removeFromGpu(victim);
+      this.dropFromGpu(victim);
       this.evictedCount++;
       this.evictedTotal++;
     }
     return !victims.isEmpty();
   }
 
-  private void removeFromGpu(ThoriumSection section) {
+  private void dropFromGpu(ThoriumSection section) {
     for (int kind = 0; kind < Kind.COUNT; kind++) {
       if (section.kindOffset[kind] >= 0L) {
         this.arenas.writePages(section, kind, false);
@@ -279,7 +279,7 @@ public final class TerrainStorage {
       section.ramCopy = null;
       this.ramBytes -= section.ramBytes;
     }
-    this.removeFromGpu(section);
+    this.dropFromGpu(section);
     section.ramBytes = 0L;
     Arrays.fill(section.kindUnits, 0L);
     Arrays.fill(section.kindDataUnits, 0L);

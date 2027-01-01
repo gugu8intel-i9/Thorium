@@ -37,7 +37,6 @@ public final class CloudMesher {
   private int[] ringOrder = new int[0];
   private int radius = -1;
   private int size;
-  private ByteBuffer out = ByteBuffer.allocate(0);
 
   /** One of the four sides: its bit in a cell, its direction, and whether it runs along x. */
   private record Wall(int open, int direction, boolean alongX) {}
@@ -63,7 +62,6 @@ public final class CloudMesher {
    * Minecraft's way stays.
    */
   public void build(ByteBuffer faces, TextureData clouds, Spot spot, CloudView view) {
-    this.out = faces;
     if (this.radius != spot.radius) {
       this.makeOrder(spot.radius);
     }
@@ -75,7 +73,7 @@ public final class CloudMesher {
     for (int z = 0; z < this.size; z++) {
       int x = 0;
       while (x < this.size) {
-        x += this.free(z * this.size + x) ? this.flat(x, z, spot.seen.face) : 1;
+        x += this.free(z * this.size + x) ? this.flat(faces, x, z, spot.seen.face) : 1;
       }
     }
     if (spot.seen != Seen.FLAT) {
@@ -83,7 +81,7 @@ public final class CloudMesher {
       // see-through.
       for (int at : this.ringOrder) {
         if ((this.cells[at] & HERE) != 0) {
-          this.walls(at);
+          this.walls(faces, at);
         }
       }
     }
@@ -105,7 +103,7 @@ public final class CloudMesher {
   }
 
   /** The largest free rectangle from this cell, wide first; returns its width. */
-  private int flat(int x, int z, int face) {
+  private int flat(ByteBuffer out, int x, int z, int face) {
     int width = 1;
     while (width < CAP && x + width < this.size && this.free(z * this.size + x + width)) {
       width++;
@@ -121,8 +119,8 @@ public final class CloudMesher {
         this.cells[at] |= DONE;
       }
     }
-    this.put(x - this.radius, z - this.radius, face);
-    this.put(width, depth);
+    put(out, x - this.radius, z - this.radius, face);
+    put(out, width, depth);
     return width;
   }
 
@@ -135,19 +133,19 @@ public final class CloudMesher {
     return true;
   }
 
-  private void walls(int at) {
+  private void walls(ByteBuffer out, int at) {
     int x = at % this.size - this.radius;
     int z = at / this.size - this.radius;
     if (z != 0) {
-      this.wall(at, z > 0 ? NORTH : SOUTH);
+      this.wall(out, at, z > 0 ? NORTH : SOUTH);
     }
     if (x != 0) {
-      this.wall(at, x > 0 ? WEST : EAST);
+      this.wall(out, at, x > 0 ? WEST : EAST);
     }
     if (Math.abs(x) <= 1 && Math.abs(z) <= 1) {
       for (int direction = 0; direction < SIDES; direction++) {
-        this.put(x, z, direction | INSIDE);
-        this.put(1, 1);
+        put(out, x, z, direction | INSIDE);
+        put(out, 1, 1);
       }
     }
   }
@@ -156,7 +154,7 @@ public final class CloudMesher {
    * One wall with the open walls that continue it away from the camera, marked closed as they are
    * used.
    */
-  private void wall(int at, Wall wall) {
+  private void wall(ByteBuffer out, int at, Wall wall) {
     if ((this.cells[at] & wall.open) == 0) {
       return;
     }
@@ -173,23 +171,23 @@ public final class CloudMesher {
     }
     int first = step < 0 ? along - length + 1 : along;
     if (wall.alongX) {
-      this.put(first, z, wall.direction);
-      this.put(length, 1);
+      put(out, first, z, wall.direction);
+      put(out, length, 1);
     } else {
-      this.put(x, first, wall.direction);
-      this.put(1, length);
+      put(out, x, first, wall.direction);
+      put(out, 1, length);
     }
   }
 
   /** The first half of a face: its cell, and its direction with the flags. */
-  private void put(int x, int z, int directionAndFlags) {
+  private static void put(ByteBuffer out, int x, int z, int directionAndFlags) {
     int flags = directionAndFlags | (x & 1) << 7 | (z & 1) << 6;
-    this.out.put((byte) (x >> 1)).put((byte) (z >> 1)).put((byte) flags);
+    out.put((byte) (x >> 1)).put((byte) (z >> 1)).put((byte) flags);
   }
 
   /** The second half: its size. */
-  private void put(int width, int depth) {
-    this.out.put((byte) width).put((byte) depth);
+  private static void put(ByteBuffer out, int width, int depth) {
+    out.put((byte) width).put((byte) depth);
   }
 
   private void makeOrder(int newRadius) {

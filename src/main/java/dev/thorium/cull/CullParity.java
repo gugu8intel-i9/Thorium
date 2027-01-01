@@ -77,7 +77,7 @@ public final class CullParity {
   private boolean samePyramid() {
     DepthPyramid.Levels built = this.pyramid.withoutSmallCopies();
     this.core.culling().buildPyramid(built);
-    return Arrays.equals(built.data(), this.pyramid.levels().data());
+    return Arrays.equals(built.data, this.pyramid.levels().data);
   }
 
   private boolean sameBoxes() {

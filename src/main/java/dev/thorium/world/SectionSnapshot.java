@@ -34,9 +34,9 @@ public final class SectionSnapshot implements BlockAndTintGetter {
    * Filled by {@link #expand}; they belong to the building thread and are reused for its next
    * section.
    */
-  public BlockState[] states;
+  private BlockState[] states;
 
-  public byte[] light;
+  private byte[] light;
   private static final ThreadLocal<Work> WORK = ThreadLocal.withInitial(Work::new);
   private final BiomeTints tints;
 
@@ -89,6 +89,16 @@ public final class SectionSnapshot implements BlockAndTintGetter {
         this.copy(this.sources[column + 2], base + LAST, y, z);
       }
     }
+  }
+
+  /** The block at a place, by {@link Grid#index}. */
+  public BlockState state(int index) {
+    return this.states[index];
+  }
+
+  /** Copies each block's light: from the sky in the upper half, from blocks in the lower. */
+  public void copyLight(byte[] into) {
+    System.arraycopy(this.light, 0, into, 0, this.light.length);
   }
 
   /** Which of the three sections along an axis a place is in. */

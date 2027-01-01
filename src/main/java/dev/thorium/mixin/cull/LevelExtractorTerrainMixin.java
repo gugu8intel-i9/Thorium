@@ -72,7 +72,7 @@ class LevelExtractorTerrainMixin {
     }
     BlockEntityRenderDispatcher dispatcher = this.levelRenderer.blockEntityRenderDispatcher();
     for (ThoriumSection section : ThoriumWorld.INSTANCE.visibleSections()) {
-      for (BlockEntity blockEntity : section.blockEntities) {
+      for (BlockEntity blockEntity : section.blockEntities()) {
         if (blockEntity.isRemoved() || Culling.isBlockEntityHidden(blockEntity)) {
           continue;
         }
