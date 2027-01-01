@@ -80,7 +80,7 @@ public class LevelExtractorTerrainMixin {
             for (BlockEntity blockEntity : section.blockEntities) {
                if (!blockEntity.isRemoved() && !Culling.isBlockEntityHidden(blockEntity)) {
                   BlockPos blockPos = blockEntity.getBlockPos();
-                  SortedSet<BlockDestructionProgress> progresses = (SortedSet<BlockDestructionProgress>)this.level.destructionProgress().get(blockPos.asLong());
+                  SortedSet<BlockDestructionProgress> progresses = this.level.destructionProgress().get(blockPos.asLong());
                   CrumblingOverlay breakProgress = null;
                   if (progresses != null && !progresses.isEmpty()) {
                      poseStack.pushPose();

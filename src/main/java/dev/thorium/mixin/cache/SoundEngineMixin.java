@@ -26,7 +26,7 @@ public abstract class SoundEngineMixin {
    @Final
    private Listener listener;
    @Unique
-   private final Object2IntOpenHashMap<Object> thorium$playedThisTick = new Object2IntOpenHashMap();
+   private final Object2IntOpenHashMap<Object> thorium$playedThisTick = new Object2IntOpenHashMap<>();
    @Unique
    private long thorium$tick = -1L;
 

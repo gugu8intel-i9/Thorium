@@ -20,7 +20,7 @@ public final class SectionProfiler implements ProfilerFiller {
    private final long[] starts = new long[64];
    private final long[] childNanos = new long[64];
    private int depth;
-   private final Object2LongOpenHashMap<String> totals = new Object2LongOpenHashMap();
+   private final Object2LongOpenHashMap<String> totals = new Object2LongOpenHashMap<>();
    private int frames;
    private long sampleStart;
    private volatile boolean sampling;
@@ -73,7 +73,7 @@ public final class SectionProfiler implements ProfilerFiller {
          int shown = 0;
 
          for (Entry<String> e : entries) {
-            String path = (String)e.getKey();
+            String path = e.getKey();
             double ms = e.getLongValue() / 1000000.0 / this.frames;
             if (ms < 0.05) {
                break;

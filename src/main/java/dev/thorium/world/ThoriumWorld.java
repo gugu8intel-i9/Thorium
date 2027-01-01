@@ -115,7 +115,7 @@ public final class ThoriumWorld {
          TerrainTuner.INSTANCE.applySaved(this.pipeline);
       }
 
-      boolean cutoutLeaves = (Boolean)options.cutoutLeaves().get();
+      boolean cutoutLeaves = options.cutoutLeaves().get();
       LeavesBlock.setCutoutLeaves(cutoutLeaves);
       Minecraft minecraft = Minecraft.getInstance();
       long start = System.nanoTime();
@@ -129,7 +129,7 @@ public final class ThoriumWorld {
          this.materials,
          minecraft.getBlockColors(),
          minecraft.getModelManager().getFluidStateModelSet(),
-         (Boolean)options.ambientOcclusion().get()
+         options.ambientOcclusion().get()
       );
       this.manager = new SectionManager(level, mesher, this.storage);
       this.manager.scanLoadedChunks(minecraft.gameRenderer.mainCamera().position(), options.getEffectiveRenderDistance());
@@ -249,7 +249,7 @@ public final class ThoriumWorld {
       if (manager == null) {
          return false;
       } else {
-         ThoriumSection section = (ThoriumSection)manager.sections()
+         ThoriumSection section = manager.sections()
             .get(
                SectionPos.asLong(
                   SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ())

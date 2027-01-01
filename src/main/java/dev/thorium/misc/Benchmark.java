@@ -213,7 +213,7 @@ public final class Benchmark {
 
    private static void spawnTestEntities(ServerPlayer player, int x, int y, int z) {
       int count = Integer.getInteger("thorium.spawnEntities", 0);
-      EntityType<?>[] types = new EntityType[]{
+      EntityType<?>[] types = {
          EntityTypes.COW,
          EntityTypes.HUSK,
          EntityTypes.SHEEP,

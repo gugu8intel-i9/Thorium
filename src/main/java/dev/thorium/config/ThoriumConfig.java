@@ -71,7 +71,7 @@ public final class ThoriumConfig {
       ThoriumConfig.loaded = true;
       if (Files.exists(PATH)) {
          try (Reader reader = Files.newBufferedReader(PATH)) {
-            ThoriumConfig loaded = (ThoriumConfig)GSON.fromJson(reader, ThoriumConfig.class);
+            ThoriumConfig loaded = GSON.fromJson(reader, ThoriumConfig.class);
             if (loaded != null) {
                instance = loaded;
             }

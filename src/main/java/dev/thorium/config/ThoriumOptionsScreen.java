@@ -41,7 +41,6 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
       this.list.addHeader(Component.translatable("thorium.options.header.terrain"));
       this.list
          .addSmall(
-            new OptionInstance[]{
                toggle("terrainRenderer", c.terrainRenderer, v -> c.terrainRenderer = v),
                toggle("faceCulling", c.faceCulling, v -> c.faceCulling = v),
                toggle("smartLeaves", c.smartLeaves, v -> c.smartLeaves = v),
@@ -53,12 +52,10 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
                toggle("textureCache", c.textureCache, v -> c.textureCache = v),
                toggle("soundOptimiser", c.soundOptimiser, v -> c.soundOptimiser = v),
                toggle("autoTune", c.autoTune, v -> c.autoTune = v)
-            }
          );
       this.list.addHeader(Component.translatable("thorium.options.header.culling"));
       this.list
          .addSmall(
-            new OptionInstance[]{
                toggle("sectionOcclusion", c.sectionOcclusion, v -> c.sectionOcclusion = v),
                toggle("entityOcclusion", c.entityOcclusion, v -> c.entityOcclusion = v),
                toggle("entityFaceCulling", c.entityFaceCulling, v -> c.entityFaceCulling = v),
@@ -74,12 +71,10 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
                   v -> v == 0 ? Component.translatable("options.off") : Component.literal(v + " px"),
                   v -> c.entityLodPixels = v
                )
-            }
          );
       this.list.addHeader(Component.translatable("thorium.options.header.other"));
       this.list
          .addSmall(
-            new OptionInstance[]{
                slider(
                   "unfocusedFps",
                   0,
@@ -89,7 +84,6 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
                   v -> c.unfocusedFps = v
                ),
                toggle("noErrorContext", c.noErrorContext, v -> c.noErrorContext = v)
-            }
          );
    }
 

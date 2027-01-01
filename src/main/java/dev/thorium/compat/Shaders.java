@@ -21,7 +21,7 @@ public final class Shaders {
          return IRIS;
       } else {
          try {
-            return (boolean)SHADOW_PASS.invoke((Object)API);
+            return (boolean)SHADOW_PASS.invoke(API);
          } catch (Throwable var1) {
             return true;
          }
@@ -33,7 +33,7 @@ public final class Shaders {
          return IRIS;
       } else {
          try {
-            return (boolean)PACK_IN_USE.invoke((Object)API);
+            return (boolean)PACK_IN_USE.invoke(API);
          } catch (Throwable var1) {
             return true;
          }

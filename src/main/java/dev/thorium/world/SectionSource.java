@@ -91,7 +91,7 @@ public final class SectionSource {
    }
 
    BlockState get(int x, int y, int z, BlockState air) {
-      return this.states == null ? air : (BlockState)this.states.get(x, y, z);
+      return this.states == null ? air : this.states.get(x, y, z);
    }
 
    int light(int x, int y, int z) {

@@ -59,6 +59,6 @@ public class LevelExtractorMixin {
    ) {
       return !global && Culling.isBlockEntityHidden(blockEntity)
          ? null
-         : (BlockEntityRenderState)original.call(new Object[]{dispatcher, blockEntity, partialTick, breakProgress, global});
+         : original.call(new Object[]{dispatcher, blockEntity, partialTick, breakProgress, global});
    }
 }

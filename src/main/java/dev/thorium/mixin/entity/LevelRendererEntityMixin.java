@@ -58,7 +58,7 @@ public class LevelRendererEntityMixin {
 
       PreparedFrame var6;
       try {
-         var6 = (PreparedFrame)original.call(new Object[]{dispatcher, storage});
+         var6 = original.call(new Object[]{dispatcher, storage});
       } finally {
          FastCubes.endLevel();
          FastCubes.statPrepareNanos = FastCubes.statPrepareNanos + (System.nanoTime() - start);

@@ -4,12 +4,14 @@ import dev.thorium.config.ThoriumConfig;
 import dev.thorium.world.ThoriumWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.resources.Identifier;
 
 /**
  * Minecraft redraws every animated block texture on every tick, at every size it is stored in. Those in view keep doing
  * that; the rest catch up now and then, and nothing is redrawn twice before a frame has shown it.
  */
 public final class SpriteAnimation {
+   public static final Identifier BLOCK_ATLAS = Identifier.withDefaultNamespace("textures/atlas/blocks.png");
    private static final int IDLE_TICKS = 4;
    private static int frame = 1;
    private static int tick;

@@ -620,7 +620,7 @@ public final class TerrainPipeline {
             set(p, 10, GlIds.buffer(projection.buffer()));
             set(p, 11, (int)projection.offset());
             set(p, 12, (int)projection.length());
-            GpuTexture atlas = var19.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).textureView().texture();
+            GpuTexture atlas = var19.getTextureManager().getTexture(SpriteAnimation.BLOCK_ATLAS).textureView().texture();
             set(p, 13, GlIds.texture(atlas));
             set(p, 14, atlas.getWidth(0));
             set(p, 15, atlas.getHeight(0));
@@ -682,7 +682,7 @@ public final class TerrainPipeline {
             f.setAtIndex(ValueLayout.JAVA_FLOAT, 16L, (float)(this.camera.x - bx));
             f.setAtIndex(ValueLayout.JAVA_FLOAT, 17L, (float)(this.camera.y - by));
             f.setAtIndex(ValueLayout.JAVA_FLOAT, 18L, (float)(this.camera.z - bz));
-            f.setAtIndex(ValueLayout.JAVA_FLOAT, 19L, (float)((Double)var19.options.chunkSectionFadeInTime().get() * 1000.0));
+            f.setAtIndex(ValueLayout.JAVA_FLOAT, 19L, (float)(var19.options.chunkSectionFadeInTime().get() * 1000.0));
             if (this.segmentMemory.byteSize() < this.segmentCount * 4L) {
                this.segmentMemory = Gpu.ints(this.segmentCount * 2);
             }

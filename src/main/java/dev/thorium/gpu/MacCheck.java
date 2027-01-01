@@ -25,7 +25,7 @@ public final class MacCheck {
             int now;
             try {
                MethodHandle h = NativeLibrary.link("thorium_mac_swap_interval", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
-               now = (int)h.invokeExact((int)want);
+               now = (int)h.invokeExact(want);
             } catch (Throwable var5) {
                Thorium.LOGGER.warn("Couldn't set the swap interval", var5);
                return;

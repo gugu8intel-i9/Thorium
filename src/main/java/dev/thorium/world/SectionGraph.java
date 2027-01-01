@@ -2,7 +2,6 @@ package dev.thorium.world;
 
 import dev.thorium.mesh.BitVisGraph;
 import dev.thorium.mesh.Dir;
-import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.SectionPos;
@@ -48,12 +47,9 @@ public final class SectionGraph {
       int camX = SectionPos.blockToSectionCoord(camera.x);
       int camY = SectionPos.blockToSectionCoord(camera.y);
       int camZ = SectionPos.blockToSectionCoord(camera.z);
-      ThoriumSection start = (ThoriumSection)manager.sections().get(SectionPos.asLong(camX, camY, camZ));
+      ThoriumSection start = manager.sections().get(SectionPos.asLong(camX, camY, camZ));
       if (start == null) {
-         ObjectIterator var12 = manager.sections().values().iterator();
-
-         while (var12.hasNext()) {
-            ThoriumSection section = (ThoriumSection)var12.next();
+         for (ThoriumSection section : manager.sections().values()) {
             if (inRange(section, camX, camZ, renderDistance) && this.inFrustum(section, camera)) {
                this.visible.add(section);
             }

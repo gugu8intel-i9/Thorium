@@ -6,7 +6,7 @@ import java.util.List;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 
 public final class SpriteRegistry {
-   private final Reference2IntOpenHashMap<TextureAtlasSprite> ids = new Reference2IntOpenHashMap();
+   private final Reference2IntOpenHashMap<TextureAtlasSprite> ids = new Reference2IntOpenHashMap<>();
    private final List<TextureAtlasSprite> sprites = new ArrayList<>();
    private volatile int version;
 

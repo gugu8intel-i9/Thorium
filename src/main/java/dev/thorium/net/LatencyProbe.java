@@ -31,7 +31,7 @@ public final class LatencyProbe {
       if (rtt >= 0L && rtt <= 30000L) {
          this.samples.addLast(new long[]{now, rtt});
 
-         while (!this.samples.isEmpty() && now - ((long[])this.samples.peekFirst())[0] > 120000L) {
+         while (!this.samples.isEmpty() && now - (this.samples.peekFirst())[0] > 120000L) {
             this.samples.removeFirst();
          }
 
@@ -65,7 +65,7 @@ public final class LatencyProbe {
          long sum = it.next()[1];
          int n = 1;
          if (it.hasNext()) {
-            sum += ((long[])it.next())[1];
+            sum += (it.next())[1];
             n++;
          }
 

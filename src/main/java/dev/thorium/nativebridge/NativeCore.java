@@ -64,7 +64,7 @@ public final class NativeCore {
 
    public long visgraph(int[] free) {
       try {
-         return (long)CoreFunctions.VISGRAPH.invokeExact((MemorySegment)MemorySegment.ofArray(free));
+         return (long)CoreFunctions.VISGRAPH.invokeExact(MemorySegment.ofArray(free));
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
       }
@@ -72,7 +72,7 @@ public final class NativeCore {
 
    public int greedyMerge(long[] keys, int[] out) {
       try {
-         return (int)CoreFunctions.GREEDY_MERGE.invokeExact((MemorySegment)MemorySegment.ofArray(keys), (MemorySegment)MemorySegment.ofArray(out));
+         return (int)CoreFunctions.GREEDY_MERGE.invokeExact(MemorySegment.ofArray(keys), MemorySegment.ofArray(out));
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
       }
@@ -80,7 +80,7 @@ public final class NativeCore {
 
    public void setMergeFaces(boolean merge) {
       try {
-         CoreFunctions.SET_MERGE_FACES.invokeExact((int)(merge ? 1 : 0));
+         CoreFunctions.SET_MERGE_FACES.invokeExact((merge ? 1 : 0));
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
       }
@@ -88,7 +88,7 @@ public final class NativeCore {
 
    public void radixSortDescending(float[] keys, int n, int[] out) {
       try {
-         CoreFunctions.RADIX_SORT.invokeExact((MemorySegment)MemorySegment.ofArray(keys), (int)n, (MemorySegment)MemorySegment.ofArray(out));
+         CoreFunctions.RADIX_SORT.invokeExact(MemorySegment.ofArray(keys), n, MemorySegment.ofArray(out));
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
       }
@@ -111,20 +111,20 @@ public final class NativeCore {
    ) {
       try {
          return (int)CoreFunctions.MESH_BLOCKS.invokeExact(
-               (MemorySegment)MemorySegment.ofArray(cells),
-               (int)cellCount,
-               (MemorySegment)MemorySegment.ofArray(quads),
-               (int)quadCount,
-               (MemorySegment)MemorySegment.ofArray(flags),
-               (MemorySegment)MemorySegment.ofArray(light),
-               (MemorySegment)MemorySegment.ofArray(shade),
-               (MemorySegment)MemorySegment.ofArray(fluids),
-               (int)fluidCount,
-               (MemorySegment)MemorySegment.ofArray(fluidGroup),
-               (MemorySegment)MemorySegment.ofArray(fluidHeight),
-               (MemorySegment)MemorySegment.ofArray(out),
-               (int)out.length,
-               (int)(lod ? 1 : 0)
+               MemorySegment.ofArray(cells),
+               cellCount,
+               MemorySegment.ofArray(quads),
+               quadCount,
+               MemorySegment.ofArray(flags),
+               MemorySegment.ofArray(light),
+               MemorySegment.ofArray(shade),
+               MemorySegment.ofArray(fluids),
+               fluidCount,
+               MemorySegment.ofArray(fluidGroup),
+               MemorySegment.ofArray(fluidHeight),
+               MemorySegment.ofArray(out),
+               out.length,
+               (lod ? 1 : 0)
             );
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
@@ -134,12 +134,12 @@ public final class NativeCore {
    public void pyramidBuild(float[] data, int[] widths, int[] heights, int[] offsets) {
       try {
          CoreFunctions.PYRAMID_BUILD.invokeExact(
-               (MemorySegment)MemorySegment.ofArray(data),
-               (int)data.length,
-               (MemorySegment)MemorySegment.ofArray(widths),
-               (MemorySegment)MemorySegment.ofArray(heights),
-               (MemorySegment)MemorySegment.ofArray(offsets),
-               (int)widths.length
+               MemorySegment.ofArray(data),
+               data.length,
+               MemorySegment.ofArray(widths),
+               MemorySegment.ofArray(heights),
+               MemorySegment.ofArray(offsets),
+               widths.length
             );
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
@@ -150,16 +150,16 @@ public final class NativeCore {
    public int raster(float[] depth, int width, int height, float[] matrix, double[] camera, boolean zeroToOne, int[] sections, int[] starts, int count, int[] faces) {
       try {
          return (int)CoreFunctions.RASTER.invokeExact(
-               (MemorySegment)MemorySegment.ofArray(depth),
+               MemorySegment.ofArray(depth),
                width,
                height,
-               (MemorySegment)MemorySegment.ofArray(matrix),
-               (MemorySegment)MemorySegment.ofArray(camera),
-               (int)(zeroToOne ? 1 : 0),
-               (MemorySegment)MemorySegment.ofArray(sections),
-               (MemorySegment)MemorySegment.ofArray(starts),
+               MemorySegment.ofArray(matrix),
+               MemorySegment.ofArray(camera),
+               (zeroToOne ? 1 : 0),
+               MemorySegment.ofArray(sections),
+               MemorySegment.ofArray(starts),
                count,
-               (MemorySegment)MemorySegment.ofArray(faces)
+               MemorySegment.ofArray(faces)
             );
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
@@ -172,21 +172,21 @@ public final class NativeCore {
       try {
          DepthPyramid.Levels l = pyramid == null ? null : pyramid.levels();
          return (int)CoreFunctions.CULL_SECTIONS_TIGHT.invokeExact(
-               (MemorySegment)MemorySegment.ofArray(l == null ? NO_FLOATS : l.data()),
-               (int)(l == null ? 0 : l.data().length),
-               (MemorySegment)MemorySegment.ofArray(l == null ? NO_INTS : l.widths()),
-               (MemorySegment)MemorySegment.ofArray(l == null ? NO_INTS : l.heights()),
-               (MemorySegment)MemorySegment.ofArray(l == null ? NO_INTS : l.offsets()),
-               (int)(l == null ? 0 : l.widths().length),
-               (MemorySegment)MemorySegment.ofArray(l == null ? new float[16] : l.matrix()),
-               (MemorySegment)MemorySegment.ofArray(params),
-               (int)(l != null && l.zeroToOne() ? 1 : 0),
-               (MemorySegment)MemorySegment.ofArray(sections),
-               (MemorySegment)MemorySegment.ofArray(allBoxes),
-               (MemorySegment)MemorySegment.ofArray(groupBoxes),
-               (MemorySegment)MemorySegment.ofArray(frustum),
-               (int)count,
-               (MemorySegment)MemorySegment.ofArray(out)
+               MemorySegment.ofArray(l == null ? NO_FLOATS : l.data()),
+               (l == null ? 0 : l.data().length),
+               MemorySegment.ofArray(l == null ? NO_INTS : l.widths()),
+               MemorySegment.ofArray(l == null ? NO_INTS : l.heights()),
+               MemorySegment.ofArray(l == null ? NO_INTS : l.offsets()),
+               (l == null ? 0 : l.widths().length),
+               MemorySegment.ofArray(l == null ? new float[16] : l.matrix()),
+               MemorySegment.ofArray(params),
+               (l != null && l.zeroToOne() ? 1 : 0),
+               MemorySegment.ofArray(sections),
+               MemorySegment.ofArray(allBoxes),
+               MemorySegment.ofArray(groupBoxes),
+               MemorySegment.ofArray(frustum),
+               count,
+               MemorySegment.ofArray(out)
             );
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
@@ -205,18 +205,18 @@ public final class NativeCore {
       try {
          DepthPyramid.Levels l = pyramid == null ? null : pyramid.levels();
          return (int)handle.invokeExact(
-            (MemorySegment)MemorySegment.ofArray(l == null ? NO_FLOATS : l.data()),
-            (int)(l == null ? 0 : l.data().length),
-            (MemorySegment)MemorySegment.ofArray(l == null ? NO_INTS : l.widths()),
-            (MemorySegment)MemorySegment.ofArray(l == null ? NO_INTS : l.heights()),
-            (MemorySegment)MemorySegment.ofArray(l == null ? NO_INTS : l.offsets()),
-            (int)(l == null ? 0 : l.widths().length),
-            (MemorySegment)MemorySegment.ofArray(l == null ? new float[16] : l.matrix()),
-            (MemorySegment)MemorySegment.ofArray(params),
-            (int)(l != null && l.zeroToOne() ? 1 : 0),
-            (MemorySegment)items,
-            (int)count,
-            (MemorySegment)MemorySegment.ofArray(out)
+            MemorySegment.ofArray(l == null ? NO_FLOATS : l.data()),
+            (l == null ? 0 : l.data().length),
+            MemorySegment.ofArray(l == null ? NO_INTS : l.widths()),
+            MemorySegment.ofArray(l == null ? NO_INTS : l.heights()),
+            MemorySegment.ofArray(l == null ? NO_INTS : l.offsets()),
+            (l == null ? 0 : l.widths().length),
+            MemorySegment.ofArray(l == null ? new float[16] : l.matrix()),
+            MemorySegment.ofArray(params),
+            (l != null && l.zeroToOne() ? 1 : 0),
+            items,
+            count,
+            MemorySegment.ofArray(out)
          );
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
@@ -226,9 +226,9 @@ public final class NativeCore {
    @Nullable
    public byte[] lz4Compress(byte[] data, int length) {
       try {
-         int bound = (int)CoreFunctions.LZ4_BOUND.invokeExact((int)length);
+         int bound = (int)CoreFunctions.LZ4_BOUND.invokeExact(length);
          byte[] out = new byte[bound];
-         int n = (int)CoreFunctions.LZ4_COMPRESS.invokeExact((MemorySegment)MemorySegment.ofArray(data), (int)length, (MemorySegment)MemorySegment.ofArray(out), (int)bound);
+         int n = (int)CoreFunctions.LZ4_COMPRESS.invokeExact(MemorySegment.ofArray(data), length, MemorySegment.ofArray(out), bound);
          return n < 0 ? null : Arrays.copyOf(out, n);
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
@@ -237,7 +237,7 @@ public final class NativeCore {
 
    public int lz4Decompress(byte[] packed, int length, byte[] out) {
       try {
-         return (int)CoreFunctions.LZ4_DECOMPRESS.invokeExact((MemorySegment)MemorySegment.ofArray(packed), (int)length, (MemorySegment)MemorySegment.ofArray(out), (int)out.length);
+         return (int)CoreFunctions.LZ4_DECOMPRESS.invokeExact(MemorySegment.ofArray(packed), length, MemorySegment.ofArray(out), out.length);
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);
       }

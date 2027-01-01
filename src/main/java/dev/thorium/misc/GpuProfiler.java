@@ -30,7 +30,7 @@ public final class GpuProfiler implements ProfilerFiller {
    public static final int SCREEN_EFFECTS = 18;
    private static final int LABELS = 20;
    private static final String[] LABEL_NAMES = new String[20];
-   private static final Object2IntOpenHashMap<String> SECTION_LABELS = new Object2IntOpenHashMap();
+   private static final Object2IntOpenHashMap<String> SECTION_LABELS = new Object2IntOpenHashMap<>();
    private static final double SMOOTHING = 0.05;
    private static boolean anyNonZero;
    private static boolean ready;

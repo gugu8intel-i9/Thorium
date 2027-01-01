@@ -24,7 +24,7 @@ final class FluidMesher {
    }
 
    FluidMesher.Info info(ThoriumMesher mesher, ThoriumMesher.Scratch s, FluidState fluidState) {
-      FluidMesher.Info info = (FluidMesher.Info)s.fluidInfo.get(fluidState);
+      FluidMesher.Info info = s.fluidInfo.get(fluidState);
       if (info == null) {
          FluidModel model = this.models.get(fluidState);
          TextureAtlasSprite still = model.stillMaterial().sprite();

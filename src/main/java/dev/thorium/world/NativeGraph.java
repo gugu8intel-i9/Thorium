@@ -176,18 +176,18 @@ public final class NativeGraph {
       int count;
       try {
          count = (int)WALK.invokeExact(
-               (MemorySegment)this.nodes,
-               (MemorySegment)this.scratch,
-               (int)this.used,
-               (MemorySegment)this.planes,
-               (int)start.nativeSlot,
-               (int)this.frame,
-               (MemorySegment)this.camSection,
-               (MemorySegment)this.camPos,
-               (int)renderDistance,
-               (int)(caveCulling ? 1 : 0),
-               (MemorySegment)this.out,
-               (int)this.capacity
+               this.nodes,
+               this.scratch,
+               this.used,
+               this.planes,
+               start.nativeSlot,
+               this.frame,
+               this.camSection,
+               this.camPos,
+               renderDistance,
+               (caveCulling ? 1 : 0),
+               this.out,
+               this.capacity
             );
       } catch (Throwable e) {
          throw NativeLibrary.failure(e);

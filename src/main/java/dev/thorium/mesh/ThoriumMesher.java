@@ -399,7 +399,7 @@ public final class ThoriumMesher {
       List<BlockStateModelPart> parts = s.parts;
       if (parts.size() == 1) {
          Reference2ObjectOpenHashMap<BlockStateModelPart, ThoriumMesher.Variant> map = emissive ? s.singleEmissive : s.singleVariants;
-         ThoriumMesher.Variant v = (ThoriumMesher.Variant)map.get(parts.get(0));
+         ThoriumMesher.Variant v = map.get(parts.get(0));
          if (v == null) {
             v = this.encode(s, parts, emissive);
             map.put(parts.get(0), v);
@@ -779,7 +779,7 @@ public final class ThoriumMesher {
       final float[] vx = new float[4];
       final float[] vy = new float[4];
       final float[] vz = new float[4];
-      final Reference2IntOpenHashMap<TextureAtlasSprite> spriteIds = new Reference2IntOpenHashMap();
+      final Reference2IntOpenHashMap<TextureAtlasSprite> spriteIds = new Reference2IntOpenHashMap<>();
       int mergeInput;
       int mergeOutput;
       final MeshKernel kernel = new MeshKernel();
@@ -793,16 +793,16 @@ public final class ThoriumMesher {
       final IntBuilder fluids = new IntBuilder();
       int fluidCount;
       boolean fluidTableReady;
-      final Reference2ObjectOpenHashMap<FluidState, FluidMesher.Info> fluidInfo = new Reference2ObjectOpenHashMap();
+      final Reference2ObjectOpenHashMap<FluidState, FluidMesher.Info> fluidInfo = new Reference2ObjectOpenHashMap<>();
       final long[] faceKeys = new long[4096];
       final boolean[] faceVisible = new boolean[4096];
       final int[] fluidGroup = new int[5832];
       final float[] fluidHeight = new float[5832];
-      final Reference2IntOpenHashMap<Fluid> fluidGroups = new Reference2IntOpenHashMap();
+      final Reference2IntOpenHashMap<Fluid> fluidGroups = new Reference2IntOpenHashMap<>();
       int[] kernelOut = new int[MeshKernel.outputBound(4096)];
       final float[] shade = new float[6];
-      final Reference2ObjectOpenHashMap<BlockStateModelPart, ThoriumMesher.Variant> singleVariants = new Reference2ObjectOpenHashMap();
-      final Reference2ObjectOpenHashMap<BlockStateModelPart, ThoriumMesher.Variant> singleEmissive = new Reference2ObjectOpenHashMap();
+      final Reference2ObjectOpenHashMap<BlockStateModelPart, ThoriumMesher.Variant> singleVariants = new Reference2ObjectOpenHashMap<>();
+      final Reference2ObjectOpenHashMap<BlockStateModelPart, ThoriumMesher.Variant> singleEmissive = new Reference2ObjectOpenHashMap<>();
       final HashMap<ThoriumMesher.PartsKey, ThoriumMesher.Variant> multiVariants = new HashMap<>();
 
       final Set<SpriteContents> animated = new ReferenceOpenHashSet<>();

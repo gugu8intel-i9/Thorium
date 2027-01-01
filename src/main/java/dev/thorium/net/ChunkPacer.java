@@ -124,7 +124,7 @@ public final class ChunkPacer {
       if (this.serverTimes.isEmpty() || this.serverTimes.peekLast()[0] != gameTime) {
          this.serverTimes.addLast(new long[]{gameTime, now});
 
-         while (this.serverTimes.size() > 2 && now - ((long[])this.serverTimes.peekFirst())[1] > 5000L) {
+         while (this.serverTimes.size() > 2 && now - (this.serverTimes.peekFirst())[1] > 5000L) {
             this.serverTimes.removeFirst();
          }
 

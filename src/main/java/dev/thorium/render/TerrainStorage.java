@@ -9,7 +9,6 @@ import dev.thorium.mesh.ThoriumMesh;
 import dev.thorium.world.SectionManager;
 import dev.thorium.world.ThoriumSection;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -44,7 +43,7 @@ public final class TerrainStorage {
    private MaterialRegistry lastRegistry;
    private SpriteRegistry lastSprites;
    private final long budgetBytes = detectBudget();
-   private final ReferenceOpenHashSet<ThoriumSection> resident = new ReferenceOpenHashSet();
+   private final ReferenceOpenHashSet<ThoriumSection> resident = new ReferenceOpenHashSet<>();
    private int frame;
    private double camX;
    private double camY;
@@ -328,10 +327,7 @@ public final class TerrainStorage {
       double[] distances = new double[candidates.length];
       long[] sizes = new long[candidates.length];
       int n = 0;
-      ObjectIterator target = this.resident.iterator();
-
-      while (target.hasNext()) {
-         ThoriumSection s = (ThoriumSection)target.next();
+      for (ThoriumSection s : this.resident) {
          if (s.residencyFrame != this.frame && s.kindUnits[kind] != 0L) {
             double dx = s.minBlockX() + 8 - this.camX;
             double dy = s.minBlockY() + 8 - this.camY;

@@ -43,7 +43,7 @@ public final class Culling {
          Vec3 camera = minecraft.gameRenderer.mainCamera().position();
          double radius = Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize())) * 0.5;
          double distance = Math.sqrt(camera.distanceToSqr(box.getCenter()));
-         return projectedPixels(radius, distance, minecraft.getWindow().getHeight(), ((Integer)minecraft.options.fov().get()).intValue()) < threshold;
+         return projectedPixels(radius, distance, minecraft.getWindow().getHeight(), minecraft.options.fov().get()) < threshold;
       }
    }
 

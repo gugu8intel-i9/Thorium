@@ -1,118 +1,115 @@
 package dev.thorium.misc;
 
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
+
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
 import dev.thorium.Thorium;
 import dev.thorium.gpu.MacCheck;
 import dev.thorium.net.LatencyProbe;
 import dev.thorium.render.TerrainPipeline;
 import dev.thorium.render.TerrainTuner;
 import dev.thorium.world.ThoriumWorld;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
+/** The /thorium command. */
 public final class ThoriumCommands {
+   private static final int BENCH_SECONDS = 20;
+   private static final int MIN_BENCH_SECONDS = 5;
+   private static final int MAX_BENCH_SECONDS = 300;
+   private static final double PROFILE_SECONDS = 7.0;
+   private static final String SECONDS = "seconds";
+
    private ThoriumCommands() {
    }
 
    public static void register() {
-      ClientCommandRegistrationCallback.EVENT
-         .register(
-            (ClientCommandRegistrationCallback)(dispatcher, registryAccess) -> dispatcher.register(
-               (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)ClientCommands.literal(
-                                 "thorium"
-                              )
-                              .then(ClientCommands.literal("stats").executes(context -> {
-                                 ((FabricClientCommandSource)context.getSource())
-                                    .sendFeedback(Component.literal(Benchmark.statsLine(Minecraft.getInstance().getFps())));
-                                 return 1;
-                              })))
-                           .then(ClientCommands.literal("ping").executes(context -> {
-                              ((FabricClientCommandSource)context.getSource()).sendFeedback(Component.literal(LatencyProbe.INSTANCE.summary()));
-                              return 1;
-                           })))
-                        .then(
-                           ClientCommands.literal("profile")
-                              .executes(
-                                 context -> {
-                                    GpuProfiler.timeFor(7.0);
-                                    String macCheck = MacCheck.summary();
-                                    if (!macCheck.isEmpty()) {
-                                       ((FabricClientCommandSource)context.getSource()).sendFeedback(Component.literal(macCheck));
-                                    }
+      ClientCommandRegistrationCallback.EVENT.register(
+         (dispatcher, registryAccess) -> dispatcher.register(
+            literal("thorium")
+               .then(literal("stats").executes(context -> reply(context, currentStats())))
+               .then(literal("ping").executes(context -> reply(context, LatencyProbe.INSTANCE.summary())))
+               .then(literal("profile").executes(ThoriumCommands::profile))
+               .then(literal("tune").executes(ThoriumCommands::tune))
+               .then(
+                  literal("bench")
+                     .executes(context -> bench(context, BENCH_SECONDS))
+                     .then(
+                        argument(SECONDS, IntegerArgumentType.integer(MIN_BENCH_SECONDS, MAX_BENCH_SECONDS))
+                           .executes(context -> bench(context, IntegerArgumentType.getInteger(context, SECONDS)))
+                     )
+               )
+               .then(literal("cost").executes(ThoriumCommands::cost))
+         )
+      );
+   }
 
-                                    ((FabricClientCommandSource)context.getSource())
-                                       .sendFeedback(Component.literal("Sampling where frame time goes for 5 seconds..."));
-                                    FabricClientCommandSource source = (FabricClientCommandSource)context.getSource();
-                                    SectionProfiler.INSTANCE
-                                       .start(
-                                          lines -> {
-                                             TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
-                                             String tier = pipeline == null
-                                                ? "vanilla terrain"
-                                                : "tier " + pipeline.tier() + (pipeline.gpuCullingActive() ? "" : ", " + pipeline.variant().describe());
-                                             List<String> head = new ArrayList<>();
-                                             head.add("Thorium (" + tier + "): " + GpuProfiler.summary());
-                                             String rest = GpuProfiler.restSummary();
-                                             if (!rest.isEmpty()) {
-                                                head.add(rest);
-                                             }
+   private static int reply(CommandContext<FabricClientCommandSource> context, String line) {
+      context.getSource().sendFeedback(Component.literal(line));
+      return Command.SINGLE_SUCCESS;
+   }
 
-                                             head.add(FrameProfiler.summary());
-                                             head.add(GpuProfiler.callSummary());
-                                             String tips = FrameProfiler.tips();
-                                             if (!tips.isEmpty()) {
-                                                head.add(tips);
-                                             }
+   private static String currentStats() {
+      return Benchmark.statsLine(Minecraft.getInstance().getFps());
+   }
 
-                                             head.add(Benchmark.statsLine(Minecraft.getInstance().getFps()));
+   private static int profile(CommandContext<FabricClientCommandSource> context) {
+      GpuProfiler.timeFor(PROFILE_SECONDS);
+      String macCheck = MacCheck.summary();
+      if (!macCheck.isEmpty()) {
+         reply(context, macCheck);
+      }
+      SectionProfiler.INSTANCE.start(lines -> report(context, lines));
+      return reply(context, "Sampling where frame time goes for 5 seconds...");
+   }
 
-                                             for (String line : head) {
-                                                source.sendFeedback(Component.literal(line));
-                                                Thorium.LOGGER.info("[profile] {}", line);
-                                             }
+   private static void report(CommandContext<FabricClientCommandSource> context, List<String> sections) {
+      Stream<String> head = Stream.of(
+         "Thorium (" + renderer() + "): " + GpuProfiler.summary(),
+         GpuProfiler.restSummary(),
+         FrameProfiler.summary(),
+         GpuProfiler.callSummary(),
+         FrameProfiler.tips(),
+         currentStats()
+      );
+      Stream.concat(head.filter(line -> !line.isEmpty()), sections.stream()).forEach(line -> {
+         reply(context, line);
+         Thorium.LOGGER.info("[profile] {}", line);
+      });
+   }
 
-                                             for (String line : lines) {
-                                                source.sendFeedback(Component.literal(line));
-                                                Thorium.LOGGER.info("[profile] {}", line);
-                                             }
-                                          }
-                                       );
-                                    return 1;
-                                 }
-                              )
-                        ))
-                     .then(ClientCommands.literal("tune").executes(context -> {
-                        FabricClientCommandSource source = (FabricClientCommandSource)context.getSource();
-                        if (!TerrainTuner.INSTANCE.start(line -> source.sendFeedback(Component.literal(line)))) {
-                           String table = TerrainTuner.INSTANCE.lastTable();
-                           source.sendFeedback(Component.literal(table.isEmpty() ? "Thorium: can't tune right now." : table));
-                        }
+   private static String renderer() {
+      TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
+      if (pipeline == null) {
+         return "vanilla terrain";
+      }
+      return "tier " + pipeline.tier() + (pipeline.gpuCullingActive() ? "" : ", " + pipeline.variant().describe());
+   }
 
-                        return 1;
-                     })))
-                  .then(((LiteralArgumentBuilder)ClientCommands.literal("bench").executes(context -> {
-                     Benchmark.start(20, line -> ((FabricClientCommandSource)context.getSource()).sendFeedback(Component.literal(line)));
-                     return 1;
-                  })).then(ClientCommands.argument("seconds", IntegerArgumentType.integer(5, 300)).executes(context -> {
-                     int seconds = IntegerArgumentType.getInteger(context, "seconds");
-                     Benchmark.start(seconds, line -> ((FabricClientCommandSource)context.getSource()).sendFeedback(Component.literal(line)));
-                     return 1;
-                  }))))
-                  .then(ClientCommands.literal("cost").executes(context -> {
-                     FabricClientCommandSource source = (FabricClientCommandSource)context.getSource();
-                     if (TerrainTuner.INSTANCE.running() || !PartCosts.INSTANCE.start(line -> source.sendFeedback(Component.literal(line)))) {
-                        source.sendFeedback(Component.literal("Thorium: another test is running; try again in a minute."));
-                     }
+   private static int tune(CommandContext<FabricClientCommandSource> context) {
+      if (!TerrainTuner.INSTANCE.start(line -> reply(context, line))) {
+         String table = TerrainTuner.INSTANCE.lastTable();
+         reply(context, table.isEmpty() ? "Thorium: can't tune right now." : table);
+      }
+      return Command.SINGLE_SUCCESS;
+   }
 
-                     return 1;
-                  }))
-            )
-         );
+   private static int bench(CommandContext<FabricClientCommandSource> context, int seconds) {
+      Benchmark.start(seconds, line -> reply(context, line));
+      return Command.SINGLE_SUCCESS;
+   }
+
+   private static int cost(CommandContext<FabricClientCommandSource> context) {
+      if (TerrainTuner.INSTANCE.running() || !PartCosts.INSTANCE.start(line -> reply(context, line))) {
+         reply(context, "Thorium: another test is running; try again in a minute.");
+      }
+      return Command.SINGLE_SUCCESS;
    }
 }

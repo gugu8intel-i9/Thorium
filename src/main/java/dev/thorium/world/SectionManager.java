@@ -14,7 +14,6 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -53,7 +52,7 @@ public final class SectionManager {
    private final ClientLevel level;
    private final ThoriumMesher mesher;
    private final TerrainStorage storage;
-   private final Long2ObjectOpenHashMap<ThoriumSection> sections = new Long2ObjectOpenHashMap();
+   private final Long2ObjectOpenHashMap<ThoriumSection> sections = new Long2ObjectOpenHashMap<>();
    private final LongOpenHashSet loadedChunks = new LongOpenHashSet();
    private final Long2LongOpenHashMap unlit = new Long2LongOpenHashMap();
    private static final long LIGHT_WAIT_MS = 1000L;
@@ -201,7 +200,7 @@ public final class SectionManager {
                boolean own = dx == 0 && dz == 0;
                if (own || this.neighborsLoaded(cx + dx, cz + dz)) {
                   for (int sy = this.minSectionY; sy <= this.maxSectionY; sy++) {
-                     ThoriumSection section = (ThoriumSection)this.sections.get(SectionPos.asLong(cx + dx, sy, cz + dz));
+                     ThoriumSection section = this.sections.get(SectionPos.asLong(cx + dx, sy, cz + dz));
                      if (section != null && (own || !section.built || section.builtEarly)) {
                         this.markDirty(cx + dx, sy, cz + dz, false);
                      }
@@ -219,7 +218,7 @@ public final class SectionManager {
       if (this.loadedChunks.remove(ChunkPos.pack(cx, cz))) {
          for (int sy = this.minSectionY; sy <= this.maxSectionY; sy++) {
             long key = SectionPos.asLong(cx, sy, cz);
-            ThoriumSection section = (ThoriumSection)this.sections.remove(key);
+            ThoriumSection section = this.sections.remove(key);
             if (section != null) {
                this.storage.release(section);
                if (this.nativeGraph != null) {
@@ -240,7 +239,7 @@ public final class SectionManager {
             // Should this chunk come back changed, its neighbours' edges have to follow.
             for (int dx = -1; dx <= 1; dx++) {
                for (int dz = -1; dz <= 1; dz++) {
-                  ThoriumSection n = (ThoriumSection)this.sections.get(SectionPos.asLong(cx + dx, sy, cz + dz));
+                  ThoriumSection n = this.sections.get(SectionPos.asLong(cx + dx, sy, cz + dz));
                   if (n != null) {
                      n.builtEarly = true;
                   }
@@ -254,13 +253,13 @@ public final class SectionManager {
 
    private ThoriumSection getOrCreate(int sx, int sy, int sz) {
       long key = SectionPos.asLong(sx, sy, sz);
-      ThoriumSection section = (ThoriumSection)this.sections.get(key);
+      ThoriumSection section = this.sections.get(key);
       if (section == null) {
          section = new ThoriumSection(sx, sy, sz);
          this.sections.put(key, section);
 
          for (int d = 0; d < 6; d++) {
-            ThoriumSection n = (ThoriumSection)this.sections.get(SectionPos.asLong(sx + Dir.DX[d], sy + Dir.DY[d], sz + Dir.DZ[d]));
+            ThoriumSection n = this.sections.get(SectionPos.asLong(sx + Dir.DX[d], sy + Dir.DY[d], sz + Dir.DZ[d]));
             section.neighbors[d] = n;
             if (n != null) {
                n.neighbors[d ^ 1] = section;
@@ -278,7 +277,7 @@ public final class SectionManager {
    public void markDirty(int sx, int sy, int sz, boolean playerChanged) {
       if (sy >= this.minSectionY && sy <= this.maxSectionY) {
          long key = SectionPos.asLong(sx, sy, sz);
-         ThoriumSection section = (ThoriumSection)this.sections.get(key);
+         ThoriumSection section = this.sections.get(key);
          if (section != null) {
             section.version++;
             section.dirty = true;
@@ -437,7 +436,7 @@ public final class SectionManager {
 
          while (iterator.hasNext()) {
             long key = iterator.nextLong();
-            ThoriumSection sectionx = (ThoriumSection)this.sections.get(key);
+            ThoriumSection sectionx = this.sections.get(key);
             if (sectionx == null) {
                iterator.remove();
             } else {
@@ -674,12 +673,7 @@ public final class SectionManager {
          this.nativeGraph.close();
       }
 
-      ObjectIterator e = this.sections.values().iterator();
-
-      while (e.hasNext()) {
-         ThoriumSection section = (ThoriumSection)e.next();
-         this.storage.release(section);
-      }
+      this.sections.values().forEach(this.storage::release);
 
       this.sections.clear();
    }
@@ -714,14 +708,14 @@ public final class SectionManager {
    }
 
    public static final class Standalone {
-      private final Long2ObjectOpenHashMap<ThoriumSection> map = new Long2ObjectOpenHashMap();
+      private final Long2ObjectOpenHashMap<ThoriumSection> map = new Long2ObjectOpenHashMap<>();
 
       public ThoriumSection add(int x, int y, int z) {
          ThoriumSection section = new ThoriumSection(x, y, z);
          this.map.put(section.key, section);
 
          for (int d = 0; d < 6; d++) {
-            ThoriumSection n = (ThoriumSection)this.map.get(SectionPos.asLong(x + Dir.DX[d], y + Dir.DY[d], z + Dir.DZ[d]));
+            ThoriumSection n = this.map.get(SectionPos.asLong(x + Dir.DX[d], y + Dir.DY[d], z + Dir.DZ[d]));
             section.neighbors[d] = n;
             if (n != null) {
                n.neighbors[d ^ 1] = section;
@@ -732,7 +726,7 @@ public final class SectionManager {
       }
 
       public ThoriumSection get(int x, int y, int z) {
-         return (ThoriumSection)this.map.get(SectionPos.asLong(x, y, z));
+         return this.map.get(SectionPos.asLong(x, y, z));
       }
    }
 }

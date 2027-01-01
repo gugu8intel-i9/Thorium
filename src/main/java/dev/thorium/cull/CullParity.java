@@ -39,7 +39,7 @@ public final class CullParity {
          double oz = random.nextInt(2000) - 1000 + random.nextDouble();
          DepthPyramid p = new DepthPyramid();
          p.update(depth, w, h, projection, ox, oy, oz, true);
-         float[] nativeBuilt = (float[])p.data.clone();
+         float[] nativeBuilt = p.data.clone();
          Arrays.fill(nativeBuilt, depth.length, nativeBuilt.length, -1.0F);
          core.pyramidBuild(nativeBuilt, p.widths, p.heights, p.offsets);
          if (!Arrays.equals(nativeBuilt, p.data)) {
