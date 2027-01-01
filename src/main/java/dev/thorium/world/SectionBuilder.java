@@ -16,90 +16,104 @@ import org.jspecify.annotations.Nullable;
 
 /** Turns sections into meshes on the builder threads. */
 final class SectionBuilder {
-   private final ClientLevel level;
-   private final ThoriumMesher mesher;
-   private final MeshCache cache;
-   private final BuilderThreads threads;
-   private final BuildStats stats = new BuildStats();
-   private final Queue<Result> results = new ConcurrentLinkedQueue<>();
-   private final Queue<Result> edited = new ConcurrentLinkedQueue<>();
-   private final AtomicInteger inFlight = new AtomicInteger();
-   private final AtomicBoolean failedOnce = new AtomicBoolean();
-   private volatile boolean closed;
+  private final ClientLevel level;
+  private final ThoriumMesher mesher;
+  private final MeshCache cache;
+  private final BuilderThreads threads;
+  private final BuildStats stats = new BuildStats();
+  private final Queue<Result> results = new ConcurrentLinkedQueue<>();
+  private final Queue<Result> edited = new ConcurrentLinkedQueue<>();
+  private final AtomicInteger inFlight = new AtomicInteger();
+  private final AtomicBoolean failedOnce = new AtomicBoolean();
+  private volatile boolean closed;
 
-   SectionBuilder(ClientLevel level, ThoriumMesher mesher, MeshCache cache, BuilderThreads threads) {
-      this.level = level;
-      this.mesher = mesher;
-      this.cache = cache;
-      this.threads = threads;
-   }
+  SectionBuilder(ClientLevel level, ThoriumMesher mesher, MeshCache cache, BuilderThreads threads) {
+    this.level = level;
+    this.mesher = mesher;
+    this.cache = cache;
+    this.threads = threads;
+  }
 
-   record Result(ThoriumSection section, int version, ThoriumMesh mesh) {
-   }
+  record Result(ThoriumSection section, int version, ThoriumMesh mesh) {}
 
-   BuildStats stats() {
-      return this.stats;
-   }
+  BuildStats stats() {
+    return this.stats;
+  }
 
-   int inFlight() {
-      return this.inFlight.get();
-   }
+  int inFlight() {
+    return this.inFlight.get();
+  }
 
-   void close() {
-      this.closed = true;
-   }
+  void close() {
+    this.closed = true;
+  }
 
-   /** Copies the blocks now, on this thread: waiting for helpers that share the processor's cores made some frames far longer. */
-   void start(ThoriumSection section, Vec3 camera, boolean playerChanged, ConcurrentHashMap<Long, SectionSource> sources) {
-      int version = section.version;
-      SectionSnapshot snapshot = SectionSnapshot.capture(this.level, section.x, section.y, section.z, sources);
-      this.inFlight.incrementAndGet();
-      this.threads.run(playerChanged, () -> {
-         if (!this.closed) {
-            (playerChanged ? this.edited : this.results).add(new Result(section, version, this.build(section, snapshot, camera)));
-         }
-      });
-   }
+  /**
+   * Copies the blocks now, on this thread: waiting for helpers that share the processor's cores
+   * made some frames far longer.
+   */
+  void start(
+      ThoriumSection section,
+      Vec3 camera,
+      boolean playerChanged,
+      ConcurrentHashMap<Long, SectionSource> sources) {
+    int version = section.version;
+    SectionSnapshot snapshot =
+        SectionSnapshot.capture(this.level, section.x, section.y, section.z, sources);
+    this.inFlight.incrementAndGet();
+    this.threads.run(
+        playerChanged,
+        () -> {
+          if (!this.closed) {
+            (playerChanged ? this.edited : this.results)
+                .add(new Result(section, version, this.build(section, snapshot, camera)));
+          }
+        });
+  }
 
-   /** Blocks the player changed always show at once; the rest of a burst is spread over the next frames. */
-   @Nullable
-   Result next(long deadline) {
-      Result result = this.edited.poll();
-      if (result == null && System.nanoTime() < deadline) {
-         result = this.results.poll();
+  /**
+   * Blocks the player changed always show at once; the rest of a burst is spread over the next
+   * frames.
+   */
+  @Nullable Result next(long deadline) {
+    Result result = this.edited.poll();
+    if (result == null && System.nanoTime() < deadline) {
+      result = this.results.poll();
+    }
+    if (result != null) {
+      this.inFlight.decrementAndGet();
+    }
+    return result;
+  }
+
+  private ThoriumMesh build(ThoriumSection section, SectionSnapshot snapshot, Vec3 camera) {
+    try {
+      long start = System.nanoTime();
+      ThoriumMesh mesh = this.mesher.build(snapshot, this.cache, section.key, section.lodWanted);
+      int translucent = mesh.freeQuads(ThoriumMesh.TRANSLUCENT);
+      if (translucent > 0) {
+        mesh.translucentOrder =
+            TranslucentSorter.sort(mesh.translucentCentroids, translucent, section, camera);
+        mesh.sortX = camera.x;
+        mesh.sortY = camera.y;
+        mesh.sortZ = camera.z;
       }
-      if (result != null) {
-         this.inFlight.decrementAndGet();
+      this.stats.add(mesh, System.nanoTime() - start);
+      return mesh;
+    } catch (RuntimeException | LinkageError | OutOfMemoryError e) {
+      if (this.failedOnce.compareAndSet(false, true)) {
+        Thorium.LOGGER.error(
+            "Thorium failed to build section {} {} {}", section.x, section.y, section.z, e);
       }
-      return result;
-   }
+      return emptyMesh();
+    }
+  }
 
-   private ThoriumMesh build(ThoriumSection section, SectionSnapshot snapshot, Vec3 camera) {
-      try {
-         long start = System.nanoTime();
-         ThoriumMesh mesh = this.mesher.build(snapshot, this.cache, section.key, section.lodWanted);
-         int translucent = mesh.freeQuads(ThoriumMesh.TRANSLUCENT);
-         if (translucent > 0) {
-            mesh.translucentOrder = TranslucentSorter.sort(mesh.translucentCentroids, translucent, section, camera);
-            mesh.sortX = camera.x;
-            mesh.sortY = camera.y;
-            mesh.sortZ = camera.z;
-         }
-         this.stats.add(mesh, System.nanoTime() - start);
-         return mesh;
-      } catch (RuntimeException | LinkageError | OutOfMemoryError e) {
-         if (this.failedOnce.compareAndSet(false, true)) {
-            Thorium.LOGGER.error("Thorium failed to build section {} {} {}", section.x, section.y, section.z, e);
-         }
-         return emptyMesh();
-      }
-   }
-
-   private static ThoriumMesh emptyMesh() {
-      ThoriumMesh empty = new ThoriumMesh();
-      Arrays.setAll(empty.grid, layer -> new int[0]);
-      Arrays.setAll(empty.free, layer -> new int[0]);
-      empty.visibility = ThoriumSection.ALL_VISIBLE;
-      return empty;
-   }
+  private static ThoriumMesh emptyMesh() {
+    ThoriumMesh empty = new ThoriumMesh();
+    Arrays.setAll(empty.grid, layer -> new int[0]);
+    Arrays.setAll(empty.free, layer -> new int[0]);
+    empty.visibility = ThoriumSection.ALL_VISIBLE;
+    return empty;
+  }
 }

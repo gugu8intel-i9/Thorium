@@ -56,7 +56,23 @@ tasks.named('compileInstallerJava') {
 }
 
 // Every check below fails the build on any finding.
-tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xlint:all', '-Werror'] }
+tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xlint:all', '-Xlint:-classfile', '-Werror'] } // classfile: only about other projects' jars
+
+// Methods with these annotations are called by Mixin, which Error Prone can't see.
+def mixinAnnotations = [
+	'org.spongepowered.asm.mixin.injection.Inject',
+	'org.spongepowered.asm.mixin.injection.ModifyArg',
+	'org.spongepowered.asm.mixin.injection.ModifyConstant',
+	'org.spongepowered.asm.mixin.injection.ModifyVariable',
+	'org.spongepowered.asm.mixin.injection.Redirect',
+	'com.llamalad7.mixinextras.injector.ModifyExpressionValue',
+	'com.llamalad7.mixinextras.injector.ModifyReturnValue',
+	'com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod',
+	'com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation'
+]
+tasks.named('compileJava') {
+	options.errorprone.option('UnusedMethod:ExemptingMethodAnnotations', mixinAnnotations.join(','))
+}
 
 spotless { java { googleJavaFormat('2.0.0') } }
 

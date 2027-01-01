@@ -7,15 +7,15 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 /** Where a container's panel is on screen. */
 @Mixin(AbstractContainerScreen.class)
 public interface ContainerAccess {
-   @Accessor("leftPos")
-   int thoriumLeft();
+  @Accessor("leftPos")
+  int thoriumLeft();
 
-   @Accessor("topPos")
-   int thoriumTop();
+  @Accessor("topPos")
+  int thoriumTop();
 
-   @Accessor("imageWidth")
-   int thoriumWidth();
+  @Accessor("imageWidth")
+  int thoriumWidth();
 
-   @Accessor("imageHeight")
-   int thoriumHeight();
+  @Accessor("imageHeight")
+  int thoriumHeight();
 }

@@ -10,13 +10,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Pop-ups in the corner have dark text made for a light background. */
 @Mixin(ToastManager.class)
 public class ToastGlassMixin {
-   @Inject(method = "extractRenderState", at = @At("HEAD"))
-   private void thoriumBegin(CallbackInfo ci) {
-      GlassMenus.drawingToasts(true);
-   }
+  @Inject(method = "extractRenderState", at = @At("HEAD"))
+  private void thoriumBegin(CallbackInfo unusedCi) {
+    GlassMenus.drawingToasts(true);
+  }
 
-   @Inject(method = "extractRenderState", at = @At("RETURN"))
-   private void thoriumEnd(CallbackInfo ci) {
-      GlassMenus.drawingToasts(false);
-   }
+  @Inject(method = "extractRenderState", at = @At("RETURN"))
+  private void thoriumEnd(CallbackInfo unusedCi) {
+    GlassMenus.drawingToasts(false);
+  }
 }

@@ -18,148 +18,199 @@ import java.util.zip.ZipFile;
 import javax.swing.JOptionPane;
 
 /**
- * Runs when the jar is double-clicked: adds a "Thorium" entry to the normal Minecraft launcher, with Fabric and Fabric
- * API set up in a folder of its own. Written for old Java versions, which is what a computer may have.
+ * Runs when the jar is double-clicked: adds a "Thorium" entry to the normal Minecraft launcher,
+ * with Fabric and Fabric API set up in a folder of its own. Written for old Java versions, which is
+ * what a computer may have.
  */
 public final class Installer {
-    private static final String TITLE = "Thorium";
-    private static final String[] LISTS = {"launcher_profiles.json", "launcher_profiles_microsoft_store.json"};
-    private static final int TIMEOUT_MS = 30_000;
-    private static final long GIGABYTE = 1L << 30;
-    private final Properties versions = new Properties();
-    private final Path minecraft;
+  private static final String TITLE = "Thorium";
+  private static final String[] LISTS = {
+    "launcher_profiles.json", "launcher_profiles_microsoft_store.json"
+  };
+  private static final int TIMEOUT_MS = 30_000;
+  private static final long GIGABYTE = 1L << 30;
+  private final Properties versions = new Properties();
+  private final Path minecraft;
 
-    private Installer(Path minecraft) throws IOException {
-        this.minecraft = minecraft;
-        try (InputStream in = Installer.class.getResourceAsStream("/thorium-installer.properties")) {
-            this.versions.load(in);
-        }
+  private Installer(Path minecraft) throws IOException {
+    this.minecraft = minecraft;
+    try (InputStream in = Installer.class.getResourceAsStream("/thorium-installer.properties")) {
+      this.versions.load(in);
     }
+  }
 
-    /** With a folder as its argument it installs there without asking. */
-    public static void main(String[] args) throws Exception {
-        if (args.length == 1) {
-            new Installer(Paths.get(args[0])).install();
-            return;
-        }
-        try {
-            Installer installer = new Installer(minecraftFolder());
-            String question = "Add Thorium " + installer.versions.getProperty("version") + " to the Minecraft launcher?\n\n"
-                + "It gets its own entry and folder. Your other versions and worlds stay as they are.\n"
-                + "Close the Minecraft launcher first.";
-            if (JOptionPane.showConfirmDialog(null, question, TITLE, JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
-                installer.install();
-                JOptionPane.showMessageDialog(null, "Done. Open the Minecraft launcher, pick Thorium and press Play.", TITLE, JOptionPane.INFORMATION_MESSAGE);
-            }
-        } catch (IOException | RuntimeException e) {
-            JOptionPane.showMessageDialog(null, "That didn't work: " + e.getMessage(), TITLE, JOptionPane.ERROR_MESSAGE);
-        }
+  /** With a folder as its argument it installs there without asking. */
+  public static void main(String[] args) throws Exception {
+    if (args.length == 1) {
+      new Installer(Paths.get(args[0])).install();
+      return;
     }
-
-    private static Path minecraftFolder() {
-        String system = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-        Path home = Paths.get(System.getProperty("user.home"));
-        if (system.contains("mac")) {
-            return home.resolve("Library/Application Support/minecraft");
-        }
-        String appData = System.getenv("APPDATA");
-        return system.contains("win") && appData != null ? Paths.get(appData, ".minecraft") : home.resolve(".minecraft");
+    try {
+      Installer installer = new Installer(minecraftFolder());
+      String question =
+          "Add Thorium "
+              + installer.versions.getProperty("version")
+              + " to the Minecraft launcher?\n\n"
+              + "It gets its own entry and folder. Your other versions and worlds stay as they are.\n"
+              + "Close the Minecraft launcher first.";
+      if (JOptionPane.showConfirmDialog(null, question, TITLE, JOptionPane.OK_CANCEL_OPTION)
+          == JOptionPane.OK_OPTION) {
+        installer.install();
+        JOptionPane.showMessageDialog(
+            null,
+            "Done. Open the Minecraft launcher, pick Thorium and press Play.",
+            TITLE,
+            JOptionPane.INFORMATION_MESSAGE);
+      }
+    } catch (IOException | RuntimeException e) {
+      JOptionPane.showMessageDialog(
+          null, "That didn't work: " + e.getMessage(), TITLE, JOptionPane.ERROR_MESSAGE);
     }
+  }
 
-    private void install() throws IOException {
-        if (!Files.exists(this.minecraft.resolve(LISTS[0])) && !Files.exists(this.minecraft.resolve(LISTS[1]))) {
-            throw new IOException("the Minecraft launcher wasn't found. Open it once, close it, then try again.");
-        }
-        String game = this.versions.getProperty("minecraft");
-        String loader = this.versions.getProperty("loader");
-        String api = this.versions.getProperty("fabricApi");
-        Path own = this.minecraft.resolve("thorium");
-        Path mods = Files.createDirectories(own.resolve("mods"));
-
-        // Everything is fetched before anything that exists is touched.
-        Path apiJar = Files.createTempFile(own, "fabric-api", ".jar");
-        String id = "fabric-loader-" + loader + "-" + game;
-        Path version = Files.createDirectories(this.minecraft.resolve("versions").resolve(id));
-        fetch("https://meta.fabricmc.net/v2/versions/loader/" + game + "/" + loader + "/profile/json", version.resolve(id + ".json"));
-        fetch("https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/" + api + "/fabric-api-" + api + ".jar", apiJar);
-        new ZipFile(apiJar.toFile()).close(); // fails on anything but a whole jar
-
-        Path self = self();
-        removeOld(mods, self);
-        Files.move(apiJar, mods.resolve("fabric-api-" + api + ".jar"), StandardCopyOption.REPLACE_EXISTING);
-        Path target = mods.resolve("thorium-" + this.versions.getProperty("version") + ".jar");
-        if (!target.equals(self)) {
-            Files.copy(self, target, StandardCopyOption.REPLACE_EXISTING);
-        }
-        // Start with the player's own keys, video settings and servers.
-        for (String name : new String[]{"options.txt", "servers.dat"}) {
-            if (Files.exists(this.minecraft.resolve(name)) && !Files.exists(own.resolve(name))) {
-                Files.copy(this.minecraft.resolve(name), own.resolve(name));
-            }
-        }
-        for (String name : LISTS) {
-            Path list = this.minecraft.resolve(name);
-            if (Files.exists(list)) {
-                this.addEntry(list, id, own);
-            }
-        }
+  private static Path minecraftFolder() {
+    String system = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+    Path home = Paths.get(System.getProperty("user.home"));
+    if (system.contains("mac")) {
+      return home.resolve("Library/Application Support/minecraft");
     }
+    String appData = System.getenv("APPDATA");
+    return system.contains("win") && appData != null
+        ? Paths.get(appData, ".minecraft")
+        : home.resolve(".minecraft");
+  }
 
-    private void addEntry(Path list, String versionId, Path own) throws IOException {
-        String before = new String(Files.readAllBytes(list), StandardCharsets.UTF_8);
-        String now = Instant.now().toString();
-        String after = LauncherProfiles.with(before, "{\n      \"name\": \"Thorium\",\n      \"type\": \"custom\",\n      \"icon\": \"Diamond_Block\",\n"
-            + "      \"created\": " + quote(now) + ",\n      \"lastUsed\": " + quote(now) + ",\n      \"lastVersionId\": " + quote(versionId) + ",\n"
-            + "      \"gameDir\": " + quote(own.toAbsolutePath().toString()) + ",\n      \"javaArgs\": " + quote(javaArgs()) + "\n    }");
-        Files.copy(list, list.resolveSibling(list.getFileName() + ".before-thorium"), StandardCopyOption.REPLACE_EXISTING);
-        Path written = Files.createTempFile(list.getParent(), "profiles", ".json");
-        Files.write(written, after.getBytes(StandardCharsets.UTF_8));
-        Files.move(written, list, StandardCopyOption.REPLACE_EXISTING);
+  private void install() throws IOException {
+    if (!Files.exists(this.minecraft.resolve(LISTS[0]))
+        && !Files.exists(this.minecraft.resolve(LISTS[1]))) {
+      throw new IOException(
+          "the Minecraft launcher wasn't found. Open it once, close it, then try again.");
     }
+    String game = this.versions.getProperty("minecraft");
+    String loader = this.versions.getProperty("loader");
+    String api = this.versions.getProperty("fabricApi");
+    Path own = this.minecraft.resolve("thorium");
+    Path mods = Files.createDirectories(own.resolve("mods"));
 
-    private static String quote(String text) {
-        return '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+    // Everything is fetched before anything that exists is touched.
+    Path apiJar = Files.createTempFile(own, "fabric-api", ".jar");
+    String id = "fabric-loader-" + loader + "-" + game;
+    Path version = Files.createDirectories(this.minecraft.resolve("versions").resolve(id));
+    fetch(
+        "https://meta.fabricmc.net/v2/versions/loader/" + game + "/" + loader + "/profile/json",
+        version.resolve(id + ".json"));
+    fetch(
+        "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/"
+            + api
+            + "/fabric-api-"
+            + api
+            + ".jar",
+        apiJar);
+    new ZipFile(apiJar.toFile()).close(); // fails on anything but a whole jar
+
+    Path self = self();
+    removeOld(mods, self);
+    Files.move(
+        apiJar, mods.resolve("fabric-api-" + api + ".jar"), StandardCopyOption.REPLACE_EXISTING);
+    Path target = mods.resolve("thorium-" + this.versions.getProperty("version") + ".jar");
+    if (!target.equals(self)) {
+      Files.copy(self, target, StandardCopyOption.REPLACE_EXISTING);
     }
+    // Start with the player's own keys, video settings and servers.
+    for (String name : new String[] {"options.txt", "servers.dat"}) {
+      if (Files.exists(this.minecraft.resolve(name)) && !Files.exists(own.resolve(name))) {
+        Files.copy(this.minecraft.resolve(name), own.resolve(name));
+      }
+    }
+    for (String name : LISTS) {
+      Path list = this.minecraft.resolve(name);
+      if (Files.exists(list)) {
+        this.addEntry(list, id, own);
+      }
+    }
+  }
 
-    /** The settings Thorium was measured with; how much memory depends on the computer. */
-    private static String javaArgs() {
-        long memory = 8L * GIGABYTE;
-        if (ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean) {
-            memory = ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getTotalPhysicalMemorySize();
+  private void addEntry(Path list, String versionId, Path own) throws IOException {
+    String before = new String(Files.readAllBytes(list), StandardCharsets.UTF_8);
+    String now = Instant.now().toString();
+    String after =
+        LauncherProfiles.with(
+            before,
+            "{\n      \"name\": \"Thorium\",\n      \"type\": \"custom\",\n      \"icon\": \"Diamond_Block\",\n"
+                + "      \"created\": "
+                + quote(now)
+                + ",\n      \"lastUsed\": "
+                + quote(now)
+                + ",\n      \"lastVersionId\": "
+                + quote(versionId)
+                + ",\n"
+                + "      \"gameDir\": "
+                + quote(own.toAbsolutePath().toString())
+                + ",\n      \"javaArgs\": "
+                + quote(javaArgs())
+                + "\n    }");
+    Files.copy(
+        list,
+        list.resolveSibling(list.getFileName() + ".before-thorium"),
+        StandardCopyOption.REPLACE_EXISTING);
+    Path written = Files.createTempFile(list.getParent(), "profiles", ".json");
+    Files.write(written, after.getBytes(StandardCharsets.UTF_8));
+    Files.move(written, list, StandardCopyOption.REPLACE_EXISTING);
+  }
+
+  private static String quote(String text) {
+    return '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+  }
+
+  /** The settings Thorium was measured with; how much memory depends on the computer. */
+  private static String javaArgs() {
+    long memory = 8L * GIGABYTE;
+    if (ManagementFactory.getOperatingSystemMXBean()
+        instanceof com.sun.management.OperatingSystemMXBean) {
+      memory =
+          ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean())
+              .getTotalPhysicalMemorySize();
+    }
+    // Computers report a little less than what is built in.
+    long gigabytes = memory / GIGABYTE + 1L;
+    String heap =
+        gigabytes >= 16L ? "-Xmx4G -XX:+AlwaysPreTouch" : gigabytes >= 8L ? "-Xmx3G" : "-Xmx2G";
+    return heap + " -XX:+UseZGC -XX:+UseCompactObjectHeaders -XX:+UseStringDeduplication";
+  }
+
+  private static Path self() throws IOException {
+    try {
+      return Paths.get(Installer.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+    } catch (java.net.URISyntaxException e) {
+      throw new IOException("the Thorium file can't be read", e);
+    }
+  }
+
+  private static void removeOld(Path mods, Path self) throws IOException {
+    try (DirectoryStream<Path> old =
+        Files.newDirectoryStream(mods, "{thorium-,fabric-api-}*.jar")) {
+      for (Path jar : old) {
+        if (!jar.equals(self)) {
+          Files.delete(jar);
         }
-        // Computers report a little less than what is built in.
-        long gigabytes = memory / GIGABYTE + 1L;
-        String heap = gigabytes >= 16L ? "-Xmx4G -XX:+AlwaysPreTouch" : gigabytes >= 8L ? "-Xmx3G" : "-Xmx2G";
-        return heap + " -XX:+UseZGC -XX:+UseCompactObjectHeaders -XX:+UseStringDeduplication";
+      }
     }
+  }
 
-    private static Path self() throws IOException {
-        try {
-            return Paths.get(Installer.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        } catch (java.net.URISyntaxException e) {
-            throw new IOException("the Thorium file can't be read", e);
-        }
+  private static void fetch(String address, Path target) throws IOException {
+    HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+    connection.setConnectTimeout(TIMEOUT_MS);
+    connection.setReadTimeout(TIMEOUT_MS);
+    if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+      throw new IOException(
+          "a download failed ("
+              + connection.getResponseCode()
+              + " from "
+              + connection.getURL().getHost()
+              + ")");
     }
-
-    private static void removeOld(Path mods, Path self) throws IOException {
-        try (DirectoryStream<Path> old = Files.newDirectoryStream(mods, "{thorium-,fabric-api-}*.jar")) {
-            for (Path jar : old) {
-                if (!jar.equals(self)) {
-                    Files.delete(jar);
-                }
-            }
-        }
+    try (InputStream in = connection.getInputStream()) {
+      Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
     }
-
-    private static void fetch(String address, Path target) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
-        connection.setConnectTimeout(TIMEOUT_MS);
-        connection.setReadTimeout(TIMEOUT_MS);
-        if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-            throw new IOException("a download failed (" + connection.getResponseCode() + " from " + connection.getURL().getHost() + ")");
-        }
-        try (InputStream in = connection.getInputStream()) {
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-        }
-    }
+  }
 }

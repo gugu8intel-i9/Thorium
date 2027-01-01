@@ -1,209 +1,226 @@
 package dev.thorium.cull;
 
 import dev.thorium.nativebridge.NativeCore;
-import org.joml.Matrix4f;
+import java.util.Arrays;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
+/**
+ * A depth picture with smaller and smaller copies, each keeping the farthest depth, to find quickly
+ * whether a box is hidden.
+ */
 public final class DepthPyramid {
-   private static final int MAX_TEXELS_PER_AXIS = 8;
-   private static final int DILATION = 1;
-   float[] data = new float[0];
-   int[] widths = new int[0];
-   int[] heights = new int[0];
-   int[] offsets = new int[0];
-   final float[] matrix = new float[16];
-   private double originX;
-   private double originY;
-   private double originZ;
-   boolean zeroToOne = true;
-   private boolean valid;
+  private static final int FINE_TEXELS = 8;
+  private static final int COARSE_TEXELS = 2;
+  private static final int MATRIX_FLOATS = 16;
+  private Levels levels = Levels.NONE;
+  private Vec3 origin = Vec3.ZERO;
+  private boolean valid;
 
-   public void update(float[] depth, int width, int height, Matrix4f viewProjection, double originX, double originY, double originZ, boolean zeroToOne) {
-      int levelCount = 1;
-      int w = width;
+  /** All sizes after one another in {@code data}, the full one first. */
+  public static final class Levels {
+    private final float[] data;
+    private final int[] widths;
+    private final int[] heights;
+    private final int[] offsets;
+    private final float[] matrix;
+    private final boolean zeroToOne;
 
-      for (int h = height; w > 1 || h > 1; h = Math.max(1, (h + 1) / 2)) {
-         levelCount++;
-         w = Math.max(1, (w + 1) / 2);
-      }
-
-      if (this.widths.length != levelCount || this.widths[0] != width || this.heights[0] != height) {
-         this.widths = new int[levelCount];
-         this.heights = new int[levelCount];
-         this.offsets = new int[levelCount];
-         w = width;
-         int h = height;
-         int total = 0;
-
-         for (int i = 0; i < levelCount; i++) {
-            this.widths[i] = w;
-            this.heights[i] = h;
-            this.offsets[i] = total;
-            total += w * h;
-            w = Math.max(1, (w + 1) / 2);
-            h = Math.max(1, (h + 1) / 2);
-         }
-
-         this.data = new float[total];
-      }
-
-      System.arraycopy(depth, 0, this.data, 0, width * height);
-      NativeCore core = NativeCore.get();
-      if (core != null) {
-         core.pyramidBuild(this.data, this.widths, this.heights, this.offsets);
-      } else {
-         buildJava(this.data, this.widths, this.heights, this.offsets);
-      }
-
-      viewProjection.get(this.matrix);
-      this.originX = originX;
-      this.originY = originY;
-      this.originZ = originZ;
+    public Levels(
+        float[] data,
+        int[] widths,
+        int[] heights,
+        int[] offsets,
+        float[] matrix,
+        boolean zeroToOne) {
+      this.data = data;
+      this.widths = widths;
+      this.heights = heights;
+      this.offsets = offsets;
+      this.matrix = matrix;
       this.zeroToOne = zeroToOne;
-      this.valid = true;
-   }
+    }
 
-   public static void buildJava(float[] data, int[] widths, int[] heights, int[] offsets) {
-      for (int i = 1; i < widths.length; i++) {
-         int sw = widths[i - 1];
-         int sh = heights[i - 1];
-         int dw = widths[i];
-         int dh = heights[i];
-         int so = offsets[i - 1];
-         int d = offsets[i];
+    public float[] data() {
+      return this.data;
+    }
 
-         for (int y = 0; y < dh; y++) {
-            int y0 = Math.min(y * 2, sh - 1);
-            int y1 = Math.min(y * 2 + 1, sh - 1);
+    public int[] widths() {
+      return this.widths;
+    }
 
-            for (int x = 0; x < dw; x++) {
-               int x0 = Math.min(x * 2, sw - 1);
-               int x1 = Math.min(x * 2 + 1, sw - 1);
-               data[d + y * dw + x] = Math.min(
-                  Math.min(data[so + y0 * sw + x0], data[so + y0 * sw + x1]), Math.min(data[so + y1 * sw + x0], data[so + y1 * sw + x1])
-               );
-            }
-         }
+    public int[] heights() {
+      return this.heights;
+    }
+
+    public int[] offsets() {
+      return this.offsets;
+    }
+
+    public float[] matrix() {
+      return this.matrix;
+    }
+
+    public boolean zeroToOne() {
+      return this.zeroToOne;
+    }
+
+    /** Hides nothing. */
+    public static final Levels NONE =
+        new Levels(
+            new float[1], new int[1], new int[1], new int[1], new float[MATRIX_FLOATS], false);
+
+    public int dataLength() {
+      return this.count() == 0 ? 0 : this.data.length;
+    }
+
+    public int count() {
+      return this.widths[0] == 0 ? 0 : this.widths.length;
+    }
+
+    private static Levels sized(int width, int height, boolean zeroToOne) {
+      int count = 1;
+      while (width > 1 << (count - 1) || height > 1 << (count - 1)) {
+        count++;
       }
-   }
-
-   public DepthPyramid.Levels levels() {
-      return new DepthPyramid.Levels(this.data, this.widths, this.heights, this.offsets, this.matrix, this.zeroToOne);
-   }
-
-   public void invalidate() {
-      this.valid = false;
-   }
-
-   public boolean isValid() {
-      return this.valid;
-   }
-
-   public double originX() {
-      return this.originX;
-   }
-
-   public double originY() {
-      return this.originY;
-   }
-
-   public double originZ() {
-      return this.originZ;
-   }
-
-   void fillParams(double[] out, double cameraX, double cameraY, double cameraZ, double near) {
-      out[0] = this.originX;
-      out[1] = this.originY;
-      out[2] = this.originZ;
-      out[3] = cameraX;
-      out[4] = cameraY;
-      out[5] = cameraZ;
-      out[6] = near;
-   }
-
-   public boolean isOccluded(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
-      if (!this.valid) {
-         return false;
+      int[] widths = halved(width, count);
+      int[] heights = halved(height, count);
+      int[] offsets = new int[count];
+      for (int i = 1; i < count; i++) {
+        offsets[i] = offsets[i - 1] + widths[i - 1] * heights[i - 1];
       }
+      int total = offsets[count - 1] + widths[count - 1] * heights[count - 1];
+      return new Levels(
+          new float[total], widths, heights, offsets, new float[MATRIX_FLOATS], zeroToOne);
+    }
 
-      float[] m = this.matrix;
-      float x0 = (float)(minX - this.originX);
-      float y0 = (float)(minY - this.originY);
-      float z0 = (float)(minZ - this.originZ);
-      float x1 = (float)(maxX - this.originX);
-      float y1 = (float)(maxY - this.originY);
-      float z1 = (float)(maxZ - this.originZ);
-      float minNx = Float.POSITIVE_INFINITY;
-      float minNy = Float.POSITIVE_INFINITY;
-      float maxNx = Float.NEGATIVE_INFINITY;
-      float maxNy = Float.NEGATIVE_INFINITY;
-      float nearest = Float.NEGATIVE_INFINITY;
-
-      for (int i = 0; i < 8; i++) {
-         float x = (i & 1) == 0 ? x0 : x1;
-         float y = (i & 2) == 0 ? y0 : y1;
-         float z = (i & 4) == 0 ? z0 : z1;
-         float cx = m[0] * x + m[4] * y + m[8] * z + m[12];
-         float cy = m[1] * x + m[5] * y + m[9] * z + m[13];
-         float cz = m[2] * x + m[6] * y + m[10] * z + m[14];
-         float w = m[3] * x + m[7] * y + m[11] * z + m[15];
-         if (w <= 0.05F) {
-            return false;
-         }
-
-         float nx = cx / w;
-         float ny = cy / w;
-         float nz = cz / w;
-         float depth = this.zeroToOne ? nz : nz * 0.5F + 0.5F;
-         minNx = Math.min(minNx, nx);
-         maxNx = Math.max(maxNx, nx);
-         minNy = Math.min(minNy, ny);
-         maxNy = Math.max(maxNy, ny);
-         nearest = Math.max(nearest, depth);
+    private static int[] halved(int size, int count) {
+      int[] sizes = new int[count];
+      sizes[0] = size;
+      for (int i = 1; i < count; i++) {
+        sizes[i] = (sizes[i - 1] + 1) / 2;
       }
+      return sizes;
+    }
 
-      if (!(minNx < -1.0F) && !(minNy < -1.0F) && !(maxNx > 1.0F) && !(maxNy > 1.0F)) {
-         int w0 = this.widths[0];
-         int h0 = this.heights[0];
-         int px0 = Math.max(0, (int)Math.floor((minNx * 0.5F + 0.5F) * w0) - 1);
-         int py0 = Math.max(0, (int)Math.floor((minNy * 0.5F + 0.5F) * h0) - 1);
-         int px1 = Math.min(w0 - 1, (int)Math.floor((maxNx * 0.5F + 0.5F) * w0) + 1);
-         int py1 = Math.min(h0 - 1, (int)Math.floor((maxNy * 0.5F + 0.5F) * h0) + 1);
-         int fine = this.levelFor(px0, py0, px1, py1, 8);
-         int coarse = this.levelFor(px0, py0, px1, py1, 2);
-         return this.hiddenAt(coarse, px0, py0, px1, py1, nearest) ? true : coarse != fine && this.hiddenAt(fine, px0, py0, px1, py1, nearest);
+    private boolean fits(DepthPicture picture) {
+      return this.widths[0] == picture.width()
+          && this.heights[0] == picture.height()
+          && this.zeroToOne == picture.view().zeroToOne();
+    }
+  }
+
+  void update(DepthPicture picture) {
+    this.update(picture, NativeCore.get());
+  }
+
+  void update(DepthPicture picture, @Nullable NativeCore core) {
+    if (!this.levels.fits(picture)) {
+      this.levels = Levels.sized(picture.width(), picture.height(), picture.view().zeroToOne());
+    }
+    System.arraycopy(picture.depth(), 0, this.levels.data, 0, picture.width() * picture.height());
+    if (core != null) {
+      core.culling().buildPyramid(this.levels);
+    } else {
+      buildJava(this.levels);
+    }
+    picture.view().viewProjection().get(this.levels.matrix);
+    this.origin = picture.view().camera();
+    this.valid = true;
+  }
+
+  private static void buildJava(Levels levels) {
+    for (int level = 1; level < levels.widths.length; level++) {
+      int width = levels.widths[level];
+      for (int i = 0; i < width * levels.heights[level]; i++) {
+        levels.data[levels.offsets[level] + i] = farthest(levels, level - 1, i % width, i / width);
       }
+    }
+  }
 
+  /** The farthest of the up to four texels that one of the next level stands for. */
+  private static float farthest(Levels levels, int level, int x, int y) {
+    int width = levels.widths[level];
+    int x0 = Math.min(x * 2, width - 1);
+    int x1 = Math.min(x * 2 + 1, width - 1);
+    int row0 = levels.offsets[level] + Math.min(y * 2, levels.heights[level] - 1) * width;
+    int row1 = levels.offsets[level] + Math.min(y * 2 + 1, levels.heights[level] - 1) * width;
+    float[] data = levels.data;
+    return Math.min(
+        Math.min(data[row0 + x0], data[row0 + x1]), Math.min(data[row1 + x0], data[row1 + x1]));
+  }
+
+  public Levels levels() {
+    return this.levels;
+  }
+
+  void invalidate() {
+    this.valid = false;
+  }
+
+  boolean isValid() {
+    return this.valid;
+  }
+
+  Vec3 origin() {
+    return this.origin;
+  }
+
+  /** Where the picture was taken and where the camera is now, and what is too near to be hidden. */
+  double[] params(Vec3 camera, double near) {
+    return new double[] {
+      this.origin.x, this.origin.y, this.origin.z, camera.x, camera.y, camera.z, near
+    };
+  }
+
+  /** The Java version of the test in the Rust core. */
+  boolean isOccluded(AABB box) {
+    ScreenBox screen =
+        this.valid ? ScreenBox.of(box.move(this.origin.reverse()), this.levels) : null;
+    if (screen == null) {
       return false;
-   }
+    }
+    int coarse = this.levelFor(screen, COARSE_TEXELS);
+    return this.hiddenAt(coarse, screen)
+        || this.hiddenAt(this.levelFor(screen, FINE_TEXELS), screen);
+  }
 
-   private int levelFor(int px0, int py0, int px1, int py1, int maxTexels) {
-      int level = 0;
+  private int levelFor(ScreenBox box, int mostTexels) {
+    int level = 0;
+    while (level < this.levels.widths.length - 1
+        && ((box.x1() >> level) - (box.x0() >> level) >= mostTexels
+            || (box.y1() >> level) - (box.y0() >> level) >= mostTexels)) {
+      level++;
+    }
+    return level;
+  }
 
-      while (level < this.widths.length - 1 && ((px1 >> level) - (px0 >> level) >= maxTexels || (py1 >> level) - (py0 >> level) >= maxTexels)) {
-         level++;
+  private boolean hiddenAt(int level, ScreenBox box) {
+    int width = this.levels.widths[level];
+    int x1 = Math.min(box.x1() >> level, width - 1);
+    int y1 = Math.min(box.y1() >> level, this.levels.heights[level] - 1);
+    for (int y = box.y0() >> level; y <= y1; y++) {
+      int row = this.levels.offsets[level] + y * width;
+      for (int x = box.x0() >> level; x <= x1; x++) {
+        if (this.levels.data[row + x] <= box.nearest()) {
+          return false;
+        }
       }
+    }
+    return true;
+  }
 
-      return level;
-   }
-
-   private boolean hiddenAt(int level, int px0, int py0, int px1, int py1, float nearest) {
-      int base = this.offsets[level];
-      int lw = this.widths[level];
-      int lh = this.heights[level];
-      int lx1 = Math.min(px1 >> level, lw - 1);
-      int ly1 = Math.min(py1 >> level, lh - 1);
-
-      for (int y = py0 >> level; y <= ly1; y++) {
-         for (int x = px0 >> level; x <= lx1; x++) {
-            if (this.data[base + y * lw + x] <= nearest) {
-               return false;
-            }
-         }
-      }
-
-      return true;
-   }
-
-   public record Levels(float[] data, int[] widths, int[] heights, int[] offsets, float[] matrix, boolean zeroToOne) {
-   }
+  /** Forgets the smaller copies, to see whether they are made again. */
+  Levels withoutSmallCopies() {
+    float[] data = this.levels.data.clone();
+    Arrays.fill(data, this.levels.widths[0] * this.levels.heights[0], data.length, -1.0F);
+    return new Levels(
+        data,
+        this.levels.widths,
+        this.levels.heights,
+        this.levels.offsets,
+        this.levels.matrix,
+        this.levels.zeroToOne);
+  }
 }

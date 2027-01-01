@@ -2,6 +2,7 @@ package dev.thorium.cull;
 
 import dev.thorium.config.ThoriumConfig;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Leashable;
@@ -10,111 +11,120 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+/** Leaves out mobs, block entities and particles that are hidden, far off or tiny. */
 public final class Culling {
-   private static final double PARTICLE_OCCLUSION_MIN_DISTANCE_SQR = 256.0;
-   public static int statEntitiesCulled;
-   public static int statBlockEntitiesCulled;
-   public static int statParticlesCulled;
-   private static int countedEntities;
-   private static int countedBlockEntities;
-   private static int countedParticles;
+  /** Particles nearer than this cost more to test than to draw. */
+  private static final double NEAR_PARTICLES_SQR = 256.0;
 
-   private Culling() {
-   }
+  private static final double ENTITY_MARGIN = 1.0;
+  private static final double PARTICLE_RADIUS = 0.5;
+  private static Counts last = new Counts();
+  private static Counts counting = new Counts();
 
-   public static void endFrame() {
-      statEntitiesCulled = countedEntities;
-      statBlockEntitiesCulled = countedBlockEntities;
-      statParticlesCulled = countedParticles;
-      countedEntities = 0;
-      countedBlockEntities = 0;
-      countedParticles = 0;
-   }
+  private Culling() {}
 
-   static double projectedPixels(double radius, double distance, int screenHeight, double fovDegrees) {
-      return distance <= radius ? Double.MAX_VALUE : radius / distance * screenHeight / Math.tan(Math.toRadians(fovDegrees) * 0.5);
-   }
+  private static final class Counts {
+    private int entities;
+    private int blockEntities;
+    private int particles;
+  }
 
-   private static boolean isTiny(AABB box, Minecraft minecraft) {
-      int threshold = ThoriumConfig.get().entityLodPixels;
-      if (threshold <= 0) {
-         return false;
-      }
+  public static void endFrame() {
+    last = counting;
+    counting = new Counts();
+  }
 
-      Vec3 camera = minecraft.gameRenderer.mainCamera().position();
-      double radius = Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize())) * 0.5;
-      double distance = Math.sqrt(camera.distanceToSqr(box.getCenter()));
-      return projectedPixels(radius, distance, minecraft.getWindow().getHeight(), minecraft.options.fov().get()) < threshold;
-   }
+  public static int entitiesCulled() {
+    return last.entities;
+  }
 
-   public static boolean isEntityHidden(Entity entity) {
-      Minecraft minecraft = Minecraft.getInstance();
-      boolean occlusion = ThoriumConfig.get().entityOcclusion && HiZ.INSTANCE.hasData();
-      if (!occlusion && ThoriumConfig.get().entityLodPixels <= 0) {
-         return false;
-      } else if (!(entity instanceof Player)
-         && !entity.isCurrentlyGlowing()
-         && entity != minecraft.getCameraEntity()
-         && (minecraft.player == null || !entity.hasIndirectPassenger(minecraft.player) && !minecraft.player.hasIndirectPassenger(entity))) {
-         if (entity instanceof Leashable leashable && leashable.isLeashed()) {
-            return false;
-         }
+  public static int blockEntitiesCulled() {
+    return last.blockEntities;
+  }
 
-         AABB box = entity.getBoundingBox();
-         if (isTiny(box, minecraft)) {
-            countedEntities++;
-            return true;
-         } else if (occlusion && HiZ.INSTANCE.isOccluded(box.minX - 1.0, box.minY - 1.0, box.minZ - 1.0, box.maxX + 1.0, box.maxY + 1.0, box.maxZ + 1.0)) {
-            countedEntities++;
-            return true;
-         } else {
-            return false;
-         }
-      } else {
-         return false;
-      }
-   }
+  public static int particlesCulled() {
+    return last.particles;
+  }
 
-   public static boolean isBlockEntityHidden(BlockEntity blockEntity) {
-      ThoriumConfig config = ThoriumConfig.get();
-      BlockPos pos = blockEntity.getBlockPos();
-      if (config.blockEntityDistance > 0) {
-         Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
-         double maxDistance = config.blockEntityDistance;
-         if (camera.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > maxDistance * maxDistance) {
-            countedBlockEntities++;
-            return true;
-         }
-      }
+  static double projectedPixels(double radius, double distance, int height, double fovDegrees) {
+    return distance <= radius
+        ? Double.MAX_VALUE
+        : radius / distance * height / Math.tan(Math.toRadians(fovDegrees) * 0.5);
+  }
 
-      if (isTiny(new AABB(pos), Minecraft.getInstance())) {
-         countedBlockEntities++;
-         return true;
-      } else if (config.entityOcclusion
-         && HiZ.INSTANCE.hasData()
-         && HiZ.INSTANCE.isOccluded(pos.getX() - 1, pos.getY() - 1, pos.getZ() - 1, pos.getX() + 2, pos.getY() + 3, pos.getZ() + 2)) {
-         countedBlockEntities++;
-         return true;
-      } else {
-         return false;
-      }
-   }
+  private static Vec3 camera() {
+    return Minecraft.getInstance().gameRenderer.mainCamera().position();
+  }
 
-   public static boolean isParticleHidden(double x, double y, double z) {
-      ThoriumConfig config = ThoriumConfig.get();
-      Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
-      double distanceSqr = camera.distanceToSqr(x, y, z);
-      if (config.particleDistance > 0 && distanceSqr > (double)config.particleDistance * config.particleDistance) {
-         countedParticles++;
-         return true;
-      } else if (config.entityOcclusion
-         && distanceSqr > 256.0
-         && HiZ.INSTANCE.hasData()
-         && HiZ.INSTANCE.isOccluded(x - 0.5, y - 0.5, z - 0.5, x + 0.5, y + 0.5, z + 0.5)) {
-         countedParticles++;
-         return true;
-      } else {
-         return false;
-      }
-   }
+  private static boolean isTiny(AABB box) {
+    int threshold = ThoriumConfig.get().entityLodPixels;
+    if (threshold <= 0) {
+      return false;
+    }
+    Minecraft minecraft = Minecraft.getInstance();
+    double radius = Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize())) * 0.5;
+    double distance = camera().distanceTo(box.getCenter());
+    return projectedPixels(
+            radius, distance, minecraft.getWindow().getHeight(), minecraft.options.fov().get())
+        < threshold;
+  }
+
+  private static boolean isHidden(AABB box) {
+    return ThoriumConfig.get().entityOcclusion
+        && HiZ.INSTANCE.hasData()
+        && HiZ.INSTANCE.isOccluded(box);
+  }
+
+  public static boolean isEntityHidden(Entity entity) {
+    if (alwaysShown(entity)) {
+      return false;
+    }
+    AABB box = entity.getBoundingBox();
+    boolean hidden = isTiny(box) || isHidden(box.inflate(ENTITY_MARGIN));
+    if (hidden) {
+      counting.entities++;
+    }
+    return hidden;
+  }
+
+  private static boolean alwaysShown(Entity entity) {
+    Minecraft minecraft = Minecraft.getInstance();
+    LocalPlayer player = minecraft.player;
+    return entity instanceof Player
+        || entity.isCurrentlyGlowing()
+        || entity.equals(minecraft.getCameraEntity())
+        || (entity instanceof Leashable leashable && leashable.isLeashed())
+        || (player != null
+            && (entity.hasIndirectPassenger(player) || player.hasIndirectPassenger(entity)));
+  }
+
+  public static boolean isBlockEntityHidden(BlockEntity blockEntity) {
+    BlockPos pos = blockEntity.getBlockPos();
+    AABB block = new AABB(pos);
+    // One more block above: beacons, banners and chests reach out of their own.
+    boolean hidden =
+        isBeyond(ThoriumConfig.get().blockEntityDistance, Vec3.atCenterOf(pos))
+            || isTiny(block)
+            || isHidden(block.inflate(ENTITY_MARGIN).expandTowards(0.0, 1.0, 0.0));
+    if (hidden) {
+      counting.blockEntities++;
+    }
+    return hidden;
+  }
+
+  private static boolean isBeyond(int distance, Vec3 position) {
+    return distance > 0 && camera().distanceToSqr(position) > (double) distance * distance;
+  }
+
+  public static boolean isParticleHidden(double x, double y, double z) {
+    Vec3 position = new Vec3(x, y, z);
+    boolean hidden =
+        isBeyond(ThoriumConfig.get().particleDistance, position)
+            || (camera().distanceToSqr(position) > NEAR_PARTICLES_SQR
+                && isHidden(new AABB(position, position).inflate(PARTICLE_RADIUS)));
+    if (hidden) {
+      counting.particles++;
+    }
+    return hidden;
+  }
 }

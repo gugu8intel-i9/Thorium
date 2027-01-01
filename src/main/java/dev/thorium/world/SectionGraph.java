@@ -1,126 +1,110 @@
 package dev.thorium.world;
 
 import dev.thorium.mesh.BitVisGraph;
-import dev.thorium.mesh.Dir;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.SectionPos;
-import net.minecraft.world.phys.Vec3;
 import org.joml.FrustumIntersection;
-import org.joml.Matrix4f;
 
-public final class SectionGraph {
-   private final List<ThoriumSection> visible = new ArrayList<>(8192);
-   private final ArrayList<ThoriumSection> queue = new ArrayList<>(8192);
-   private final FrustumIntersection frustum = new FrustumIntersection();
-   private final Matrix4f matrix = new Matrix4f();
-   private int frame;
-   private static int visibleStamp;
+/**
+ * Finds the sections in view, near to far, by going from one to the next through the sides that can
+ * see each other.
+ */
+final class SectionGraph {
+  private static final int FIRST_SECTIONS = 8192;
+  private static int visibleStamp;
+  private final List<ThoriumSection> visible = new ArrayList<>(FIRST_SECTIONS);
+  private final FrustumIntersection frustum = new FrustumIntersection();
+  private int frame;
 
-   public static int lastStamp() {
-      return visibleStamp;
-   }
+  /** What {@link ThoriumSection#seenStamp} is for those in the latest view. */
+  static int lastStamp() {
+    return visibleStamp;
+  }
 
-   private void stampVisible() {
-      int stamp = ++visibleStamp;
-      int i = 0;
+  List<ThoriumSection> visible() {
+    return this.visible;
+  }
 
-      for (int n = this.visible.size(); i < n; i++) {
-         this.visible.get(i).seenStamp = stamp;
-      }
-   }
-
-   public List<ThoriumSection> visible() {
-      return this.visible;
-   }
-
-   public void update(SectionManager manager, Vec3 camera, Matrix4f viewProjection, int renderDistance, boolean caveCulling) {
-      this.walk(manager, camera, viewProjection, renderDistance, caveCulling);
-      this.stampVisible();
-   }
-
-   private void walk(SectionManager manager, Vec3 camera, Matrix4f viewProjection, int renderDistance, boolean caveCulling) {
-      this.frame++;
+  void update(SectionManager manager, Look look) {
+    View view = look.view();
+    ThoriumSection start = manager.sections().get(view.x(), view.y(), view.z());
+    NativeGraph nativeGraph = manager.nativeGraph();
+    if (start == null) {
+      this.listAll(manager.sections(), look);
+    } else if (nativeGraph != null && start.nativeSlot >= 0) {
       this.visible.clear();
-      this.queue.clear();
-      this.frustum.set(this.matrix.set(viewProjection), false);
-      int camX = SectionPos.blockToSectionCoord(camera.x);
-      int camY = SectionPos.blockToSectionCoord(camera.y);
-      int camZ = SectionPos.blockToSectionCoord(camera.z);
-      ThoriumSection start = manager.sections().get(camX, camY, camZ);
-      if (start == null) {
-         for (ThoriumSection section : manager.sections().all()) {
-            if (inRange(section, camX, camZ, renderDistance) && this.inFrustum(section, camera)) {
-               this.visible.add(section);
-            }
-         }
+      nativeGraph.walk(start, look, this.visible);
+    } else {
+      this.walk(start, look);
+    }
+    visibleStamp++;
+    for (ThoriumSection section : this.visible) {
+      section.seenStamp = visibleStamp;
+    }
+  }
 
-         this.visible.sort((a, b) -> Integer.compare(distance(a, camX, camY, camZ), distance(b, camX, camY, camZ)));
-      } else {
-         NativeGraph nativeGraph = manager.nativeGraph();
-         if (nativeGraph != null && start.nativeSlot >= 0) {
-            nativeGraph.walk(start, camera, camX, camY, camZ, viewProjection, renderDistance, caveCulling, this.visible);
-         } else {
-            this.walkJava(start, camera, camX, camY, camZ, viewProjection, renderDistance, caveCulling);
-         }
+  /** From above or below the world: everything in view. */
+  private void listAll(SectionMap sections, Look look) {
+    this.visible.clear();
+    this.frustum.set(look.viewProjection(), false);
+    for (ThoriumSection section : sections.all()) {
+      if (this.inView(section, look.view())) {
+        this.visible.add(section);
       }
-   }
+    }
+    this.visible.sort(Comparator.comparingInt(look.view()::distanceSqr));
+  }
 
-   void walkJava(ThoriumSection start, Vec3 camera, int camX, int camY, int camZ, Matrix4f viewProjection, int renderDistance, boolean caveCulling) {
-      this.frame++;
-      this.visible.clear();
-      this.queue.clear();
-      this.frustum.set(this.matrix.set(viewProjection), false);
-      start.visitedFrame = this.frame;
-      start.travelDirs = 0;
-      start.entryFace = -1;
-      this.queue.add(start);
+  /** The Java version of {@link NativeGraph#walk}. */
+  void walk(ThoriumSection start, Look look) {
+    this.frame++;
+    this.visible.clear();
+    this.frustum.set(look.viewProjection(), false);
+    start.visitedFrame = this.frame;
+    start.travelDirs = 0;
+    start.entryFace = -1;
+    this.visible.add(start);
+    for (int i = 0; i < this.visible.size(); i++) {
+      this.visitNeighbors(this.visible.get(i), look);
+    }
+  }
 
-      for (int head = 0; head < this.queue.size(); head++) {
-         ThoriumSection section = this.queue.get(head);
-         this.visible.add(section);
-
-         for (int out = 0; out < 6; out++) {
-            ThoriumSection next = section.neighbors[out];
-            if (next != null && next.visitedFrame != this.frame) {
-               int opposite = out ^ 1;
-               if ((section.travelDirs & 1 << opposite) == 0
-                  && (!caveCulling || section.entryFace < 0 || BitVisGraph.connected(section.visibility, section.entryFace, out))
-                  && inRange(next, camX, camZ, renderDistance)
-                  && this.inFrustum(next, camera)) {
-                  next.visitedFrame = this.frame;
-                  next.entryFace = opposite;
-                  next.travelDirs = section.travelDirs | 1 << out;
-                  this.queue.add(next);
-               }
-            }
-         }
+  private void visitNeighbors(ThoriumSection section, Look look) {
+    for (int out = 0; out < section.neighbors.length; out++) {
+      ThoriumSection next = section.neighbors[out];
+      if (next != null
+          && next.visitedFrame != this.frame
+          && leads(section, out, look.caveCulling())
+          && this.inView(next, look.view())) {
+        next.visitedFrame = this.frame;
+        next.entryFace = out ^ 1;
+        next.travelDirs = section.travelDirs | 1 << out;
+        this.visible.add(next);
       }
-   }
+    }
+  }
 
-   private static boolean inRange(ThoriumSection section, int camX, int camZ, int renderDistance) {
-      int dx = section.x - camX;
-      int dz = section.z - camZ;
-      return dx * dx + dz * dz <= (renderDistance + 1) * (renderDistance + 1);
-   }
+  /** Never back the way it came, and only through sides that can see each other. */
+  private static boolean leads(ThoriumSection section, int out, boolean caveCulling) {
+    return (section.travelDirs & 1 << (out ^ 1)) == 0
+        && (!caveCulling
+            || section.entryFace < 0
+            || BitVisGraph.connected(section.visibility, section.entryFace, out));
+  }
 
-   private static int distance(ThoriumSection s, int x, int y, int z) {
-      int dx = s.x - x;
-      int dy = s.y - y;
-      int dz = s.z - z;
-      return dx * dx + dy * dy + dz * dz;
-   }
-
-   private boolean inFrustum(ThoriumSection section, Vec3 camera) {
-      float minX = (float)(section.minBlockX() - camera.x);
-      float minY = (float)(section.minBlockY() - camera.y);
-      float minZ = (float)(section.minBlockZ() - camera.z);
-      return this.frustum.testAab(minX, minY, minZ, minX + 16.0F, minY + 16.0F, minZ + 16.0F);
-   }
-
-   static {
-      if (Dir.OPPOSITE[1] != 0) {
-         throw new IllegalStateException("Direction order changed");
-      }
-   }
+  private boolean inView(ThoriumSection section, View view) {
+    int dx = section.x - view.x();
+    int dz = section.z - view.z();
+    int reach = view.distance() + 1;
+    if (dx * dx + dz * dz > reach * reach) {
+      return false;
+    }
+    float x = (float) (section.minBlockX() - view.camera().x);
+    float y = (float) (section.minBlockY() - view.camera().y);
+    float z = (float) (section.minBlockZ() - view.camera().z);
+    float size = SectionPos.SECTION_SIZE;
+    return this.frustum.testAab(x, y, z, x + size, y + size, z + size);
+  }
 }

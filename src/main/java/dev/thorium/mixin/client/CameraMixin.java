@@ -8,9 +8,9 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Camera.class)
 public class CameraMixin {
-   @ModifyReturnValue(method = "calculateFov", at = @At("RETURN"))
-   private float thoriumZoom(float fov) {
-      float zoom = ZoomState.update();
-      return zoom == 1.0F ? fov : fov / zoom;
-   }
+  @ModifyReturnValue(method = "calculateFov", at = @At("RETURN"))
+  private float thoriumZoom(float fov) {
+    float zoom = ZoomState.update();
+    return zoom == 1.0F ? fov : fov / zoom;
+  }
 }

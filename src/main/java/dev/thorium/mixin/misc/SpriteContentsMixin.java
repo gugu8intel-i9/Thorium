@@ -10,23 +10,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(SpriteContents.class)
 public class SpriteContentsMixin implements SpriteAnimation.Seen {
-   @Unique
-   private int thoriumSeen;
+  @Unique private int thoriumSeen;
 
-   @Inject(method = "createAnimationState", at = @At("RETURN"))
-   private void thoriumOwn(CallbackInfoReturnable<SpriteContents.AnimationState> cir) {
-      if (cir.getReturnValue() != null) {
-         ((SpriteAnimation.Owned)cir.getReturnValue()).thoriumSetSprite((SpriteContents)(Object)this);
-      }
-   }
+  @Inject(method = "createAnimationState", at = @At("RETURN"))
+  private void thoriumOwn(CallbackInfoReturnable<SpriteContents.AnimationState> cir) {
+    if (cir.getReturnValue() != null) {
+      ((SpriteAnimation.Owned) cir.getReturnValue())
+          .thoriumSetSprite((SpriteContents) (Object) this);
+    }
+  }
 
-   @Override
-   public int thoriumLastSeen() {
-      return this.thoriumSeen;
-   }
+  @Override
+  public int thoriumLastSeen() {
+    return this.thoriumSeen;
+  }
 
-   @Override
-   public void thoriumSee(int frame) {
-      this.thoriumSeen = frame;
-   }
+  @Override
+  public void thoriumSee(int frame) {
+    this.thoriumSeen = frame;
+  }
 }

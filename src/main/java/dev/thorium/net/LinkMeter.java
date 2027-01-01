@@ -6,19 +6,19 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class LinkMeter {
-   public static final AtomicLong BYTES = new AtomicLong();
-   public static final AtomicLong CHUNKS = new AtomicLong();
+  public static final AtomicLong BYTES = new AtomicLong();
+  public static final AtomicLong CHUNKS = new AtomicLong();
 
-   private LinkMeter() {
-   }
+  private LinkMeter() {}
 
-   public static final class Handler extends ChannelInboundHandlerAdapter {
-      public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
-         if (msg instanceof ByteBuf buf) {
-            LinkMeter.BYTES.addAndGet(buf.readableBytes());
-         }
-
-         ctx.fireChannelRead(msg);
+  public static final class Handler extends ChannelInboundHandlerAdapter {
+    @Override
+    public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+      if (msg instanceof ByteBuf buf) {
+        LinkMeter.BYTES.addAndGet(buf.readableBytes());
       }
-   }
+
+      ctx.fireChannelRead(msg);
+    }
+  }
 }

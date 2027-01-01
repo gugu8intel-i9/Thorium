@@ -7,12 +7,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 public final class SodiumOptions implements ConfigEntryPoint {
-   public void registerConfigLate(ConfigBuilder builder) {
-      builder.registerOwnModOptions()
-         .addPage(
-            builder.createExternalPage()
-               .setName(Component.translatable("thorium.options.title"))
-               .setScreenConsumer(parent -> Minecraft.getInstance().gui.setScreen(new ThoriumOptionsScreen(parent, Minecraft.getInstance().options)))
-         );
-   }
+  @Override
+  public void registerConfigLate(ConfigBuilder builder) {
+    builder
+        .registerOwnModOptions()
+        .addPage(
+            builder
+                .createExternalPage()
+                .setName(Component.translatable("thorium.options.title"))
+                .setScreenConsumer(parent ->
+                    Minecraft.getInstance()
+                        .gui
+                        .setScreen(
+                            new ThoriumOptionsScreen(parent, Minecraft.getInstance().options))));
+  }
 }

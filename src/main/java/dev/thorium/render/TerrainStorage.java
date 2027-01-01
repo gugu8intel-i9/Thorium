@@ -1,597 +1,303 @@
 package dev.thorium.render;
 
 import dev.thorium.Thorium;
-import dev.thorium.config.ThoriumConfig;
-import dev.thorium.gpu.Gpu;
 import dev.thorium.mesh.MaterialRegistry;
+import dev.thorium.mesh.QuadFormat;
 import dev.thorium.mesh.SpriteRegistry;
 import dev.thorium.mesh.ThoriumMesh;
-import dev.thorium.world.TranslucentSorter;
 import dev.thorium.world.ThoriumSection;
+import dev.thorium.world.TranslucentSorter;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.stream.IntStream;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.system.MemoryUtil;
 
+/**
+ * Keeps every built section in memory, and as many as fit on the graphics card. Sections out of
+ * view make room when it is full, and come back from memory when they are seen again.
+ */
 public final class TerrainStorage {
-   public static final int GRID_SOLID = 0;
-   public static final int GRID_CUTOUT = 1;
-   public static final int FREE_SOLID = 2;
-   public static final int FREE_CUTOUT = 3;
-   public static final int TRANSLUCENT = 4;
-   public static final int KINDS = 5;
-   public static final int PAGE_BYTES = 4096;
-   private static final int RGBA32F = 34836;
-   private static final int RGBA32UI = 36208;
-   private static final int RGBA32I = 36226;
-   public final GpuArena[] quads = new GpuArena[5];
-   public final GpuArena[] pages = new GpuArena[5];
-   public final GpuArena indices = new GpuArena("Thorium index arena", 4, 1048576L, 0);
-   public final GpuArena materials = new GpuArena("Thorium material table", 32, 4096L, 34836);
-   private final IntArrayList freeSlots = new IntArrayList();
-   private int nextSlot;
-   private int materialsUploaded;
-   @Nullable
-   public GpuArena[] vertices;
-   private float[] cpuMaterials = new float[0];
-   private MaterialRegistry lastRegistry;
-   private SpriteRegistry lastSprites;
-   private final long budgetBytes = detectBudget();
-   private final ReferenceOpenHashSet<ThoriumSection> resident = new ReferenceOpenHashSet<>();
-   private int frame;
-   private double camX;
-   private double camY;
-   private double camZ;
-   private long ramBytes;
-   private int evictedCount;
-   private boolean fullWarned;
-   public long evictedTotal;
-   public long restoredTotal;
-   private static final long GROW_BYTES_PER_FRAME = 8L << 20;
-   private static final String[] KIND_NAMES = new String[]{"grid solid", "grid cutout", "free solid", "free cutout", "translucent"};
+  private static final long RESTORE_BYTES_PER_FRAME = 16L << 20;
+  private static final long FIRST_INDICES = 1L << 20;
 
-   public TerrainStorage() {
-      for (int k = 0; k < 5; k++) {
-         long initial = k == 0 ? 524288L : 131072L;
-         this.quads[k] = new GpuArena("Thorium " + KIND_NAMES[k] + " quads", unitBytes(k), initial, 36208);
-         this.pages[k] = new GpuArena("Thorium " + KIND_NAMES[k] + " pages", 16, initial / pageUnits(k), 36226);
-         this.quads[k].keepCleared(k <= 1 ? 134217728 : 0);
+  /** The two triangles of a quad. */
+  private static final int[] QUAD_INDICES = {0, 1, 2, 0, 2, 3};
+
+  private static final int CORNERS = 4;
+  private final long budget = VideoMemory.budget();
+  private final MaterialTable materials = new MaterialTable();
+  private final TerrainArenas arenas;
+  private final GpuArena indices =
+      new GpuArena("Thorium index arena", Integer.BYTES, FIRST_INDICES, 0);
+  private final Residency residency = new Residency();
+  private final IntArrayList freeSlots = new IntArrayList();
+  private int nextSlot;
+  private long ramBytes;
+  private int evictedCount;
+  private long evictedTotal;
+  private long restoredTotal;
+  private boolean fullWarned;
+
+  TerrainStorage(boolean plainVertices) {
+    this.arenas = new TerrainArenas(this.materials, this.budget, plainVertices);
+  }
+
+  MaterialTable materials() {
+    return this.materials;
+  }
+
+  TerrainArenas arenas() {
+    return this.arenas;
+  }
+
+  int indexBuffer() {
+    return this.indices.buffer();
+  }
+
+  int slotCapacity() {
+    return this.nextSlot;
+  }
+
+  public long usedBytes() {
+    return this.arenas.usedBytes();
+  }
+
+  public long budgetBytes() {
+    return this.budget;
+  }
+
+  public long ramBytes() {
+    return this.ramBytes;
+  }
+
+  /** How many sections are only in memory now, and how often any went there and came back. */
+  public int evictedCount() {
+    return this.evictedCount;
+  }
+
+  public long evictedTotal() {
+    return this.evictedTotal;
+  }
+
+  public long restoredTotal() {
+    return this.restoredTotal;
+  }
+
+  public void useMaterials(MaterialRegistry registry, SpriteRegistry sprites) {
+    this.materials.use(registry, sprites);
+  }
+
+  /** Puts a new mesh in place of the section's old one. */
+  public void upload(ThoriumSection section, ThoriumMesh mesh, long fadeStart) {
+    this.release(section);
+    if (mesh.isEmpty()) {
+      return;
+    }
+    section.fadeStart = fadeStart;
+    section.translucentCentroids = mesh.translucentCentroids;
+    for (int layer = 0; layer < mesh.free.length; layer++) {
+      section.freeQuads[layer] = mesh.freeQuads(layer);
+    }
+    this.copyToMemory(section, mesh);
+    this.evictedCount++;
+    int quads = section.freeQuads[ThoriumMesh.TRANSLUCENT];
+    if (quads == 0) {
+      this.place(section, null);
+      return;
+    }
+    int[] order =
+        mesh.translucentOrder != null ? mesh.translucentOrder : IntStream.range(0, quads).toArray();
+    if (this.place(section, order)) {
+      section.sortX = mesh.sortX;
+      section.sortY = mesh.sortY;
+      section.sortZ = mesh.sortZ;
+    }
+  }
+
+  private void copyToMemory(ThoriumSection section, ThoriumMesh mesh) {
+    long total = 0L;
+    for (int kind = 0; kind < Kind.COUNT; kind++) {
+      long used = Kind.data(mesh, kind).length * (long) Integer.BYTES / Kind.unitBytes(kind);
+      section.kindDataUnits[kind] = used;
+      section.kindUnits[kind] = this.arenas.roundUp(kind, used);
+      section.ramOffset[kind] = total;
+      total += section.kindUnits[kind] * Kind.unitBytes(kind);
+    }
+    ByteBuffer copy = MemoryUtil.memCalloc(Math.toIntExact(total));
+    for (int kind = 0; kind < Kind.COUNT; kind++) {
+      int size = (int) (section.kindUnits[kind] * Kind.unitBytes(kind));
+      IntBuffer ints =
+          copy.slice((int) section.ramOffset[kind], size).order(copy.order()).asIntBuffer();
+      ints.put(Kind.data(mesh, kind));
+      if (Kind.isGrid(kind)) {
+        for (int i = ints.position(); i < ints.capacity(); i += ThoriumMesh.GRID_INTS) {
+          ints.put(i, QuadFormat.GRID_SKIP);
+        }
       }
-   }
+    }
+    section.ramCopy = copy;
+    section.ramBytes = total;
+    this.ramBytes += total;
+  }
 
-   public static int unitBytes(int kind) {
-      return kind <= 1 ? 16 : 32;
-   }
-
-   public static int pageUnits(int kind) {
-      return 4096 / unitBytes(kind);
-   }
-
-   public void enableVertexMirror() {
-      if (this.vertices == null) {
-         this.vertices = new GpuArena[5];
-
-         for (int k = 0; k < 5; k++) {
-            long units = this.firstUnits(k);
-            this.quads[k].close();
-            this.pages[k].close();
-            this.quads[k] = new GpuArena("Thorium " + KIND_NAMES[k] + " quads", unitBytes(k), units, 0, true);
-            this.pages[k] = new GpuArena("Thorium " + KIND_NAMES[k] + " pages", 16, units / pageUnits(k), 0, true);
-            this.vertices[k] = new GpuArena("Thorium " + KIND_NAMES[k] + " vertices", VertexMirror.mirrorUnitBytes(k), this.quads[k].capacityUnits(), 0);
-         }
-      }
-   }
-
-   /** Room for a hilly world at the current view distance: reserving a bigger buffer later would hold up a frame. */
-   private long firstUnits(int kind) {
-      long units = this.quads[kind].capacityUnits();
-      long perColumn = kind == 0 ? 3400L : kind == 3 ? 1000L : 0L;
-      if (perColumn == 0L) {
-         return units;
-      }
-
-      long across = 2L * net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() + 1L;
-      long budgetShare = this.budgetBytes * (kind == 0 ? 6L : 1L) / 10L / VertexMirror.mirrorUnitBytes(kind);
-      return Math.max(units, Math.min(Math.min(across * across * perColumn, 1500000L), budgetShare));
-   }
-
-   public long usedBytes() {
-      long total = 0L;
-
-      for (int k = 0; k < 5; k++) {
-         total += this.quads[k].usedBytes() * this.bytesPerQuadByte(k) / unitBytes(k);
-      }
-
-      return total;
-   }
-
-   /** Free cutout quads used to share the grid cutout arena on tier C; they have their own draw again (culling on). */
-   public boolean cutoutTogether() {
-      return false;
-   }
-
-   /** The arena a kind's data lives in. */
-   private int home(int kind) {
-      return this.cutoutTogether() && kind == 3 ? 1 : kind;
-   }
-
-   /** A kind's units counted in its home arena's units (two free halves make one grid quad). */
-   private long homeUnits(int kind, long units) {
-      return this.cutoutTogether() && kind == 3 ? units / 2L : units;
-   }
-
-   private long bytesPerQuadByte(int kind) {
-      return this.vertices != null ? VertexMirror.mirrorUnitBytes(kind) : unitBytes(kind);
-   }
-
-   private static int[] kindData(ThoriumMesh mesh, int kind) {
-      return switch (kind) {
-         case 0 -> mesh.grid[0];
-         case 1 -> mesh.grid[1];
-         case 2 -> mesh.free[0];
-         case 3 -> mesh.free[1];
-         default -> mesh.free[2];
-      };
-   }
-
-   public boolean upload(ThoriumSection section, ThoriumMesh mesh, long fadeStart) {
-      this.release(section);
-      if (mesh.isEmpty()) {
-         return true;
-      }
-
-      long totalBytes = 0L;
-
-      for (int kind = 0; kind < 5; kind++) {
-         int[] data = kindData(mesh, kind);
-         int intsPerUnit = unitBytes(kind) / 4;
-         // Whole pages only matter where the shader looks the section up by page; plain vertices carry it themselves.
-         int pageUnits = this.vertices != null ? 8 : pageUnits(kind);
-         long dataUnits = data.length / intsPerUnit;
-         long units = (dataUnits + pageUnits - 1L) / pageUnits * pageUnits;
-         section.kindDataUnits[kind] = dataUnits;
-         section.kindUnits[kind] = units;
-         section.ramOffset[kind] = totalBytes;
-         totalBytes += units * unitBytes(kind);
-      }
-
-      ByteBuffer ram = MemoryUtil.memCalloc((int)totalBytes);
-
-      for (int kind = 0; kind < 5; kind++) {
-         int[] data = kindData(mesh, kind);
-         if (data.length != 0) {
-            int base = (int)section.ramOffset[kind];
-            ram.position(base);
-            ram.asIntBuffer().put(data);
-            if (kind <= 1) {
-               int bytes = (int)(section.kindUnits[kind] * unitBytes(kind));
-
-               for (int o = data.length * 4; o < bytes; o += 16) {
-                  ram.putInt(base + o, 134217728);
-               }
-            }
-         }
-      }
-
-      ram.clear();
-      section.ramCopy = ram;
-      section.vramBytes = totalBytes;
-      this.ramBytes += totalBytes;
-      section.fadeStart = fadeStart;
-
-      for (int l = 0; l < 3; l++) {
-         section.freeQuads[l] = mesh.freeQuads(l);
-      }
-
-      for (int l = 0; l < 2; l++) {
-         System.arraycopy(mesh.gridDirCounts[l], 0, section.gridDirCounts[l], 0, 6);
-      }
-
-      section.translucentCentroids = mesh.translucentCentroids;
-      this.evictedCount++;
-      int[] order = section.freeQuads[2] > 0 ? (mesh.translucentOrder != null ? mesh.translucentOrder : identity(section.freeQuads[2])) : null;
-      if (!this.place(section, order)) {
-         return false;
-      }
-
-      if (order != null) {
-         section.sortX = mesh.sortX;
-         section.sortY = mesh.sortY;
-         section.sortZ = mesh.sortZ;
-      }
-
-      return true;
-   }
-
-   public boolean restore(ThoriumSection section, double camX, double camY, double camZ) {
+  /** Notes what is in view, and brings back from memory what is missing, a little each frame. */
+  public void beginFrame(Collection<ThoriumSection> visible, Vec3 camera) {
+    this.materials.sync();
+    this.residency.beginFrame(visible, camera);
+    this.arenas.growAhead();
+    if (this.evictedCount == 0) {
+      return;
+    }
+    long left = RESTORE_BYTES_PER_FRAME;
+    for (ThoriumSection section : visible) {
       if (section.ramCopy != null && section.slot < 0) {
-         int[] order = null;
-         if (section.freeQuads[2] > 0) {
-            order = TranslucentSorter.sort(
-               section.translucentCentroids,
-               section.freeQuads[2],
-               section,
-               new Vec3(camX, camY, camZ)
-            );
-         }
-
-         if (!this.place(section, order)) {
-            return false;
-         }
-
-         this.restoredTotal++;
-         if (order != null) {
-            section.sortX = camX;
-            section.sortY = camY;
-            section.sortZ = camZ;
-         }
-
-         return true;
+        left -= section.ramBytes;
+        if (!this.restore(section, camera) || left <= 0L) {
+          return;
+        }
       }
+    }
+  }
 
-      return true;
-   }
+  private boolean restore(ThoriumSection section, Vec3 camera) {
+    int quads = section.freeQuads[ThoriumMesh.TRANSLUCENT];
+    int[] order =
+        quads > 0
+            ? TranslucentSorter.sort(section.translucentCentroids, quads, section, camera)
+            : null;
+    if (!this.place(section, order)) {
+      return false;
+    }
+    this.restoredTotal++;
+    if (order != null) {
+      section.sortX = camera.x;
+      section.sortY = camera.y;
+      section.sortZ = camera.z;
+    }
+    return true;
+  }
 
-   private long capUnits(int kind) {
-      long others = 0L;
-
-      for (int k = 0; k < 5; k++) {
-         if (k != kind) {
-            long units = this.quads[k].capacityUnits();
-            others += (this.vertices != null ? Math.max(units, this.vertices[k].plannedUnits()) : units) * this.bytesPerQuadByte(k);
-         }
+  /** Copies a section from memory to the graphics card, if there is or can be made room. */
+  private boolean place(ThoriumSection section, int[] order) {
+    for (int kind = 0; kind < Kind.COUNT; kind++) {
+      if (section.kindUnits[kind] != 0L) {
+        section.kindOffset[kind] = this.makeRoom(kind, section.kindUnits[kind]);
+        if (section.kindOffset[kind] < 0L) {
+          this.undo(section, kind);
+          return false;
+        }
       }
-
-      return Math.max(0L, this.budgetBytes - others) / this.bytesPerQuadByte(kind);
-   }
-
-   private boolean place(ThoriumSection section, int[] order) {
-      long[] offsets = new long[5];
-      Arrays.fill(offsets, -1L);
-
-      for (int kind = 0; kind < 5; kind++) {
-         long units = section.kindUnits[kind];
-         if (units != 0L) {
-            int home = this.home(kind);
-            long homeUnits = this.homeUnits(kind, units);
-            long offset = this.quads[home].allocate(homeUnits, this.capUnits(home));
-
-            while (offset < 0L && this.evictFor(kind, homeUnits * this.bytesPerQuadByte(home))) {
-               offset = this.quads[home].allocate(homeUnits, this.capUnits(home));
-            }
-
-            if (offset < 0L) {
-               for (int k = 0; k < kind; k++) {
-                  if (offsets[k] >= 0L) {
-                     this.quads[this.home(k)].free(offsets[k], this.homeUnits(k, section.kindUnits[k]));
-                  }
-               }
-
-               if (!this.fullWarned) {
-                  this.fullWarned = true;
-                  Thorium.LOGGER
-                     .warn(
-                        "Thorium VRAM budget ({} MB) is too small for what is on screen; lower the render distance or raise \"vramBudgetMB\"",
-                        this.budgetBytes >> 20
-                     );
-               }
-
-               return false;
-            }
-
-            offsets[kind] = offset;
-         }
+    }
+    for (int kind = 0; kind < Kind.COUNT; kind++) {
+      if (section.kindOffset[kind] >= 0L) {
+        this.arenas.upload(section, kind);
       }
+    }
+    section.slot =
+        this.freeSlots.isEmpty()
+            ? this.nextSlot++
+            : this.freeSlots.removeInt(this.freeSlots.size() - 1);
+    if (order != null) {
+      this.uploadIndices(section, order);
+    }
+    this.residency.add(section);
+    this.evictedCount--;
+    return true;
+  }
 
-      section.slot = this.freeSlots.isEmpty() ? this.nextSlot++ : this.freeSlots.removeInt(this.freeSlots.size() - 1);
+  private long makeRoom(int kind, long units) {
+    long offset = this.arenas.allocate(kind, units);
+    while (offset < 0L && this.evictFor(kind, units * this.arenas.gpuUnitBytes(kind))) {
+      offset = this.arenas.allocate(kind, units);
+    }
+    return offset;
+  }
 
-      for (int kindx = 0; kindx < 5; kindx++) {
-         section.kindOffset[kindx] = offsets[kindx];
-         if (offsets[kindx] >= 0L) {
-            ByteBuffer slice = section.ramCopy.slice((int)section.ramOffset[kindx], (int)(section.kindUnits[kindx] * unitBytes(kindx)));
-            if (this.vertices == null) {
-               this.quads[kindx].upload(offsets[kindx] * unitBytes(kindx), slice);
-            } else {
-               this.uploadVertices(kindx, offsets[kindx], section.kindDataUnits[kindx], slice.order(ByteOrder.nativeOrder()), section);
-            }
-
-            if (this.vertices == null) {
-               this.writePages(kindx, offsets[kindx], section.kindUnits[kindx], section, false);
-            }
-         }
+  private void undo(ThoriumSection section, int failedKind) {
+    for (int kind = 0; kind < failedKind; kind++) {
+      if (section.kindOffset[kind] >= 0L) {
+        this.arenas.free(kind, section.kindOffset[kind], section.kindUnits[kind]);
+        section.kindOffset[kind] = -1L;
       }
+    }
+    if (!this.fullWarned) {
+      this.fullWarned = true;
+      Thorium.LOGGER.warn(
+          "Thorium VRAM budget ({} MB) is too small for what is on screen; lower the render distance or raise \"vramBudgetMB\"",
+          this.budget >> 20);
+    }
+  }
 
-      section.gridOffset[0] = section.kindOffset[0];
-      section.gridOffset[1] = section.kindOffset[1];
-      section.freeOffset[0] = section.kindOffset[2];
-      section.freeOffset[1] = section.kindOffset[3];
-      section.freeOffset[2] = section.kindOffset[4];
-      if (order != null) {
-         this.uploadIndices(section, order);
+  private boolean evictFor(int kind, long bytes) {
+    long overfull = this.usedBytes() + bytes - this.budget * 9L / 10L;
+    List<ThoriumSection> victims = this.residency.victims(kind, Math.max(bytes, overfull));
+    for (ThoriumSection victim : victims) {
+      this.removeFromGpu(victim);
+      this.evictedCount++;
+      this.evictedTotal++;
+    }
+    return !victims.isEmpty();
+  }
+
+  private void removeFromGpu(ThoriumSection section) {
+    for (int kind = 0; kind < Kind.COUNT; kind++) {
+      if (section.kindOffset[kind] >= 0L) {
+        this.arenas.writePages(section, kind, false);
+        this.arenas.free(kind, section.kindOffset[kind], section.kindUnits[kind]);
+        section.kindOffset[kind] = -1L;
       }
+    }
+    this.freeIndices(section);
+    if (section.slot >= 0) {
+      this.freeSlots.add(section.slot);
+      section.slot = -1;
+    }
+    this.residency.remove(section);
+  }
 
-      this.resident.add(section);
-      this.evictedCount--;
-      return true;
-   }
-
-   private boolean evictFor(int kind, long bytes) {
-      ThoriumSection[] candidates = new ThoriumSection[this.resident.size()];
-      double[] distances = new double[candidates.length];
-      long[] sizes = new long[candidates.length];
-      int n = 0;
-      for (ThoriumSection s : this.resident) {
-         if (s.residencyFrame != this.frame && s.kindUnits[kind] != 0L) {
-            double dx = s.minBlockX() + 8 - this.camX;
-            double dy = s.minBlockY() + 8 - this.camY;
-            double dz = s.minBlockZ() + 8 - this.camZ;
-            candidates[n] = s;
-            distances[n] = dx * dx + dy * dy + dz * dz;
-            sizes[n] = s.vramBytes;
-            n++;
-         }
-      }
-
-      long targetx = Math.max(bytes, this.usedBytes() + bytes - this.budgetBytes * 9L / 10L);
-      int[] victims = Residency.pickVictims(distances, sizes, n, targetx);
-
-      for (int i : victims) {
-         this.evict(candidates[i]);
-      }
-
-      return victims.length > 0;
-   }
-
-   public void evict(ThoriumSection section) {
-      if (section.slot >= 0) {
-         this.freeGpu(section);
-         this.evictedCount++;
-         this.evictedTotal++;
-      }
-   }
-
-   private void freeGpu(ThoriumSection section) {
-      for (int kind = 0; kind < 5; kind++) {
-         if (section.kindOffset[kind] >= 0L) {
-            int home = this.home(kind);
-            long homeUnits = this.homeUnits(kind, section.kindUnits[kind]);
-            if (this.vertices == null) {
-               this.writePages(kind, section.kindOffset[kind], section.kindUnits[kind], section, true);
-            }
-
-            this.quads[home].free(section.kindOffset[kind], homeUnits);
-            section.kindOffset[kind] = -1L;
-         }
-      }
-
-      if (section.indexOffset >= 0L) {
-         this.indices.free(section.indexOffset, section.indexCount);
-         section.indexOffset = -1L;
-         section.indexCount = 0;
-      }
-
-      if (section.slot >= 0) {
-         this.freeSlots.add(section.slot);
-         section.slot = -1;
-      }
-
-      this.resident.remove(section);
-   }
-
-   public void beginFrame(List<ThoriumSection> visible, double camX, double camY, double camZ) {
-      this.frame++;
-      this.camX = camX;
-      this.camY = camY;
-      this.camZ = camZ;
-
-      for (ThoriumSection s : visible) {
-         s.residencyFrame = this.frame;
-      }
-
-      if (this.vertices != null) {
-         for (int k = 0; k < 5; k++) {
-            this.vertices[k].growAhead(this.quads[k].usedUnits(), this.capUnits(k), GROW_BYTES_PER_FRAME);
-            this.quads[k].ensureCapacityExact(this.vertices[k].capacityUnits());
-         }
-      }
-   }
-
-   private static int[] identity(int n) {
-      int[] order = new int[n];
-      int i = 0;
-
-      while (i < n) {
-         order[i] = i++;
-      }
-
-      return order;
-   }
-
-   private void uploadVertices(int kind, long offset, long units, ByteBuffer slice, ThoriumSection section) {
-      int home = this.home(kind);
-      GpuArena mirror = this.vertices[home];
-      mirror.ensureCapacityExact(this.quads[home].capacityUnits());
-      if (kind <= 1 && this.lastRegistry != null && this.lastRegistry.count() > this.materialsUploaded) {
-         this.syncMaterials(this.lastRegistry, this.lastSprites);
-      }
-
-      int[] origin = new int[]{section.minBlockX(), section.minBlockY(), section.minBlockZ(), (int)section.fadeStart};
-      // Converted as its own kind, placed by its home arena's layout.
-      mirror.uploadVertices(offset * VertexMirror.mirrorUnitBytes(home), kind, slice, units, origin, this.cpuMaterials);
-   }
-
-   private void writePages(int kind, long offset, long units, ThoriumSection section, boolean clear) {
-      int first = (int)(offset / pageUnits(kind));
-      int count = (int)(units / pageUnits(kind));
-      this.pages[kind].ensureCapacity(this.quads[kind].capacityBytes() / 4096L);
-      int[] entries = new int[count * 4];
-
-      for (int i = 0; i < count; i++) {
-         entries[i * 4] = clear ? 0 : section.minBlockX();
-         entries[i * 4 + 1] = clear ? 0 : section.minBlockY();
-         entries[i * 4 + 2] = clear ? 0 : section.minBlockZ();
-         entries[i * 4 + 3] = clear ? 0 : (int)section.fadeStart;
-      }
-
-      this.pages[kind].upload(first, entries, entries.length);
-   }
-
-   public void uploadIndices(ThoriumSection section, int[] order) {
-      int[] data = new int[order.length * 6];
-
-      for (int i = 0; i < order.length; i++) {
-         int v = order[i] * 4;
-         int o = i * 6;
-         data[o] = v;
-         data[o + 1] = v + 1;
-         data[o + 2] = v + 2;
-         data[o + 3] = v;
-         data[o + 4] = v + 2;
-         data[o + 5] = v + 3;
-      }
-
-      long offset = data.length == 0 ? -1L : this.indices.allocate(data.length);
-      if (section.indexOffset >= 0L) {
-         this.indices.free(section.indexOffset, section.indexCount);
-      }
-
+  private void freeIndices(ThoriumSection section) {
+    if (section.indexOffset >= 0L) {
+      this.indices.free(section.indexOffset, section.indexCount);
       section.indexOffset = -1L;
       section.indexCount = 0;
-      if (offset >= 0L) {
-         this.indices.upload(offset, data, data.length);
-         section.indexOffset = offset;
-         section.indexCount = data.length;
+    }
+  }
+
+  /** Sets the order in which a section's see-through faces are drawn. */
+  public void uploadIndices(ThoriumSection section, int[] order) {
+    int[] data = new int[order.length * QUAD_INDICES.length];
+    for (int i = 0; i < data.length; i++) {
+      data[i] = order[i / QUAD_INDICES.length] * CORNERS + QUAD_INDICES[i % QUAD_INDICES.length];
+    }
+    long offset = data.length == 0 ? -1L : this.indices.allocate(data.length, Long.MAX_VALUE);
+    this.freeIndices(section);
+    if (offset >= 0L) {
+      this.indices.upload(offset, data);
+      section.indexOffset = offset;
+      section.indexCount = data.length;
+    }
+  }
+
+  /** Forgets a section's mesh, on the graphics card and in memory. */
+  public void release(ThoriumSection section) {
+    if (section.ramCopy != null) {
+      if (section.slot < 0) {
+        this.evictedCount--;
       }
-   }
-
-   public void release(ThoriumSection section) {
-      boolean wasEvicted = section.ramCopy != null && section.slot < 0;
-      this.freeGpu(section);
-      if (section.ramCopy != null) {
-         MemoryUtil.memFree(section.ramCopy);
-         section.ramCopy = null;
-         this.ramBytes = this.ramBytes - section.vramBytes;
-         if (wasEvicted) {
-            this.evictedCount--;
-         }
-      }
-
-      section.vramBytes = 0L;
-      Arrays.fill(section.kindUnits, 0L);
-      Arrays.fill(section.kindDataUnits, 0L);
-      Arrays.fill(section.freeQuads, 0);
-
-      for (int[] counts : section.gridDirCounts) {
-         Arrays.fill(counts, 0);
-      }
-
-      section.translucentCentroids = null;
-   }
-
-   public long budgetBytes() {
-      return this.budgetBytes;
-   }
-
-   public long ramBytes() {
-      return this.ramBytes;
-   }
-
-   public int evictedCount() {
-      return this.evictedCount;
-   }
-
-   private static long detectBudget() {
-      int configured = ThoriumConfig.get().vramBudgetMB;
-      GLCapabilities caps = GL.getCapabilities();
-      long budget;
-      String source;
-      if (configured > 0) {
-         budget = (long)configured << 20;
-         source = "config";
-      } else if (caps.GL_NVX_gpu_memory_info) {
-         budget = (Gpu.require().getIntegers(36935, 1)[0] & 4294967295L) * 1024L * 2L / 5L;
-         source = "40% of dedicated VRAM";
-      } else if (caps.GL_ATI_meminfo) {
-         int[] info = Gpu.require().getIntegers(34812, 4);
-         budget = (info[0] & 4294967295L) * 1024L * 2L / 5L;
-         source = "40% of free VRAM";
-      } else {
-         budget = 268435456L;
-         source = "default (driver doesn't report VRAM)";
-      }
-
-      budget = Math.max(budget, 33554432L);
-      Thorium.LOGGER.info("Thorium terrain VRAM budget: {} MB ({})", budget >> 20, source);
-      return budget;
-   }
-
-   public void resetMaterials() {
-      this.materialsUploaded = 0;
-   }
-
-   public void syncMaterials(MaterialRegistry registry, SpriteRegistry sprites) {
-      this.lastRegistry = registry;
-      this.lastSprites = sprites;
-      int count = registry.count();
-      int from = this.materialsUploaded;
-      if (count != from) {
-         int[] entries = registry.entries(from, count);
-         float[] rects = sprites.snapshotRects();
-         this.materials.ensureCapacity(count);
-         if (this.cpuMaterials.length < count * 8) {
-            this.cpuMaterials = Arrays.copyOf(this.cpuMaterials, Math.max(count * 8, this.cpuMaterials.length * 2));
-         }
-
-         ByteBuffer data = MemoryUtil.memAlloc((count - from) * 32);
-
-         for (int i = 0; i < count - from; i++) {
-            int sprite = entries[i * 2];
-            int rgb = entries[i * 2 + 1];
-            int o = i * 32;
-            data.putFloat(o, rects[sprite * 4]).putFloat(o + 4, rects[sprite * 4 + 1]);
-            data.putFloat(o + 8, rects[sprite * 4 + 2]).putFloat(o + 12, rects[sprite * 4 + 3]);
-            data.putFloat(o + 16, (rgb >> 16 & 0xFF) / 255.0F).putFloat(o + 20, (rgb >> 8 & 0xFF) / 255.0F);
-            data.putFloat(o + 24, (rgb & 0xFF) / 255.0F).putFloat(o + 28, 1.0F);
-            int c = (from + i) * 8;
-            this.cpuMaterials[c] = rects[sprite * 4];
-            this.cpuMaterials[c + 1] = rects[sprite * 4 + 1];
-            this.cpuMaterials[c + 2] = rects[sprite * 4 + 2];
-            this.cpuMaterials[c + 3] = rects[sprite * 4 + 3];
-            this.cpuMaterials[c + 4] = (rgb >> 16 & 0xFF) / 255.0F;
-            this.cpuMaterials[c + 5] = (rgb >> 8 & 0xFF) / 255.0F;
-            this.cpuMaterials[c + 6] = (rgb & 0xFF) / 255.0F;
-            this.cpuMaterials[c + 7] = 1.0F;
-         }
-
-         this.materials.upload(from * 32L, data);
-         MemoryUtil.memFree(data);
-         this.materialsUploaded = count;
-      }
-   }
-
-   public int slotCapacity() {
-      return this.nextSlot;
-   }
-
-   public void close() {
-      for (int k = 0; k < 5; k++) {
-         this.quads[k].close();
-         this.pages[k].close();
-      }
-
-      this.indices.close();
-      this.materials.close();
-      if (this.vertices != null) {
-         for (GpuArena arena : this.vertices) {
-            arena.close();
-         }
-      }
-   }
+      MemoryUtil.memFree(section.ramCopy);
+      section.ramCopy = null;
+      this.ramBytes -= section.ramBytes;
+    }
+    this.removeFromGpu(section);
+    section.ramBytes = 0L;
+    Arrays.fill(section.kindUnits, 0L);
+    Arrays.fill(section.kindDataUnits, 0L);
+    Arrays.fill(section.freeQuads, 0);
+    section.translucentCentroids = null;
+  }
 }

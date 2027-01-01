@@ -8,51 +8,58 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 
-/** Thorium's rounded letters (Comfortaa), drawn at the size they appear on screen so they stay sharp. */
+/**
+ * Thorium's rounded letters (Comfortaa), drawn at the size they appear on screen so they stay
+ * sharp.
+ */
 public final class Lettering {
-   /** Anything after this in a text is drawn fainter: "60" + UNIT + "FPS". */
-   public static final char UNIT = '\t';
-   private static final int[] SHARPNESS = {1, 2, 3, 4, 5, 6, 8};
-   private static final Style[] STYLES = new Style[SHARPNESS.length];
-   private static final int FAINT = 0xE1E7EF;
+  /** Anything after this in a text is drawn fainter: "60" + UNIT + "FPS". */
+  public static final char UNIT = '\t';
 
-   static {
-      for (int i = 0; i < STYLES.length; i++) {
-         STYLES[i] = Style.EMPTY.withFont(new FontDescription.Resource(ThoriumClient.id("glass_" + SHARPNESS[i])));
-      }
-   }
+  private static final int[] SHARPNESS = {1, 2, 3, 4, 5, 6, 8};
+  private static final Style[] STYLES = new Style[SHARPNESS.length];
+  private static final int FAINT = 0xE1E7EF;
 
-   private Lettering() {
-   }
+  static {
+    for (int i = 0; i < STYLES.length; i++) {
+      STYLES[i] =
+          Style.EMPTY.withFont(
+              new FontDescription.Resource(ThoriumClient.id("glass_" + SHARPNESS[i])));
+    }
+  }
 
-   private static Style style(float scale) {
-      float wanted = Minecraft.getInstance().getWindow().getGuiScale() * scale;
-      int i = 0;
-      while (i < SHARPNESS.length - 1 && SHARPNESS[i] < wanted - 0.01F) {
-         i++;
-      }
-      return STYLES[i];
-   }
+  private Lettering() {}
 
-   public static Component of(String text) {
-      return of(text, 1.0F);
-   }
+  private static Style style(float scale) {
+    float wanted = Minecraft.getInstance().getWindow().getGuiScale() * scale;
+    int i = 0;
+    while (i < SHARPNESS.length - 1 && SHARPNESS[i] < wanted - 0.01F) {
+      i++;
+    }
+    return STYLES[i];
+  }
 
-   private static Component of(String text, float scale) {
-      Style style = style(scale);
-      int unit = text.indexOf(UNIT);
-      if (unit < 0) {
-         return Component.literal(text).setStyle(style);
-      }
-      MutableComponent whole = Component.literal(text.substring(0, unit) + " ").setStyle(style);
-      return whole.append(Component.literal(text.substring(unit + 1)).setStyle(style.withColor(FAINT)));
-   }
+  public static Component of(String text) {
+    return of(text, 1.0F);
+  }
 
-   public static int width(Font font, String text) {
-      return font.width(of(text));
-   }
+  private static Component of(String text, float scale) {
+    Style style = style(scale);
+    int unit = text.indexOf(UNIT);
+    if (unit < 0) {
+      return Component.literal(text).setStyle(style);
+    }
+    MutableComponent whole = Component.literal(text.substring(0, unit) + " ").setStyle(style);
+    return whole.append(
+        Component.literal(text.substring(unit + 1)).setStyle(style.withColor(FAINT)));
+  }
 
-   public static void draw(GuiGraphicsExtractor g, Font font, String text, int x, int y, int colour, boolean shadow) {
-      g.text(font, of(text, g.pose().m00()), x, y, colour, shadow);
-   }
+  public static int width(Font font, String text) {
+    return font.width(of(text));
+  }
+
+  public static void draw(
+      GuiGraphicsExtractor g, Font font, String text, int x, int y, int colour, boolean shadow) {
+    g.text(font, of(text, g.pose().m00()), x, y, colour, shadow);
+  }
 }

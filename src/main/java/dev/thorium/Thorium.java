@@ -8,12 +8,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class Thorium implements ClientModInitializer {
-   public static final String MOD_ID = "thorium";
-   public static final Logger LOGGER = LoggerFactory.getLogger("Thorium");
+  public static final String MOD_ID = "thorium";
+  public static final Logger LOGGER = LoggerFactory.getLogger("Thorium");
 
-   public void onInitializeClient() {
-      ThoriumConfig.load();
-      ThoriumCommands.register();
-      ThoriumClient.init();
-   }
+  @Override
+  public void onInitializeClient() {
+    ThoriumConfig.load();
+    ThoriumCommands.register();
+    ThoriumClient.init();
+  }
 }

@@ -3,93 +3,105 @@ package dev.thorium.cull;
 import dev.thorium.nativebridge.NativeCore;
 import java.util.Arrays;
 import java.util.Random;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
+/** Checks that the Rust culling gives the same results as the Java one. */
 public final class CullParity {
-   private CullParity() {
-   }
+  private static final int ROUNDS = 8;
+  private static final int BOXES = 300;
+  private static final int BOX_DOUBLES = 6;
+  private static final double SPREAD = 300.0;
+  private static final double LARGEST = 16.0;
+  private static final double SMALLEST = 0.3;
+  private static final int LEAST_PIXELS = 8;
+  private static final float FIELD_OF_VIEW = 1.2F;
+  private static final float NEAR_PLANE = 0.05F;
+  private static final float FAR_PLANE = 512.0F;
+  private static final float DEEPEST = 0.002F;
+  private final Random random;
+  private final NativeCore core;
+  private final Vec3 origin;
+  private final DepthPyramid pyramid = new DepthPyramid();
+  private final Vec3 camera;
+  private final double[] params;
 
-   static boolean occludedNear(DepthPyramid p, double[] params, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
-      double cx = Math.clamp(params[3], minX, maxX) - params[3];
-      double cy = Math.clamp(params[4], minY, maxY) - params[4];
-      double cz = Math.clamp(params[5], minZ, maxZ) - params[5];
-      return cx * cx + cy * cy + cz * cz < params[6] * params[6] ? false : p.isOccluded(minX, minY, minZ, maxX, maxY, maxZ);
-   }
+  private CullParity(NativeCore core, Random random) {
+    this.core = core;
+    this.random = random;
+    this.origin = new Vec3(this.around(0.0), 64.0 + random.nextDouble(), this.around(0.0));
+    this.pyramid.update(this.picture(), null);
+    this.camera = this.origin.add(random.nextDouble(), random.nextDouble(), random.nextDouble());
+    this.params = this.pyramid.params(this.camera, HiZ.NEAR);
+  }
 
-   @Nullable
-   public static String check(NativeCore core, long seed) {
-      Random random = new Random(seed);
-
-      for (int round = 0; round < 8; round++) {
-         int w = 8 + random.nextInt(120);
-         int h = 8 + random.nextInt(80);
-         float[] depth = new float[w * h];
-
-         for (int i = 0; i < depth.length; i++) {
-            depth[i] = random.nextInt(4) == 0 ? 0.0F : random.nextFloat() * 0.002F;
-         }
-
-         Matrix4f projection = new Matrix4f()
-            .perspective((float)Math.toRadians(70.0), (float)w / h, 0.05F, 512.0F, true)
-            .rotateX(random.nextFloat() - 0.5F)
-            .rotateY(random.nextFloat() * 6.28F);
-         double ox = random.nextInt(2000) - 1000 + random.nextDouble();
-         double oy = 60.0 + random.nextDouble() * 40.0;
-         double oz = random.nextInt(2000) - 1000 + random.nextDouble();
-         DepthPyramid p = new DepthPyramid();
-         p.update(depth, w, h, projection, ox, oy, oz, true);
-         float[] nativeBuilt = p.data.clone();
-         Arrays.fill(nativeBuilt, depth.length, nativeBuilt.length, -1.0F);
-         core.pyramidBuild(nativeBuilt, p.widths, p.heights, p.offsets);
-         if (!Arrays.equals(nativeBuilt, p.data)) {
-            return "depth pyramid";
-         }
-
-         double[] params = new double[7];
-         p.fillParams(params, ox + random.nextDouble(), oy + random.nextDouble(), oz + random.nextDouble(), 3.0);
-         int n = 300;
-         double[] boxes = new double[n * 6];
-         int[] sections = new int[n * 3];
-
-         for (int i = 0; i < n; i++) {
-            double size = 0.3 + random.nextDouble() * 16.0;
-
-            for (int a = 0; a < 3; a++) {
-               double origin = a == 0 ? ox : (a == 1 ? oy : oz);
-               double min = origin + (random.nextDouble() - 0.5) * 300.0;
-               boxes[i * 6 + a] = min;
-               boxes[i * 6 + 3 + a] = min + size;
-               sections[i * 3 + a] = (int)Math.floor((origin + (random.nextDouble() - 0.5) * 300.0) / 16.0);
-            }
-         }
-
-         byte[] out = new byte[n];
-         core.cullBoxes(p, params, boxes, n, out);
-         byte[] sectionOut = new byte[n];
-         core.cullSections(p, params, sections, n, sectionOut);
-
-         for (int i = 0; i < n; i++) {
-            int o = i * 6;
-            boolean java = occludedNear(p, params, boxes[o], boxes[o + 1], boxes[o + 2], boxes[o + 3], boxes[o + 4], boxes[o + 5]);
-            if (java != (out[i] != 0)) {
-               return "box culling";
-            }
-
-            double x = sections[i * 3] * 16;
-            double y = sections[i * 3 + 1] * 16;
-            double z = sections[i * 3 + 2] * 16;
-            int flags = HiZ.faceMask(x, y, z, params[3], params[4], params[5]);
-            if (occludedNear(p, params, x, y, z, x + 16.0, y + 16.0, z + 16.0)) {
-               flags |= 128;
-            }
-
-            if ((byte)flags != sectionOut[i]) {
-               return "section culling";
-            }
-         }
+  /** Names the first part that differs, or null if all agree. */
+  @Nullable
+  public static String check(NativeCore core, long seed) {
+    Random random = new Random(seed);
+    for (int round = 0; round < ROUNDS; round++) {
+      CullParity check = new CullParity(core, random);
+      if (!check.samePyramid()) {
+        return "depth pyramid";
       }
+      if (!check.sameBoxes()) {
+        return "box culling";
+      }
+    }
+    return null;
+  }
 
-      return null;
-   }
+  private double around(double center) {
+    return center + (this.random.nextDouble() - 0.5) * SPREAD;
+  }
+
+  private DepthPicture picture() {
+    int width = LEAST_PIXELS + this.random.nextInt(120);
+    int height = LEAST_PIXELS + this.random.nextInt(80);
+    float[] depth = new float[width * height];
+    for (int i = 0; i < depth.length; i++) {
+      depth[i] = this.random.nextInt(4) == 0 ? 0.0F : this.random.nextFloat() * DEEPEST;
+    }
+    Matrix4f projection =
+        new Matrix4f()
+            .perspective(FIELD_OF_VIEW, (float) width / height, NEAR_PLANE, FAR_PLANE, true)
+            .rotateX(this.random.nextFloat() - 0.5F)
+            .rotateY((float) (this.random.nextFloat() * 2.0 * Math.PI));
+    return new DepthPicture(
+        depth, width, height, new DepthPicture.View(projection, this.origin, true));
+  }
+
+  private boolean samePyramid() {
+    DepthPyramid.Levels built = this.pyramid.withoutSmallCopies();
+    this.core.culling().buildPyramid(built);
+    return Arrays.equals(built.data(), this.pyramid.levels().data());
+  }
+
+  private boolean sameBoxes() {
+    double[] boxes = new double[BOXES * BOX_DOUBLES];
+    byte[] expected = new byte[BOXES];
+    for (int i = 0; i < BOXES; i++) {
+      AABB box = this.randomBox();
+      double[] corners = HiZ.corners(box);
+      System.arraycopy(corners, 0, boxes, i * BOX_DOUBLES, BOX_DOUBLES);
+      expected[i] = (byte) (HiZ.occludedJava(this.pyramid, this.camera, box) ? 1 : 0);
+    }
+    byte[] found = new byte[BOXES];
+    this.core.culling().cullBoxes(this.pyramid, this.params, boxes, found);
+    return Arrays.equals(expected, found);
+  }
+
+  private AABB randomBox() {
+    double size =
+        this.random.nextBoolean()
+            ? SectionPos.SECTION_SIZE
+            : SMALLEST + this.random.nextDouble() * LARGEST;
+    Vec3 corner =
+        new Vec3(
+            this.around(this.origin.x), this.around(this.origin.y), this.around(this.origin.z));
+    return new AABB(corner, corner.add(size, size, size));
+  }
 }

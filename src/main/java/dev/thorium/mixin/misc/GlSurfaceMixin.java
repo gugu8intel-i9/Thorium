@@ -1,8 +1,8 @@
 package dev.thorium.mixin.misc;
 
-import com.mojang.renderpearl.backend.opengl.GlSurface;
 import com.mojang.renderpearl.api.device.GpuSurface.Configuration;
 import com.mojang.renderpearl.api.device.GpuSurface.PresentMode;
+import com.mojang.renderpearl.backend.opengl.GlSurface;
 import dev.thorium.gpu.MacCheck;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,11 +11,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({GlSurface.class})
 public class GlSurfaceMixin {
-   @Inject(
+  @Inject(
       method = {"configure"},
-      at = {@At("TAIL")}
-   )
-   private void thoriumSwapInterval(Configuration config, CallbackInfo ci) {
-      MacCheck.afterSwapInterval(config.presentMode() == PresentMode.FIFO);
-   }
+      at = {@At("TAIL")})
+  private void thoriumSwapInterval(Configuration config, CallbackInfo unusedCi) {
+    MacCheck.afterSwapInterval(config.presentMode() == PresentMode.FIFO);
+  }
 }

@@ -12,14 +12,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntityRenderer.class)
 public class OwnNameMixin {
-   /** The player picture in the inventory goes without a name. */
-   @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z", at = @At("HEAD"), cancellable = true)
-   private void thoriumOwnName(LivingEntity entity, double distance, CallbackInfoReturnable<Boolean> cir) {
-      if (Features.OWN_NAME.on()) {
-         Minecraft mc = Minecraft.getInstance();
-         if (entity == mc.player && !mc.gui.hud.isHidden() && !(mc.gui.screen() instanceof AbstractContainerScreen)) {
-            cir.setReturnValue(true);
-         }
+  /** The player picture in the inventory goes without a name. */
+  @Inject(
+      method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z",
+      at = @At("HEAD"),
+      cancellable = true)
+  private void thoriumOwnName(
+      LivingEntity entity, double unusedDistance, CallbackInfoReturnable<Boolean> cir) {
+    if (Features.OWN_NAME.on()) {
+      Minecraft mc = Minecraft.getInstance();
+      if (entity.equals(mc.player)
+          && !mc.gui.hud.isHidden()
+          && !(mc.gui.screen() instanceof AbstractContainerScreen)) {
+        cir.setReturnValue(true);
       }
-   }
+    }
+  }
 }

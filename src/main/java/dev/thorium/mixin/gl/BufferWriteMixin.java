@@ -11,24 +11,25 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Small settings blocks (camera, fog, time) are rewritten whole every frame. Writing into one the graphics card still
- * reads from can make older drivers wait for the last frame; handing over a fresh block never does.
+ * Small settings blocks (camera, fog, time) are rewritten whole every frame. Writing into one the
+ * graphics card still reads from can make older drivers wait for the last frame; handing over a
+ * fresh block never does.
  */
 @Mixin(targets = "com.mojang.renderpearl.backend.opengl.GlCommandEncoder")
 public class BufferWriteMixin {
-   @Inject(method = "writeToBuffer", at = @At("HEAD"), cancellable = true)
-   private void thoriumFreshBlock(GpuBufferSlice slice, ByteBuffer data, CallbackInfo ci) {
-      GpuBuffer buffer = slice.buffer();
-      if (slice.offset() == 0L
-         && buffer.size() <= 1024L
-         && data.remaining() == buffer.size()
-         && (buffer.usage() & GpuBuffer.USAGE_UNIFORM) != 0
-         && !buffer.isClosed()
-         && !GL.getCapabilities().GL_ARB_buffer_storage) {
-         GL33C.glBindBuffer(GL33C.GL_COPY_WRITE_BUFFER, ((GlBufferAccessor)buffer).thoriumHandle());
-         GL33C.glBufferData(GL33C.GL_COPY_WRITE_BUFFER, data, GL33C.GL_DYNAMIC_DRAW);
-         GL33C.glBindBuffer(GL33C.GL_COPY_WRITE_BUFFER, 0);
-         ci.cancel();
-      }
-   }
+  @Inject(method = "writeToBuffer", at = @At("HEAD"), cancellable = true)
+  private void thoriumFreshBlock(GpuBufferSlice slice, ByteBuffer data, CallbackInfo ci) {
+    GpuBuffer buffer = slice.buffer();
+    if (slice.offset() == 0L
+        && buffer.size() <= 1024L
+        && data.remaining() == buffer.size()
+        && (buffer.usage() & GpuBuffer.USAGE_UNIFORM) != 0
+        && !buffer.isClosed()
+        && !GL.getCapabilities().GL_ARB_buffer_storage) {
+      GL33C.glBindBuffer(GL33C.GL_COPY_WRITE_BUFFER, ((GlBufferAccessor) buffer).thoriumHandle());
+      GL33C.glBufferData(GL33C.GL_COPY_WRITE_BUFFER, data, GL33C.GL_DYNAMIC_DRAW);
+      GL33C.glBindBuffer(GL33C.GL_COPY_WRITE_BUFFER, 0);
+      ci.cancel();
+    }
+  }
 }

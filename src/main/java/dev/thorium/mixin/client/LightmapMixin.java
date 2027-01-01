@@ -10,11 +10,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LightmapRenderStateExtractor.class)
 public class LightmapMixin {
-   @Inject(method = "extract", at = @At("RETURN"))
-   private void thoriumFullbright(LightmapRenderState state, float partialTick, CallbackInfo ci) {
-      if (Features.FULLBRIGHT.on() && state.needsUpdate) {
-         state.nightVisionEffectIntensity = 1.0F;
-         state.nightVisionColor = LightmapRenderStateExtractor.WHITE;
-      }
-   }
+  @Inject(method = "extract", at = @At("RETURN"))
+  private void thoriumFullbright(
+      LightmapRenderState state, float unusedPartialTick, CallbackInfo unusedCi) {
+    if (Features.FULLBRIGHT.on() && state.needsUpdate) {
+      state.nightVisionEffectIntensity = 1.0F;
+      state.nightVisionColor = LightmapRenderStateExtractor.WHITE;
+    }
+  }
 }

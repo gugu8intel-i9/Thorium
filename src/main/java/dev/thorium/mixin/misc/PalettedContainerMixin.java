@@ -10,33 +10,41 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Loading and saving chunks made a 16 KB array for every section and dropped it at once, which kept the garbage collector busy. */
+/**
+ * Loading and saving chunks made a 16 KB array for every section and dropped it at once, which kept
+ * the garbage collector busy.
+ */
 @Mixin({PalettedContainer.class})
 public class PalettedContainerMixin {
-   /** Both callers only read the array, before their next call. */
-   @Unique
-   private static final ThreadLocal<int[]> thoriumContents = ThreadLocal.withInitial(() -> new int[4096]);
+  /** Both callers only read the array, before their next call. */
+  @Unique
+  private static final ThreadLocal<int[]> thoriumContents =
+      ThreadLocal.withInitial(() -> new int[4096]);
 
-   @Inject(method = {"reencodeContents"}, at = {@At("HEAD")}, cancellable = true)
-   private static <T> void thoriumReuseContents(BitStorage storage, Palette<T> from, Palette<T> to, CallbackInfoReturnable<int[]> cir) {
-      if (storage.getSize() == 4096) {
-         int[] contents = thoriumContents.get();
-         storage.unpack(contents);
-         PaletteResize<T> noResize = PaletteResize.noResizeExpected();
-         int last = -1;
-         int id = -1;
+  @Inject(
+      method = {"reencodeContents"},
+      at = {@At("HEAD")},
+      cancellable = true)
+  private static <T> void thoriumReuseContents(
+      BitStorage storage, Palette<T> from, Palette<T> to, CallbackInfoReturnable<int[]> cir) {
+    if (storage.getSize() == 4096) {
+      int[] contents = thoriumContents.get();
+      storage.unpack(contents);
+      PaletteResize<T> noResize = PaletteResize.noResizeExpected();
+      int last = -1;
+      int id = -1;
 
-         for (int i = 0; i < 4096; i++) {
-            int value = contents[i];
-            if (value != last) {
-               last = value;
-               id = to.idFor(from.valueFor(value), noResize);
-            }
+      for (int i = 0; i < 4096; i++) {
+        int value = contents[i];
+        if (value != last) {
+          last = value;
+          id = to.idFor(from.valueFor(value), noResize);
+        }
 
-            contents[i] = id;
-         }
-
-         cir.setReturnValue(contents);
+        contents[i] = id;
       }
-   }
+
+      cir.setReturnValue(contents);
+    }
+  }
 }

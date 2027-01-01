@@ -20,47 +20,54 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({SoundEngine.class})
 public abstract class SoundEngineMixin {
-   @Unique
-   private static final int MAX_SAME_SOUND_PER_TICK = 6;
-   @Shadow
-   @Final
-   private Listener listener;
-   @Unique
-   private final Object2IntOpenHashMap<Object> thoriumPlayedThisTick = new Object2IntOpenHashMap<>();
-   @Unique
-   private long thoriumTick = -1L;
+  /** More of the same sound in one tick only get louder. */
+  @Unique private static final int THORIUM_MOST_ALIKE = 6;
 
-   @Inject(
+  @Shadow @Final private Listener listener;
+
+  @Unique
+  private final Object2IntOpenHashMap<Object> thoriumPlayedThisTick = new Object2IntOpenHashMap<>();
+
+  @Unique private long thoriumTick = -1L;
+
+  @Inject(
       method = {"play"},
-      at = {@At(
-         value = "INVOKE",
-         target = "Lnet/minecraft/client/resources/sounds/SoundInstance;isRelative()Z"
-      )},
-      cancellable = true
-   )
-   private void thoriumSkipInaudible(SoundInstance instance, CallbackInfoReturnable<PlayResult> cir) {
-      if (AssetCaches.soundsEnabled() && !instance.isRelative() && !instance.isLooping() && instance.getAttenuation() == Attenuation.LINEAR) {
-         Sound sound = instance.getSound();
-         if (sound != null) {
-            Vec3 ear = this.listener.getTransform().position();
-            double range = Math.max(instance.getVolume(), 1.0F) * sound.getAttenuationDistance() + 1.0;
-            double dx = instance.getX() - ear.x;
-            double dy = instance.getY() - ear.y;
-            double dz = instance.getZ() - ear.z;
-            if (dx * dx + dy * dy + dz * dz > range * range) {
-               cir.setReturnValue(PlayResult.NOT_STARTED);
-            } else {
-               long tick = Minecraft.getInstance().level == null ? 0L : Minecraft.getInstance().level.getGameTime();
-               if (tick != this.thoriumTick) {
-                  this.thoriumTick = tick;
-                  this.thoriumPlayedThisTick.clear();
-               }
+      at = {
+        @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/resources/sounds/SoundInstance;isRelative()Z")
+      },
+      cancellable = true)
+  private void thoriumSkipInaudible(
+      SoundInstance instance, CallbackInfoReturnable<PlayResult> cir) {
+    if (AssetCaches.soundsEnabled()
+        && !instance.isRelative()
+        && !instance.isLooping()
+        && instance.getAttenuation() == Attenuation.LINEAR) {
+      Sound sound = instance.getSound();
+      if (sound != null) {
+        Vec3 ear = this.listener.getTransform().position();
+        double range = Math.max(instance.getVolume(), 1.0F) * sound.getAttenuationDistance() + 1.0;
+        double dx = instance.getX() - ear.x;
+        double dy = instance.getY() - ear.y;
+        double dz = instance.getZ() - ear.z;
+        if (dx * dx + dy * dy + dz * dz > range * range) {
+          cir.setReturnValue(PlayResult.NOT_STARTED);
+        } else {
+          long tick =
+              Minecraft.getInstance().level == null
+                  ? 0L
+                  : Minecraft.getInstance().level.getGameTime();
+          if (tick != this.thoriumTick) {
+            this.thoriumTick = tick;
+            this.thoriumPlayedThisTick.clear();
+          }
 
-               if (this.thoriumPlayedThisTick.addTo(sound.getLocation(), 1) >= 6) {
-                  cir.setReturnValue(PlayResult.NOT_STARTED);
-               }
-            }
-         }
+          if (this.thoriumPlayedThisTick.addTo(sound.getLocation(), 1) >= THORIUM_MOST_ALIKE) {
+            cir.setReturnValue(PlayResult.NOT_STARTED);
+          }
+        }
       }
-   }
+    }
+  }
 }

@@ -14,25 +14,21 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(ChatComponent.class)
 public abstract class ChatMixin {
-   @Shadow
-   @Final
-   private List<GuiMessage> allMessages;
+  @Shadow @Final private List<GuiMessage> allMessages;
 
-   @Shadow
-   @Final
-   private List<GuiMessage.Line> trimmedMessages;
+  @Shadow @Final private List<GuiMessage.Line> trimmedMessages;
 
-   @ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
-   private Component thoriumDress(Component message) {
-      if (!Features.CHAT.on()) {
-         return message;
-      }
-      GuiMessage last = this.allMessages.isEmpty() ? null : this.allMessages.getFirst();
-      ChatExtras.Result result = ChatExtras.dress(message, last == null ? null : last.content());
-      if (result.replacesLast()) {
-         this.allMessages.removeFirst();
-         this.trimmedMessages.removeIf(line -> line.parent() == last);
-      }
-      return result.message();
-   }
+  @ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+  private Component thoriumDress(Component message) {
+    if (!Features.CHAT.on()) {
+      return message;
+    }
+    GuiMessage last = this.allMessages.isEmpty() ? null : this.allMessages.getFirst();
+    ChatExtras.Result result = ChatExtras.dress(message, last == null ? null : last.content());
+    if (result.replacesLast()) {
+      this.allMessages.removeFirst();
+      this.trimmedMessages.removeIf(line -> line.parent().equals(last));
+    }
+    return result.message();
+  }
 }

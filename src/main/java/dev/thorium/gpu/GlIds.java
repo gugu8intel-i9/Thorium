@@ -6,16 +6,18 @@ import dev.thorium.mixin.gl.GlBufferAccessor;
 import dev.thorium.mixin.gl.GlTextureAccessor;
 import org.jspecify.annotations.Nullable;
 
-/** OpenGL names of Minecraft's textures and buffers, or -1 when they aren't OpenGL ones (the Vulkan backend). */
+/**
+ * OpenGL names of Minecraft's textures and buffers, or -1 when they aren't OpenGL ones (the Vulkan
+ * backend).
+ */
 public final class GlIds {
-   private GlIds() {
-   }
+  private GlIds() {}
 
-   public static int texture(@Nullable GpuTexture texture) {
-      return (Object)texture instanceof GlTextureAccessor gl ? gl.thoriumId() : -1;
-   }
+  public static int texture(@Nullable GpuTexture texture) {
+    return (Object) texture instanceof GlTextureAccessor gl ? gl.thoriumId() : -1;
+  }
 
-   public static int buffer(@Nullable GpuBuffer buffer) {
-      return (Object)buffer instanceof GlBufferAccessor gl ? gl.thoriumHandle() : -1;
-   }
+  public static int buffer(@Nullable GpuBuffer buffer) {
+    return (Object) buffer instanceof GlBufferAccessor gl ? gl.thoriumHandle() : -1;
+  }
 }

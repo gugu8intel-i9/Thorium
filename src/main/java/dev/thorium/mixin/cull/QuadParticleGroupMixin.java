@@ -9,14 +9,14 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin({QuadParticleGroup.class})
 public class QuadParticleGroupMixin {
-   @Redirect(
+  @Redirect(
       method = {"extractRenderState"},
-      at = {@At(
-         value = "INVOKE",
-         target = "Lnet/minecraft/client/renderer/culling/Frustum;pointInFrustum(DDD)Z"
-      )}
-   )
-   private boolean thoriumCullParticle(Frustum frustum, double x, double y, double z) {
-      return frustum.pointInFrustum(x, y, z) && !Culling.isParticleHidden(x, y, z);
-   }
+      at = {
+        @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/culling/Frustum;pointInFrustum(DDD)Z")
+      })
+  private boolean thoriumCullParticle(Frustum frustum, double x, double y, double z) {
+    return frustum.pointInFrustum(x, y, z) && !Culling.isParticleHidden(x, y, z);
+  }
 }

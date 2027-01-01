@@ -10,8 +10,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** The blur behind glass is made when the world is finished and the interface isn't drawn yet. */
 @Mixin(GuiRenderer.class)
 public class GuiRendererMixin {
-   @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;prepare()V"))
-   private void thoriumBlurBehindGlass(CallbackInfo ci) {
-      Glass.blur();
-   }
+  @Inject(
+      method = "render",
+      at =
+          @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;prepare()V"))
+  private void thoriumBlurBehindGlass(CallbackInfo unusedCi) {
+    Glass.blur();
+  }
 }

@@ -7,231 +7,158 @@ import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Random;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.jspecify.annotations.Nullable;
+import org.joml.Vector4f;
 
-public final class NativeGraph {
-   private static final ValueLayout INT = ValueLayout.JAVA_INT;
-   private static final ValueLayout ADDR = ValueLayout.ADDRESS;
-   private static final MethodHandle WALK = NativeLibrary.linkHeap("thorium_graph_walk", FunctionDescriptor.of( INT, ADDR, ADDR, INT, ADDR, INT, INT, ADDR, ADDR, INT, INT, ADDR, INT ));
-   private static final long NODE_BYTES = 48L;
-   private static final long SCRATCH_BYTES = 8L;
-   private Arena arena = Arena.ofConfined();
-   private MemorySegment nodes;
-   private MemorySegment scratch;
-   private MemorySegment out;
-   private final MemorySegment planes;
-   private final MemorySegment camSection;
-   private final MemorySegment camPos;
-   private ThoriumSection[] bySlot;
-   private int capacity;
-   private int used;
-   private final IntArrayList freeSlots = new IntArrayList();
-   private int frame;
+/**
+ * The sections and how they are linked, in the Rust core's memory, for it to find those in view.
+ */
+final class NativeGraph {
+  private static final ValueLayout.OfInt INT = ValueLayout.JAVA_INT;
+  private static final ValueLayout.OfLong LONG = ValueLayout.JAVA_LONG;
+  private static final ValueLayout ADDR = ValueLayout.ADDRESS;
+  private static final MethodHandle WALK =
+      NativeLibrary.linkHeap(
+          "thorium_graph_walk",
+          FunctionDescriptor.of(
+              INT, ADDR, ADDR, INT, ADDR, INT, INT, ADDR, ADDR, INT, INT, ADDR, INT));
+  private static final int FIRST_SECTIONS = 4096;
+  private static final int PLANES = 6;
+  private static final int PLANE_FLOATS = 4;
 
-   public NativeGraph() {
-      this.capacity = 4096;
-      this.nodes = this.arena.allocate(48L * this.capacity, 8L);
-      this.scratch = this.arena.allocate(8L * this.capacity, 8L);
-      this.out = this.arena.allocate(4L * this.capacity, 4L);
-      this.planes = Arena.global().allocate(96L, 4L);
-      this.camSection = Arena.global().allocate(12L, 4L);
-      this.camPos = Arena.global().allocate(24L, 8L);
-      this.bySlot = new ThoriumSection[this.capacity];
-   }
+  /** A section's record: x, y, z, whether it is used, its visibility and its six neighbors. */
+  private static final long NODE_BYTES = 48L;
 
-   private void grow() {
-      int newCapacity = this.capacity * 2;
-      Arena next = Arena.ofConfined();
-      MemorySegment newNodes = next.allocate(48L * newCapacity, 8L);
-      MemorySegment newScratch = next.allocate(8L * newCapacity, 8L);
-      newNodes.copyFrom(this.nodes);
-      newScratch.copyFrom(this.scratch);
-      this.out = next.allocate(4L * newCapacity, 4L);
-      this.arena.close();
-      this.arena = next;
-      this.nodes = newNodes;
-      this.scratch = newScratch;
-      this.bySlot = Arrays.copyOf(this.bySlot, newCapacity);
-      this.capacity = newCapacity;
-   }
+  private static final long USED = 12L;
+  private static final long VISIBILITY = 16L;
+  private static final long NEIGHBORS = 24L;
+  private final IntArrayList freeSlots = new IntArrayList();
+  private Memory memory = new Memory(FIRST_SECTIONS);
+  private ThoriumSection[] bySlot = new ThoriumSection[FIRST_SECTIONS];
+  private int used;
+  private int frame;
 
-   public void add(ThoriumSection section) {
-      int slot;
-      if (!this.freeSlots.isEmpty()) {
-         slot = this.freeSlots.removeInt(this.freeSlots.size() - 1);
-      } else {
-         if (this.used == this.capacity) {
-            this.grow();
-         }
+  private static final class Memory {
+    private final Arena arena = Arena.ofConfined();
+    private final MemorySegment nodes;
+    private final MemorySegment scratch;
+    private final MemorySegment out;
 
-         slot = this.used++;
+    Memory(int sections) {
+      this.nodes = this.arena.allocate(NODE_BYTES * sections, Long.BYTES);
+      this.scratch = this.arena.allocate(LONG, sections);
+      this.out = this.arena.allocate(INT, sections);
+    }
+  }
+
+  private void grow() {
+    Memory bigger = new Memory(this.bySlot.length * 2);
+    bigger.nodes.copyFrom(this.memory.nodes);
+    bigger.scratch.copyFrom(this.memory.scratch);
+    this.memory.arena.close();
+    this.memory = bigger;
+    this.bySlot = Arrays.copyOf(this.bySlot, this.bySlot.length * 2);
+  }
+
+  void add(ThoriumSection section) {
+    int slot = this.freeSlots.isEmpty() ? this.used++ : this.freeSlots.popInt();
+    if (slot == this.bySlot.length) {
+      this.grow();
+    }
+    section.nativeSlot = slot;
+    this.bySlot[slot] = section;
+    long node = slot * NODE_BYTES;
+    this.memory.nodes.set(INT, node, section.x);
+    this.memory.nodes.set(INT, node + Integer.BYTES, section.y);
+    this.memory.nodes.set(INT, node + 2L * Integer.BYTES, section.z);
+    this.memory.nodes.set(INT, node + USED, 1);
+    this.memory.scratch.setAtIndex(LONG, slot, 0L);
+    this.setVisibility(section);
+    for (int side = 0; side < section.neighbors.length; side++) {
+      ThoriumSection neighbor = section.neighbors[side];
+      int other = neighbor == null ? -1 : neighbor.nativeSlot;
+      this.link(slot, side, other);
+      if (other >= 0) {
+        this.link(other, side ^ 1, slot);
       }
+    }
+  }
 
-      section.nativeSlot = slot;
-      this.bySlot[slot] = section;
-      long base = slot * 48L;
-      this.nodes.set(ValueLayout.JAVA_INT, base, section.x);
-      this.nodes.set(ValueLayout.JAVA_INT, base + 4L, section.y);
-      this.nodes.set(ValueLayout.JAVA_INT, base + 8L, section.z);
-      this.nodes.set(ValueLayout.JAVA_INT, base + 12L, 1);
-      this.scratch.set(ValueLayout.JAVA_LONG, slot * 8L, 0L);
-      this.setVisibility(section);
-      this.refreshLinks(section);
-   }
+  private void link(int slot, int side, int other) {
+    this.memory.nodes.set(INT, slot * NODE_BYTES + NEIGHBORS + (long) side * Integer.BYTES, other);
+  }
 
-   public void remove(ThoriumSection section) {
-      int slot = section.nativeSlot;
-      if (slot >= 0) {
-         long base = slot * 48L;
-         this.nodes.set(ValueLayout.JAVA_INT, base + 12L, 0);
-
-         for (int d = 0; d < 6; d++) {
-            this.nodes.set(ValueLayout.JAVA_INT, base + 24L + d * 4, -1);
-            ThoriumSection n = section.neighbors[d];
-            if (n != null && n.nativeSlot >= 0) {
-               this.nodes.set(ValueLayout.JAVA_INT, n.nativeSlot * 48L + 24L + (d ^ 1) * 4, -1);
-            }
-         }
-
-         this.bySlot[slot] = null;
-         section.nativeSlot = -1;
-         this.freeSlots.add(slot);
+  void remove(ThoriumSection section) {
+    int slot = section.nativeSlot;
+    if (slot < 0) {
+      return;
+    }
+    this.memory.nodes.set(INT, slot * NODE_BYTES + USED, 0);
+    for (int side = 0; side < section.neighbors.length; side++) {
+      ThoriumSection neighbor = section.neighbors[side];
+      this.link(slot, side, -1);
+      if (neighbor != null && neighbor.nativeSlot >= 0) {
+        this.link(neighbor.nativeSlot, side ^ 1, -1);
       }
-   }
+    }
+    this.bySlot[slot] = null;
+    section.nativeSlot = -1;
+    this.freeSlots.add(slot);
+  }
 
-   public void setVisibility(ThoriumSection section) {
-      if (section.nativeSlot >= 0) {
-         this.nodes.set(ValueLayout.JAVA_LONG, section.nativeSlot * 48L + 16L, section.visibility);
-      }
-   }
+  void setVisibility(ThoriumSection section) {
+    if (section.nativeSlot >= 0) {
+      this.memory.nodes.set(LONG, section.nativeSlot * NODE_BYTES + VISIBILITY, section.visibility);
+    }
+  }
 
-   public void refreshLinks(ThoriumSection section) {
-      long base = section.nativeSlot * 48L;
+  private static float[] planes(Matrix4f viewProjection) {
+    float[] planes = new float[PLANES * PLANE_FLOATS];
+    for (int i = 0; i < PLANES; i++) {
+      Vector4f plane = viewProjection.frustumPlane(i, new Vector4f());
+      int at = i * PLANE_FLOATS;
+      planes[at] = plane.x;
+      planes[at + 1] = plane.y;
+      planes[at + 2] = plane.z;
+      planes[at + 3] = plane.w;
+    }
+    return planes;
+  }
 
-      for (int d = 0; d < 6; d++) {
-         ThoriumSection n = section.neighbors[d];
-         int slot = n == null ? -1 : n.nativeSlot;
-         this.nodes.set(ValueLayout.JAVA_INT, base + 24L + d * 4, slot);
-         if (slot >= 0) {
-            this.nodes.set(ValueLayout.JAVA_INT, slot * 48L + 24L + (d ^ 1) * 4, section.nativeSlot);
-         }
-      }
-   }
+  /** Adds the sections in view from {@code start} to {@code visible}, near to far. */
+  void walk(ThoriumSection start, Look look, List<ThoriumSection> visible) {
+    this.frame++;
+    View view = look.view();
+    Vec3 camera = view.camera();
+    int count;
+    try {
+      count =
+          (int)
+              WALK.invokeExact(
+                  this.memory.nodes,
+                  this.memory.scratch,
+                  this.used,
+                  MemorySegment.ofArray(planes(look.viewProjection())),
+                  start.nativeSlot,
+                  this.frame,
+                  MemorySegment.ofArray(new int[] {view.x(), view.y(), view.z()}),
+                  MemorySegment.ofArray(new double[] {camera.x, camera.y, camera.z}),
+                  view.distance(),
+                  look.caveCulling() ? 1 : 0,
+                  this.memory.out,
+                  this.bySlot.length);
+    } catch (Throwable e) {
+      throw NativeLibrary.failure(e);
+    }
+    for (int i = 0; i < count; i++) {
+      visible.add(this.bySlot[this.memory.out.getAtIndex(INT, i)]);
+    }
+  }
 
-   static float[] planes(Matrix4f m) {
-      return new float[]{
-         m.m03() + m.m00(),
-         m.m13() + m.m10(),
-         m.m23() + m.m20(),
-         m.m33() + m.m30(),
-         m.m03() - m.m00(),
-         m.m13() - m.m10(),
-         m.m23() - m.m20(),
-         m.m33() - m.m30(),
-         m.m03() + m.m01(),
-         m.m13() + m.m11(),
-         m.m23() + m.m21(),
-         m.m33() + m.m31(),
-         m.m03() - m.m01(),
-         m.m13() - m.m11(),
-         m.m23() - m.m21(),
-         m.m33() - m.m31(),
-         m.m03() + m.m02(),
-         m.m13() + m.m12(),
-         m.m23() + m.m22(),
-         m.m33() + m.m32(),
-         m.m03() - m.m02(),
-         m.m13() - m.m12(),
-         m.m23() - m.m22(),
-         m.m33() - m.m32()
-      };
-   }
-
-   public void walk(
-      ThoriumSection start,
-      Vec3 camera,
-      int camX,
-      int camY,
-      int camZ,
-      Matrix4f viewProjection,
-      int renderDistance,
-      boolean caveCulling,
-      List<ThoriumSection> visible
-   ) {
-      this.frame++;
-      MemorySegment.copy(planes(viewProjection), 0, this.planes, ValueLayout.JAVA_FLOAT, 0L, 24);
-      this.camSection.set(ValueLayout.JAVA_INT, 0L, camX);
-      this.camSection.set(ValueLayout.JAVA_INT, 4L, camY);
-      this.camSection.set(ValueLayout.JAVA_INT, 8L, camZ);
-      this.camPos.set(ValueLayout.JAVA_DOUBLE, 0L, camera.x);
-      this.camPos.set(ValueLayout.JAVA_DOUBLE, 8L, camera.y);
-      this.camPos.set(ValueLayout.JAVA_DOUBLE, 16L, camera.z);
-
-      int count;
-      try {
-         count = (int)WALK.invokeExact(
-               this.nodes,
-               this.scratch,
-               this.used,
-               this.planes,
-               start.nativeSlot,
-               this.frame,
-               this.camSection,
-               this.camPos,
-               renderDistance,
-               (caveCulling ? 1 : 0),
-               this.out,
-               this.capacity
-            );
-      } catch (Throwable e) {
-         throw NativeLibrary.failure(e);
-      }
-
-      for (int i = 0; i < count; i++) {
-         visible.add(this.bySlot[this.out.getAtIndex(ValueLayout.JAVA_INT, (long)i)]);
-      }
-   }
-
-   public void close() {
-      this.arena.close();
-   }
-
-   @Nullable
-   public static String selfTest() {
-      SectionMap sections = new SectionMap();
-      NativeGraph graph = new NativeGraph();
-
-      try {
-         addTestSections(sections, graph);
-         Matrix4f vp = new Matrix4f().setPerspective((float)Math.toRadians(70.0), 1.6F, 512.0F, 0.05F, false).rotateY(0.7F).rotateX(0.2F);
-         Vec3 camera = new Vec3(3.5, 7.25, -4.75);
-         SectionGraph java = new SectionGraph();
-         java.walkJava(sections.get(0, 0, -1), camera, 0, 0, -1, vp, 5, true);
-         List<ThoriumSection> found = new ArrayList<>();
-         graph.walk(sections.get(0, 0, -1), camera, 0, 0, -1, vp, 5, true, found);
-         boolean same = found.equals(java.visible()) && found.size() >= 10;
-         return same ? null : "visibility walk (" + found.size() + " vs " + java.visible().size() + ")";
-      } finally {
-         graph.close();
-      }
-   }
-
-   private static void addTestSections(SectionMap sections, NativeGraph graph) {
-      Random random = new Random(7L);
-      for (int x = -6; x <= 6; x++) {
-         for (int y = -2; y <= 2; y++) {
-            for (int z = -6; z <= 6; z++) {
-               ThoriumSection s = sections.add(x, y, z);
-               s.visibility = random.nextInt(3) == 0 ? random.nextLong() & ThoriumSection.ALL_VISIBLE : ThoriumSection.ALL_VISIBLE;
-               graph.add(s);
-            }
-         }
-      }
-   }
+  void close() {
+    this.memory.arena.close();
+  }
 }

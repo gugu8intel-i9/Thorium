@@ -8,10 +8,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(targets = "com.mojang.renderpearl.backend.opengl.GlCommandEncoder")
 public class PartCostsWindowMixin {
-   @Inject(method = "presentTexture", at = @At("HEAD"), cancellable = true)
-   private void thoriumLeaveOut(CallbackInfo ci) {
-      if (PartCosts.skips(PartCosts.Part.WINDOW)) {
-         ci.cancel();
-      }
-   }
+  @Inject(method = "presentTexture", at = @At("HEAD"), cancellable = true)
+  private void thoriumLeaveOut(CallbackInfo ci) {
+    if (PartCosts.skips(PartCosts.Part.WINDOW)) {
+      ci.cancel();
+    }
+  }
 }

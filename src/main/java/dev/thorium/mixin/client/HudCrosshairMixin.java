@@ -13,21 +13,27 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Hud.class)
 public class HudCrosshairMixin {
-   @WrapOperation(
+  @WrapOperation(
       method = "extractCrosshair",
-      at = @At(
-         value = "INVOKE",
-         target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
-         ordinal = 0
-      )
-   )
-   private void thoriumCrosshair(
-      GuiGraphicsExtractor g, GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height, Operation<Void> original
-   ) {
-      if (Features.CROSSHAIR.on()) {
-         CrosshairPainter.draw(g, g.guiWidth() / 2, g.guiHeight() / 2);
-      } else {
-         original.call(g, pipeline, sprite, x, y, width, height);
-      }
-   }
+      at =
+          @At(
+              value = "INVOKE",
+              target =
+                  "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+              ordinal = 0))
+  private void thoriumCrosshair(
+      GuiGraphicsExtractor g,
+      GuiPipeline pipeline,
+      Identifier sprite,
+      int x,
+      int y,
+      int width,
+      int height,
+      Operation<Void> original) {
+    if (Features.CROSSHAIR.on()) {
+      CrosshairPainter.draw(g, g.guiWidth() / 2, g.guiHeight() / 2);
+    } else {
+      original.call(g, pipeline, sprite, x, y, width, height);
+    }
+  }
 }

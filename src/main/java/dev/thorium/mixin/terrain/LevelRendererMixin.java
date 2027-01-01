@@ -1,17 +1,14 @@
 package dev.thorium.mixin.terrain;
 
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
-import com.mojang.renderpearl.api.commands.RenderPass.Draw;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import dev.thorium.cull.HiZ;
 import dev.thorium.misc.FrameProfiler;
 import dev.thorium.world.ThoriumWorld;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.EnumMap;
 import java.util.List;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Options;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,10 +19,7 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.core.BlockPos;
-import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,147 +31,140 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({LevelRenderer.class})
 public abstract class LevelRendererMixin {
-   @Shadow
-   @Final
-   private TextureManager textureManager;
-   @Shadow
-   @Final
-   private LevelRenderState levelRenderState;
-   @Shadow
-   @Final
-   private net.minecraft.client.renderer.state.OptionsRenderState optionsRenderState;
+  @Shadow @Final private LevelRenderState levelRenderState;
+  @Shadow @Final private net.minecraft.client.renderer.state.OptionsRenderState optionsRenderState;
 
-   @Shadow
-   @Final
-   private LevelTargetBundle targets;
+  @Shadow @Final private LevelTargetBundle targets;
 
-   @Shadow
-   public abstract CloudRenderer cloudRenderer();
+  @Shadow
+  public abstract CloudRenderer cloudRenderer();
 
-   @Inject(
+  @Inject(
       method = {"render"},
-      at = {@At("HEAD")}
-   )
-   private void thoriumBeginFrame(
-      GraphicsResourceAllocator resourceAllocator,
-      boolean renderOutline,
+      at = {@At("HEAD")})
+  private void thoriumBeginFrame(
+      GraphicsResourceAllocator unusedResourceAllocator,
+      boolean unusedRenderOutline,
       CameraRenderState cameraState,
-      GpuBufferSlice fogBuffer,
-      boolean consistentDepthRequired,
-      CallbackInfo ci
-   ) {
-      HiZ.INSTANCE.beginFrame(cameraState);
-      if (ThoriumWorld.INSTANCE.isActive() && ThoriumWorld.INSTANCE.pipeline() != null) {
-         // Only with improved fog does complete fog equal the sky behind it.
-         boolean sky = this.optionsRenderState.improvedFog;
-         ThoriumWorld.INSTANCE.pipeline().setFogEnds(
-            sky ? cameraState.fogData.renderDistanceEnd : Float.MAX_VALUE, sky ? cameraState.fogData.environmentalEnd : Float.MAX_VALUE
-         );
-      }
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         FrameProfiler.begin(3);
-         ThoriumWorld.INSTANCE.beginFrame(cameraState, this.levelRenderState.chunkLoadingRenderState);
-         FrameProfiler.end(3);
-      }
-   }
+      GpuBufferSlice unusedFogBuffer,
+      boolean unusedConsistentDepthRequired,
+      CallbackInfo unusedCi) {
+    HiZ.INSTANCE.beginFrame(cameraState);
+    if (ThoriumWorld.INSTANCE.isActive() && ThoriumWorld.INSTANCE.pipeline() != null) {
+      // Only with improved fog does complete fog equal the sky behind it.
+      boolean sky = this.optionsRenderState.improvedFog;
+      ThoriumWorld.INSTANCE
+          .pipeline()
+          .setFogEnds(
+              sky ? cameraState.fogData.renderDistanceEnd : Float.MAX_VALUE,
+              sky ? cameraState.fogData.environmentalEnd : Float.MAX_VALUE);
+    }
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      FrameProfiler.begin(FrameProfiler.Phase.TERRAIN);
+      ThoriumWorld.INSTANCE.beginFrame(cameraState, this.levelRenderState.chunkLoadingRenderState);
+      FrameProfiler.end(FrameProfiler.Phase.TERRAIN);
+    }
+  }
 
-   @Inject(
+  @Inject(
       method = {"render"},
-      at = {@At("RETURN")}
-   )
-   private void thoriumEndFrame(CallbackInfo ci) {
-      ThoriumWorld.INSTANCE.endFrame();
-   }
+      at = {@At("RETURN")})
+  private void thoriumEndFrame(CallbackInfo unusedCi) {
+    ThoriumWorld.INSTANCE.endFrame();
+  }
 
-   /** The clear that WaterMaskClearMixin leaves out, for the frames that need it. */
-   @Inject(method = "executeWaterMask", at = @At("HEAD"), require = 1)
-   private void thoriumClearWaterMask(CallbackInfo ci) {
-      RenderSystem.getDevice().createCommandEncoder().clearColorTexture(this.targets.waterMask.get().getColorTexture(), new Vector4f(-1.0F));
-   }
+  /** The clear that WaterMaskClearMixin leaves out, for the frames that need it. */
+  @Inject(method = "executeWaterMask", at = @At("HEAD"), require = 1)
+  private void thoriumClearWaterMask(CallbackInfo unusedCi) {
+    RenderSystem.getDevice()
+        .createCommandEncoder()
+        .clearColorTexture(this.targets.waterMask.get().getColorTexture(), new Vector4f(-1.0F));
+  }
 
-   @Inject(
+  @Inject(
       method = {"invalidateCompiledGeometry"},
       at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void thoriumReset(ClientLevel level, Options options, Camera camera, BlockColors blockColors, CallbackInfo ci) {
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         this.cloudRenderer().markForRebuild();
-         ThoriumWorld.INSTANCE.reset(level, options);
-         ci.cancel();
-      }
-   }
+      cancellable = true)
+  private void thoriumReset(
+      ClientLevel level,
+      Options options,
+      Camera unusedCamera,
+      BlockColors unusedBlockColors,
+      CallbackInfo ci) {
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      this.cloudRenderer().markForRebuild();
+      ThoriumWorld.INSTANCE.reset(level, options);
+      ci.cancel();
+    }
+  }
 
-   @Inject(
+  @Inject(
       method = {"resetLevelRenderData"},
-      at = {@At("HEAD")}
-   )
-   private void thoriumCloseLevel(CallbackInfo ci) {
-      HiZ.INSTANCE.reset();
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         ThoriumWorld.INSTANCE.closeLevel();
-      }
-   }
+      at = {@At("HEAD")})
+  private void thoriumCloseLevel(CallbackInfo unusedCi) {
+    HiZ.INSTANCE.reset();
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      ThoriumWorld.INSTANCE.closeLevel();
+    }
+  }
 
-   @Inject(
+  @Inject(
       method = {"repositionCamera"},
       at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void thoriumNoViewArea(CameraRenderState camera, CallbackInfo ci) {
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         ci.cancel();
-      }
-   }
+      cancellable = true)
+  private void thoriumNoViewArea(CallbackInfo ci) {
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      ci.cancel();
+    }
+  }
 
-   @Inject(
+  @Inject(
       method = {"compileSections"},
       at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void thoriumNoVanillaCompile(CameraRenderState camera, CallbackInfo ci) {
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         ci.cancel();
-      }
-   }
+      cancellable = true)
+  private void thoriumNoVanillaCompile(CallbackInfo ci) {
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      ci.cancel();
+    }
+  }
 
-   @Inject(
+  @Inject(
       method = {"prepareChunkRenders", "prepareChunkRendersIndirect"},
       at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void thoriumNoVanillaDraws(Matrix4fc modelViewMatrix, boolean respectTranslucentOrder, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         java.util.Map<ChunkSectionLayer, List<ChunkSectionsToRender.DrawSeparateDrawGroup>> empty = new EnumMap<>(ChunkSectionLayer.class);
+      cancellable = true)
+  private void thoriumNoVanillaDraws(CallbackInfoReturnable<ChunkSectionsToRender> cir) {
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      java.util.Map<ChunkSectionLayer, List<ChunkSectionsToRender.DrawSeparateDrawGroup>> empty =
+          new EnumMap<>(ChunkSectionLayer.class);
 
-         for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
-            empty.put(layer, List.of());
-         }
-
-         // Never drawn from: Thorium takes over renderGroup while it is active.
-         cir.setReturnValue(new ChunkSectionsToRender.DrawSeparate(null, empty, 0, new GpuBufferSlice[0]));
+      for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+        empty.put(layer, List.of());
       }
-   }
 
-   @Inject(
+      // Never drawn from: Thorium takes over renderGroup while it is active.
+      cir.setReturnValue(
+          new ChunkSectionsToRender.DrawSeparate(null, empty, 0, new GpuBufferSlice[0]));
+    }
+  }
+
+  @Inject(
       method = {"isSectionCompiledAndVisible"},
       at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void thoriumSectionReady(BlockPos pos, long gameTime, CallbackInfoReturnable<Boolean> cir) {
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         cir.setReturnValue(ThoriumWorld.INSTANCE.isSectionReady(pos));
-      }
-   }
+      cancellable = true)
+  private void thoriumSectionReady(
+      BlockPos pos, long unusedGameTime, CallbackInfoReturnable<Boolean> cir) {
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      cir.setReturnValue(ThoriumWorld.INSTANCE.isSectionReady(pos));
+    }
+  }
 
-   @Inject(
+  @Inject(
       method = {"hasRenderedAllSections"},
       at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void thoriumAllBuilt(CallbackInfoReturnable<Boolean> cir) {
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         cir.setReturnValue(ThoriumWorld.INSTANCE.allBuilt());
-      }
-   }
+      cancellable = true)
+  private void thoriumAllBuilt(CallbackInfoReturnable<Boolean> cir) {
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      cir.setReturnValue(ThoriumWorld.INSTANCE.allBuilt());
+    }
+  }
 }

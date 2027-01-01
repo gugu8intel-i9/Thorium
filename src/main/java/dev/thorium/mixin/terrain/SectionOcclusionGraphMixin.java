@@ -9,14 +9,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({SectionOcclusionGraph.class})
 public class SectionOcclusionGraphMixin {
-   @Inject(
+  @Inject(
       method = {"update", "addSectionsInFrustum"},
       at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void thoriumDisabled(CallbackInfo ci) {
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         ci.cancel();
-      }
-   }
+      cancellable = true)
+  private void thoriumDisabled(CallbackInfo ci) {
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      ci.cancel();
+    }
+  }
 }

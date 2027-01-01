@@ -16,29 +16,37 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Glass behind the line you type in. */
 @Mixin(ChatScreen.class)
 public class ChatInputGlassMixin {
-   private static final int INSET = 4;
+  private static final int INSET = 4;
 
-   @Shadow
-   protected EditBox input;
+  @Shadow protected EditBox input;
 
-   /** Keeps what you type clear of the rounded edge. */
-   @Inject(method = "init", at = @At("TAIL"))
-   private void thoriumInset(CallbackInfo ci) {
-      if (Features.GLASS_BARS.chat()) {
-         this.input.setX(this.input.getX() + INSET);
-         this.input.setWidth(this.input.getWidth() - 2 * INSET);
-      }
-   }
+  /** Keeps what you type clear of the rounded edge. */
+  @Inject(method = "init", at = @At("TAIL"))
+  private void thoriumInset(CallbackInfo unusedCi) {
+    if (Features.GLASS_BARS.chat()) {
+      this.input.setX(this.input.getX() + INSET);
+      this.input.setWidth(this.input.getWidth() - 2 * INSET);
+    }
+  }
 
-   @WrapOperation(
+  @WrapOperation(
       method = "extractRenderState",
-      at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V")
-   )
-   private void thoriumGlass(GuiGraphicsExtractor g, int left, int top, int right, int bottom, int colour, Operation<Void> original) {
-      if (Features.GLASS_BARS.chat() && colour >>> 24 != 0) {
-         Glass.pane(g, left, top, right - left, bottom - top, 5, Features.GLASS_BARS.tint.get());
-      } else {
-         original.call(g, left, top, right, bottom, colour);
-      }
-   }
+      at =
+          @At(
+              value = "INVOKE",
+              target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"))
+  private void thoriumGlass(
+      GuiGraphicsExtractor g,
+      int left,
+      int top,
+      int right,
+      int bottom,
+      int colour,
+      Operation<Void> original) {
+    if (Features.GLASS_BARS.chat() && colour >>> 24 != 0) {
+      Glass.pane(g, left, top, right - left, bottom - top, 5, Features.GLASS_BARS.tint.get());
+    } else {
+      original.call(g, left, top, right, bottom, colour);
+    }
+  }
 }

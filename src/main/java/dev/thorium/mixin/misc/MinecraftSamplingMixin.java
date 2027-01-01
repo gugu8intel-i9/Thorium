@@ -10,12 +10,13 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin({Minecraft.class})
 public abstract class MinecraftSamplingMixin {
-   @ModifyReturnValue(
+  @ModifyReturnValue(
       method = {"constructProfiler"},
-      at = {@At("RETURN")}
-   )
-   private ProfilerFiller thoriumSample(ProfilerFiller original) {
-      ProfilerFiller withGpu = ProfilerFiller.combine(original, GpuProfiler.SECTIONS);
-      return SectionProfiler.INSTANCE.isSampling() ? ProfilerFiller.combine(withGpu, SectionProfiler.INSTANCE) : withGpu;
-   }
+      at = {@At("RETURN")})
+  private ProfilerFiller thoriumSample(ProfilerFiller original) {
+    ProfilerFiller withGpu = ProfilerFiller.combine(original, GpuProfiler.SECTIONS);
+    return SectionProfiler.INSTANCE.isSampling()
+        ? ProfilerFiller.combine(withGpu, SectionProfiler.INSTANCE)
+        : withGpu;
+  }
 }

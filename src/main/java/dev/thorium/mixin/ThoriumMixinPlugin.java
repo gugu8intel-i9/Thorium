@@ -8,34 +8,43 @@ import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 public final class ThoriumMixinPlugin implements IMixinConfigPlugin {
-   private static final boolean SODIUM = FabricLoader.getInstance().isModLoaded("sodium");
+  private static final boolean SODIUM = FabricLoader.getInstance().isModLoaded("sodium");
 
-   public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-      if (!SODIUM) {
-         return true;
-      }
+  @Override
+  public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+    if (!SODIUM) {
+      return true;
+    }
 
-      String name = mixinClassName.substring("dev.thorium.mixin.".length());
-      return !name.startsWith("terrain.") && !name.startsWith("cull.Cloud") && !name.equals("cull.LevelExtractorTerrainMixin") && !name.equals("cull.ChunkLightMixin") && !name.equals("misc.VideoSettingsScreenMixin");
-   }
+    String name = mixinClassName.substring("dev.thorium.mixin.".length());
+    return !name.startsWith("terrain.")
+        && !name.startsWith("cull.Cloud")
+        && !name.equals("cull.LevelExtractorTerrainMixin")
+        && !name.equals("cull.ChunkLightMixin")
+        && !name.equals("misc.VideoSettingsScreenMixin");
+  }
 
-   public void onLoad(String mixinPackage) {
-   }
+  @Override
+  public void onLoad(String mixinPackage) {}
 
-   public String getRefMapperConfig() {
-      return null;
-   }
+  @Override
+  public String getRefMapperConfig() {
+    return null;
+  }
 
-   public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
-   }
+  @Override
+  public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
 
-   public List<String> getMixins() {
-      return null;
-   }
+  @Override
+  public List<String> getMixins() {
+    return null;
+  }
 
-   public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
-   }
+  @Override
+  public void preApply(
+      String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
 
-   public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
-   }
+  @Override
+  public void postApply(
+      String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
 }

@@ -11,15 +11,18 @@ import org.spongepowered.asm.mixin.injection.At;
 /** The cloud shader that knows faces of more than one cell. */
 @Mixin(RenderPipelines.class)
 public class CloudShaderMixin {
-   @WrapOperation(
+  @WrapOperation(
       method = "lambda$clouds$0",
-      at = @At(
-         value = "INVOKE",
-         target = "Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;withVertexShader(Ljava/lang/String;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;"
-      ),
-      require = 1
-   )
-   private static RenderPipeline.Builder thoriumLargerFaces(RenderPipeline.Builder builder, String shader, Operation<RenderPipeline.Builder> original) {
-      return builder.withVertexShader(Identifier.fromNamespaceAndPath("thorium", "core/clouds"));
-   }
+      at =
+          @At(
+              value = "INVOKE",
+              target =
+                  "Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;withVertexShader(Ljava/lang/String;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;"),
+      require = 1)
+  private static RenderPipeline.Builder thoriumLargerFaces(
+      RenderPipeline.Builder builder,
+      String unusedShader,
+      Operation<RenderPipeline.Builder> unusedOriginal) {
+    return builder.withVertexShader(Identifier.fromNamespaceAndPath("thorium", "core/clouds"));
+  }
 }

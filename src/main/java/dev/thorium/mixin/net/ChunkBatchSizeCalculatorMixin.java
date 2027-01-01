@@ -9,12 +9,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({ChunkBatchSizeCalculator.class})
 public abstract class ChunkBatchSizeCalculatorMixin {
-   @Inject(
+  @Inject(
       method = {"getDesiredChunksPerTick"},
       at = {@At("RETURN")},
-      cancellable = true
-   )
-   private void thoriumPace(CallbackInfoReturnable<Float> cir) {
-      cir.setReturnValue(ChunkPacer.INSTANCE.apply(cir.getReturnValueF()));
-   }
+      cancellable = true)
+  private void thoriumPace(CallbackInfoReturnable<Float> cir) {
+    cir.setReturnValue(ChunkPacer.INSTANCE.apply(cir.getReturnValueF()));
+  }
 }

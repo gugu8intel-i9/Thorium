@@ -1,55 +1,58 @@
 package dev.thorium.render;
 
 import dev.thorium.world.ThoriumSection;
-import java.util.Arrays;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import net.minecraft.world.phys.Vec3;
 
-public final class Residency {
-   private static final long RESTORE_BYTES_PER_FRAME = 16777216L;
+/** Which sections are on the graphics card, and which to take off it when it is full. */
+final class Residency {
+  private static final double HALF = 8.0;
+  private final Set<ThoriumSection> resident = new ReferenceOpenHashSet<>();
+  private Vec3 camera = Vec3.ZERO;
+  private int frame;
 
-   private Residency() {
-   }
+  void beginFrame(Collection<ThoriumSection> visible, Vec3 position) {
+    this.camera = position;
+    this.frame++;
+    for (ThoriumSection section : visible) {
+      section.residencyFrame = this.frame;
+    }
+  }
 
-   public static void update(TerrainStorage storage, List<ThoriumSection> visible, double camX, double camY, double camZ) {
-      storage.beginFrame(visible, camX, camY, camZ);
-      if (storage.evictedCount() != 0) {
-         long budget = 16777216L;
+  void add(ThoriumSection section) {
+    this.resident.add(section);
+  }
 
-         for (ThoriumSection section : visible) {
-            if (section.ramCopy != null && section.slot < 0) {
-               if (!storage.restore(section, camX, camY, camZ)) {
-                  break;
-               }
+  void remove(ThoriumSection section) {
+    this.resident.remove(section);
+  }
 
-               budget -= section.vramBytes;
-               if (budget <= 0L) {
-                  break;
-               }
-            }
-         }
-      }
-   }
+  /**
+   * The farthest sections out of view that hold this kind of face, enough of them to free that many
+   * bytes if there are.
+   */
+  List<ThoriumSection> victims(int kind, long bytes) {
+    List<ThoriumSection> farthest =
+        this.resident.stream()
+            .filter(
+                section -> section.residencyFrame != this.frame && section.kindUnits[kind] != 0L)
+            .sorted(Comparator.comparingDouble(this::distance).reversed())
+            .toList();
+    long freed = 0L;
+    int count = 0;
+    while (count < farthest.size() && freed < bytes) {
+      freed += farthest.get(count).ramBytes;
+      count++;
+    }
+    return farthest.subList(0, count);
+  }
 
-   public static int[] pickVictims(double[] distances, long[] sizes, int count, long bytes) {
-      Integer[] order = new Integer[count];
-
-      for (int i = 0; i < count; i++) {
-         order[i] = i;
-      }
-
-      Arrays.sort(order, (a, b) -> Double.compare(distances[b], distances[a]));
-      int picked = 0;
-
-      for (long freed = 0L; picked < count && freed < bytes; picked++) {
-         freed += sizes[order[picked]];
-      }
-
-      int[] result = new int[picked];
-
-      for (int i = 0; i < picked; i++) {
-         result[i] = order[i];
-      }
-
-      return result;
-   }
+  private double distance(ThoriumSection section) {
+    return this.camera.distanceToSqr(
+        section.minBlockX() + HALF, section.minBlockY() + HALF, section.minBlockZ() + HALF);
+  }
 }

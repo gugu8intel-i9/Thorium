@@ -12,50 +12,47 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(SpriteContents.AnimationState.class)
 public abstract class AnimationStateMixin implements SpriteAnimation.Owned {
-   @Shadow
-   private boolean isDirty;
-   @Unique
-   private SpriteContents thoriumSprite;
-   /** Its picture in the texture sheet is behind the animation. */
-   @Unique
-   private boolean thoriumBehind;
-   @Unique
-   private boolean thoriumHold;
-   @Unique
-   private int thoriumDrawnFrame;
+  @Shadow private boolean isDirty;
+  @Unique private SpriteContents thoriumSprite;
 
-   @Override
-   public void thoriumSetSprite(SpriteContents sprite) {
-      this.thoriumSprite = sprite;
-   }
+  /** Its picture in the texture sheet is behind the animation. */
+  @Unique private boolean thoriumBehind;
 
-   @Shadow
-   public abstract boolean needsToDraw();
+  @Unique private boolean thoriumHold;
+  @Unique private int thoriumDrawnFrame;
 
-   @Inject(method = "tick", at = @At("RETURN"))
-   private void thoriumPace(CallbackInfo ci) {
-      this.thoriumHold = false;
-      if (!SpriteAnimation.active() || this.thoriumSprite == null) {
-         return;
-      }
-      boolean changed = this.needsToDraw() || this.thoriumBehind;
-      if (!changed) {
-         return;
-      }
-      if (this.thoriumDrawnFrame != SpriteAnimation.frame() && SpriteAnimation.due(this.thoriumSprite)) {
-         this.thoriumDrawnFrame = SpriteAnimation.frame();
-         this.thoriumBehind = false;
-         this.isDirty = true;
-      } else {
-         this.thoriumBehind = true;
-         this.thoriumHold = true;
-      }
-   }
+  @Override
+  public void thoriumSetSprite(SpriteContents sprite) {
+    this.thoriumSprite = sprite;
+  }
 
-   @Inject(method = "needsToDraw", at = @At("HEAD"), cancellable = true)
-   private void thoriumHold(CallbackInfoReturnable<Boolean> cir) {
-      if (this.thoriumHold) {
-         cir.setReturnValue(false);
-      }
-   }
+  @Shadow
+  public abstract boolean needsToDraw();
+
+  @Inject(method = "tick", at = @At("RETURN"))
+  private void thoriumPace(CallbackInfo unusedCi) {
+    this.thoriumHold = false;
+    if (!SpriteAnimation.active() || this.thoriumSprite == null) {
+      return;
+    }
+    if (!this.needsToDraw() && !this.thoriumBehind) {
+      return;
+    }
+    boolean draw =
+        this.thoriumDrawnFrame != SpriteAnimation.frame()
+            && SpriteAnimation.due(this.thoriumSprite);
+    if (draw) {
+      this.thoriumDrawnFrame = SpriteAnimation.frame();
+    }
+    this.isDirty = this.isDirty || draw;
+    this.thoriumBehind = !draw;
+    this.thoriumHold = !draw;
+  }
+
+  @Inject(method = "needsToDraw", at = @At("HEAD"), cancellable = true)
+  private void thoriumHold(CallbackInfoReturnable<Boolean> cir) {
+    if (this.thoriumHold) {
+      cir.setReturnValue(false);
+    }
+  }
 }

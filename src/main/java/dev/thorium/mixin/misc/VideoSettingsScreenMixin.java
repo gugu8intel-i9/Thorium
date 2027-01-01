@@ -14,21 +14,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({VideoSettingsScreen.class})
 public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
-   private VideoSettingsScreenMixin(Screen lastScreen, Options options, Component title) {
-      super(lastScreen, options, title);
-   }
+  protected VideoSettingsScreenMixin(Screen lastScreen, Options options, Component title) {
+    super(lastScreen, options, title);
+  }
 
-   @Inject(
+  @Inject(
       method = {"addOptions"},
-      at = {@At("TAIL")}
-   )
-   private void thoriumAddButton(CallbackInfo ci) {
-      this.list
-         .addBig(
-            Button.builder(
-                  Component.translatable("thorium.options.button"), button -> this.minecraft.gui.setScreen(new ThoriumOptionsScreen(this, this.options))
-               )
-               .build()
-         );
-   }
+      at = {@At("TAIL")})
+  private void thoriumAddButton(CallbackInfo unusedCi) {
+    this.list.addBig(
+        Button.builder(
+                Component.translatable("thorium.options.button"),
+                button ->
+                    this.minecraft.gui.setScreen(new ThoriumOptionsScreen(this, this.options)))
+            .build());
+  }
 }

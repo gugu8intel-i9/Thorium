@@ -14,27 +14,76 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 /** Minecraft's own menus as glass: see {@link GlassMenus} and {@link GlassPanels}. */
 @Mixin(GuiGraphicsExtractor.class)
 public class GlassMenusMixin {
-   @WrapMethod(method = "blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIII)V")
-   private void thoriumSprite(GuiPipeline pipeline, Identifier id, int x, int y, int width, int height, int colour, Operation<Void> original) {
-      if (!GlassMenus.sprite((GuiGraphicsExtractor)(Object)this, id, x, y, width, height, colour)) {
-         original.call(pipeline, id, x, y, width, height, colour);
-      }
-   }
+  @WrapMethod(
+      method =
+          "blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIII)V")
+  private void thoriumSprite(
+      GuiPipeline pipeline,
+      Identifier id,
+      int x,
+      int y,
+      int width,
+      int height,
+      int colour,
+      Operation<Void> original) {
+    if (!GlassMenus.sprite((GuiGraphicsExtractor) (Object) this, id, x, y, width, height, colour)) {
+      original.call(pipeline, id, x, y, width, height, colour);
+    }
+  }
 
-   @WrapMethod(method = "blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V")
-   private void thoriumPanel(
-      GuiPipeline pipeline, Identifier id, int x, int y, float u, float v, int width, int height, int partWidth, int partHeight,
-      int sheetWidth, int sheetHeight, int colour, Operation<Void> original
-   ) {
-      if (!GlassPanels.draw((GuiGraphicsExtractor)(Object)this, id, x, y, u, v, width, height, sheetWidth, sheetHeight)) {
-         original.call(pipeline, id, x, y, u, v, width, height, partWidth, partHeight, sheetWidth, sheetHeight, colour);
-      }
-   }
+  @WrapMethod(
+      method =
+          "blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V")
+  private void thoriumPanel(
+      GuiPipeline pipeline,
+      Identifier id,
+      int x,
+      int y,
+      float u,
+      float v,
+      int width,
+      int height,
+      int partWidth,
+      int partHeight,
+      int sheetWidth,
+      int sheetHeight,
+      int colour,
+      Operation<Void> original) {
+    if (!GlassPanels.draw(
+        (GuiGraphicsExtractor) (Object) this,
+        id,
+        x,
+        y,
+        u,
+        v,
+        width,
+        height,
+        sheetWidth,
+        sheetHeight)) {
+      original.call(
+          pipeline,
+          id,
+          x,
+          y,
+          u,
+          v,
+          width,
+          height,
+          partWidth,
+          partHeight,
+          sheetWidth,
+          sheetHeight,
+          colour);
+    }
+  }
 
-   @ModifyVariable(
-      method = "text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)V", at = @At("HEAD"), argsOnly = true, ordinal = 2
-   )
-   private int thoriumLabel(int colour) {
-      return GlassMenus.textColour(colour);
-   }
+  @ModifyVariable(
+      method =
+          "text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)V",
+      at = @At("HEAD"),
+      argsOnly = true,
+      ordinal = 2)
+  private int thoriumLabel(int colour) {
+    return GlassMenus.textColour(colour);
+  }
 }

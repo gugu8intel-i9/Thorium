@@ -28,74 +28,75 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({LevelExtractor.class})
 public class LevelExtractorTerrainMixin {
-   @Shadow
-   @Nullable
-   private ClientLevel level;
-   @Shadow
-   @Final
-   private LevelRenderer levelRenderer;
+  @Shadow @Nullable private ClientLevel level;
+  @Shadow @Final private LevelRenderer levelRenderer;
 
-   @Inject(
+  @Inject(
       method = {"setSectionDirty(IIIZ)V"},
       at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void thoriumMarkDirty(int sectionX, int sectionY, int sectionZ, boolean playerChanged, CallbackInfo ci) {
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         ThoriumWorld.INSTANCE.markDirty(sectionX, sectionY, sectionZ, playerChanged);
-         ci.cancel();
-      }
-   }
+      cancellable = true)
+  private void thoriumMarkDirty(
+      int sectionX, int sectionY, int sectionZ, boolean playerChanged, CallbackInfo ci) {
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      ThoriumWorld.INSTANCE.markDirty(sectionX, sectionY, sectionZ, playerChanged);
+      ci.cancel();
+    }
+  }
 
-   @Inject(
+  @Inject(
       method = {"countRenderedSections"},
       at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void thoriumCountSections(CallbackInfoReturnable<Integer> cir) {
-      if (ThoriumWorld.INSTANCE.isActive()) {
-         int count = 0;
+      cancellable = true)
+  private void thoriumCountSections(CallbackInfoReturnable<Integer> cir) {
+    if (ThoriumWorld.INSTANCE.isActive()) {
+      int count = 0;
 
-         for (ThoriumSection section : ThoriumWorld.INSTANCE.visibleSections()) {
-            if (section.hasGeometry()) {
-               count++;
-            }
-         }
-
-         cir.setReturnValue(count);
+      for (ThoriumSection section : ThoriumWorld.INSTANCE.visibleSections()) {
+        if (section.hasGeometry()) {
+          count++;
+        }
       }
-   }
 
-   @Inject(
+      cir.setReturnValue(count);
+    }
+  }
+
+  @Inject(
       method = {"extractVisibleBlockEntities"},
-      at = {@At("TAIL")}
-   )
-   private void thoriumExtractBlockEntities(Camera camera, float partialTick, LevelRenderState levelRenderState, CallbackInfo ci) {
-      if (ThoriumWorld.INSTANCE.isActive() && this.level != null) {
-         Vec3 cameraPos = camera.position();
-         PoseStack poseStack = new PoseStack();
-         BlockEntityRenderDispatcher dispatcher = this.levelRenderer.blockEntityRenderDispatcher();
+      at = {@At("TAIL")})
+  private void thoriumExtractBlockEntities(
+      Camera camera, float partialTick, LevelRenderState levelRenderState, CallbackInfo unusedCi) {
+    if (ThoriumWorld.INSTANCE.isActive() && this.level != null) {
+      Vec3 cameraPos = camera.position();
+      PoseStack poseStack = new PoseStack();
+      BlockEntityRenderDispatcher dispatcher = this.levelRenderer.blockEntityRenderDispatcher();
 
-         for (ThoriumSection section : ThoriumWorld.INSTANCE.visibleSections()) {
-            for (BlockEntity blockEntity : section.blockEntities) {
-               if (!blockEntity.isRemoved() && !Culling.isBlockEntityHidden(blockEntity)) {
-                  BlockPos blockPos = blockEntity.getBlockPos();
-                  SortedSet<BlockDestructionProgress> progresses = this.level.destructionProgress().get(blockPos.asLong());
-                  CrumblingOverlay breakProgress = null;
-                  if (progresses != null && !progresses.isEmpty()) {
-                     poseStack.pushPose();
-                     poseStack.translate(blockPos.getX() - cameraPos.x, blockPos.getY() - cameraPos.y, blockPos.getZ() - cameraPos.z);
-                     breakProgress = new CrumblingOverlay(progresses.last().getProgress(), poseStack.last());
-                     poseStack.popPose();
-                  }
-
-                  BlockEntityRenderState state = dispatcher.tryExtractRenderState(blockEntity, partialTick, breakProgress, false);
-                  if (state != null) {
-                     levelRenderState.blockEntityRenderStates.add(state);
-                  }
-               }
+      for (ThoriumSection section : ThoriumWorld.INSTANCE.visibleSections()) {
+        for (BlockEntity blockEntity : section.blockEntities) {
+          if (!blockEntity.isRemoved() && !Culling.isBlockEntityHidden(blockEntity)) {
+            BlockPos blockPos = blockEntity.getBlockPos();
+            SortedSet<BlockDestructionProgress> progresses =
+                this.level.destructionProgress().get(blockPos.asLong());
+            CrumblingOverlay breakProgress = null;
+            if (progresses != null && !progresses.isEmpty()) {
+              poseStack.pushPose();
+              poseStack.translate(
+                  blockPos.getX() - cameraPos.x,
+                  blockPos.getY() - cameraPos.y,
+                  blockPos.getZ() - cameraPos.z);
+              breakProgress =
+                  new CrumblingOverlay(progresses.last().getProgress(), poseStack.last());
+              poseStack.popPose();
             }
-         }
+
+            BlockEntityRenderState state =
+                dispatcher.tryExtractRenderState(blockEntity, partialTick, breakProgress, false);
+            if (state != null) {
+              levelRenderState.blockEntityRenderStates.add(state);
+            }
+          }
+        }
       }
-   }
+    }
+  }
 }
