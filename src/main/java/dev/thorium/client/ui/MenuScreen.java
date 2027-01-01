@@ -2,6 +2,8 @@ package dev.thorium.client.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.thorium.client.Feature;
+import dev.thorium.client.Glass;
+import dev.thorium.client.Lettering;
 import dev.thorium.client.Profiles;
 import dev.thorium.client.ThoriumClient;
 import dev.thorium.client.hud.HudItem;
@@ -22,10 +24,10 @@ import org.jspecify.annotations.Nullable;
 public final class MenuScreen extends PageScreen {
    private static final int SIDE = 84;
    private static final int PAD = 6;
-   private static final int CARD = 38;
+   private static final int CARD = 40;
    private static final int GAP = 4;
    private static final int TAB_HEIGHT = 17;
-   private static final int TOP = 26;
+   private static final int TOP = 30;
    private static final int TYPED_MAX = 24;
 
    private enum Tab {
@@ -80,17 +82,17 @@ public final class MenuScreen extends PageScreen {
 
    @Override
    void page(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-      this.panelWidth = Math.min(this.width - 16, 440);
+      this.panelWidth = Math.min(this.width - 16, 452);
       this.panelHeight = Math.min(this.height - 16, 260);
       this.left = (this.width - this.panelWidth) / 2;
       this.top = (this.height - this.panelHeight) / 2;
-      Paint.box(g, this.left, this.top, this.panelWidth, this.panelHeight, Paint.panel());
+      Glass.thickPane(g, this.left, this.top, this.panelWidth, this.panelHeight, 16, Paint.panel());
       this.sidebar(g, mouseX, mouseY);
-      int x = this.left + SIDE + PAD;
-      int width = this.panelWidth - SIDE - 2 * PAD - 4;
+      int x = this.left + SIDE + PAD + 2;
+      int width = this.panelWidth - SIDE - 2 * PAD - 8;
       this.header(g, mouseX, mouseY, x, width);
       int listTop = this.top + TOP;
-      int listBottom = this.top + this.panelHeight - PAD;
+      int listBottom = this.top + this.panelHeight - 10;
       this.scroll = Math.clamp(this.scroll, 0.0, Math.max(0, this.contentHeight - (listBottom - listTop)));
       this.clip(g, x, listTop, x + width + 6, listBottom);
       int y = listTop - (int)this.scroll;
@@ -101,20 +103,20 @@ public final class MenuScreen extends PageScreen {
    }
 
    private void sidebar(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-      Paint.box(g, this.left, this.top, SIDE, this.panelHeight, Paint.side());
-      Paint.text(g, this.font, "THORIUM", this.left + 10, this.top + 9, Paint.accent());
+      g.fill(this.left + SIDE, this.top + 12, this.left + SIDE + 1, this.top + this.panelHeight - 12, Paint.track());
+      Paint.text(g, this.font, "Thorium", this.left + 12, this.top + 11, Paint.text());
       int y = this.top + TOP;
       for (Tab each : Tab.values()) {
          boolean current = each == tab;
          if (current || this.over(mouseX, mouseY, this.left + 4, y, SIDE - 8, TAB_HEIGHT - 1)) {
-            Paint.box(g, this.left + 4, y, SIDE - 8, TAB_HEIGHT - 1, current ? Paint.accent() : Paint.cardHover());
+            Glass.card(g, this.left + 6, y, SIDE - 12, TAB_HEIGHT - 1, 8, current ? Paint.accent() : Paint.cardHover());
          }
-         Paint.text(g, this.font, each.title, this.left + 10, y + 4, current ? 0xFFFFFFFF : Paint.text());
+         Paint.text(g, this.font, each.title, this.left + 14, y + 4, current ? 0xFFFFFFFF : Paint.text());
          this.click(this.left + 4, y, SIDE - 8, TAB_HEIGHT, () -> this.go(each, null));
          y += TAB_HEIGHT;
       }
       this.button(
-         g, mouseX, mouseY, "Move HUD", this.left + 4, this.top + this.panelHeight - 22, SIDE - 8, 18, false,
+         g, mouseX, mouseY, "Move HUD", this.left + 8, this.top + this.panelHeight - 26, SIDE - 16, 18, false,
          () -> this.minecraft.gui.setScreen(new HudEditorScreen(this))
       );
    }
@@ -127,7 +129,7 @@ public final class MenuScreen extends PageScreen {
    }
 
    private void header(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int width) {
-      int y = this.top + PAD;
+      int y = this.top + 9;
       Feature feature = this.opened;
       if (feature != null) {
          this.button(g, mouseX, mouseY, "< Back", x, y, 44, 16, false, () -> this.go(tab, null));
@@ -139,10 +141,10 @@ public final class MenuScreen extends PageScreen {
       if (tab.listsFeatures() || tab == Tab.PROFILES) {
          boolean search = tab != Tab.PROFILES;
          int room = search ? width : width - 64;
-         Paint.box(g, x, y, room, 16, Paint.card());
+         Glass.card(g, x, y, room, 16, 8, Paint.card());
          String hint = search ? "Type to search" : "Type a name for a new profile";
          String shown = this.typed.isEmpty() ? hint : this.typed + (System.currentTimeMillis() / 500L % 2L == 0L ? "_" : "");
-         Paint.text(g, this.font, Paint.fit(this.font, shown, room - 12), x + PAD, y + 4, this.typed.isEmpty() ? Paint.faint() : Paint.text());
+         Paint.text(g, this.font, Paint.fit(this.font, shown, room - 18), x + 9, y + 4, this.typed.isEmpty() ? Paint.faint() : Paint.text());
          if (!search) {
             this.button(g, mouseX, mouseY, "Create", x + room + 4, y, 60, 16, true, this::createProfile);
          }
@@ -190,16 +192,13 @@ public final class MenuScreen extends PageScreen {
 
    private void card(GuiGraphicsExtractor g, int mouseX, int mouseY, Feature feature, int x, int y, int width) {
       boolean hover = this.over(mouseX, mouseY, x, y, width, CARD);
-      Paint.box(g, x, y, width, CARD, hover ? Paint.cardHover() : Paint.card());
-      if (feature.on()) {
-         g.fill(x, y + 1, x + 2, y + CARD - 1, Paint.accent());
-      }
-      Paint.text(g, this.font, feature.name, x + 7, y + 5, Paint.text());
-      SettingRows.toggle(g, x + width - 28, y + 4, feature.on());
-      int lineY = y + 17;
-      List<FormattedCharSequence> lines = this.font.split(Component.literal(feature.about), width - 12);
+      Paint.card(g, x, y, width, CARD, hover);
+      Paint.text(g, this.font, feature.name, x + 9, y + 6, Paint.text());
+      SettingRows.toggle(g, x + width - 30, y + 6, feature.on());
+      int lineY = y + 18;
+      List<FormattedCharSequence> lines = this.font.split(Lettering.of(feature.about), width - 16);
       for (FormattedCharSequence line : lines.subList(0, Math.min(2, lines.size()))) {
-         g.text(this.font, line, x + 7, lineY, Paint.faint(), false);
+         g.text(this.font, line, x + 9, lineY, Paint.faint(), false);
          lineY += 9;
       }
       this.click(x, y, width, CARD, () -> {
@@ -233,10 +232,10 @@ public final class MenuScreen extends PageScreen {
    private int profiles(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int width) {
       for (String name : Profiles.names()) {
          boolean current = name.equals(Profiles.current());
-         Paint.box(g, x, y, width, 22, Paint.card());
+         Paint.card(g, x, y, width, 22, false);
          Paint.text(g, this.font, name, x + 7, y + 7, Paint.text());
          if (current) {
-            Paint.text(g, this.font, "In use", x + width - 7 - this.font.width("In use"), y + 7, Paint.accent());
+            Paint.text(g, this.font, "In use", x + width - 7 - Lettering.width(this.font, "In use"), y + 7, Paint.accent());
          } else {
             this.button(g, mouseX, mouseY, "Use", x + width - 100, y + 3, 44, 16, true, () -> Profiles.use(name));
             this.button(g, mouseX, mouseY, "Delete", x + width - 52, y + 3, 48, 16, false, () -> Profiles.delete(name));
@@ -247,20 +246,25 @@ public final class MenuScreen extends PageScreen {
    }
 
    private int colours(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int width) {
-      Paint.box(g, x, y, width, 22, Paint.card());
+      Paint.card(g, x, y, width, 22, false);
       Paint.text(g, this.font, "Light menu", x + 7, y + 7, Paint.text());
       SettingRows.toggle(g, x + width - 28, y + 6, Profiles.light());
       this.click(x, y, width, 22, () -> Profiles.setTheme(Profiles.accent(), !Profiles.light()));
       y += 25;
-      Paint.box(g, x, y, width, 48, Paint.card());
+      Paint.card(g, x, y, width, 22, false);
+      Paint.text(g, this.font, "Blur behind glass", x + 7, y + 7, Paint.text());
+      SettingRows.toggle(g, x + width - 28, y + 6, Profiles.blur());
+      this.click(x, y, width, 22, () -> Profiles.setBlur(!Profiles.blur()));
+      y += 25;
+      Paint.card(g, x, y, width, 48, false);
       Paint.text(g, this.font, "Main colour", x + 7, y + 6, Paint.text());
       for (int i = 0; i < Paint.ACCENTS.length; i++) {
          int accent = i;
          int at = x + 7 + i * 24;
          if (i == Profiles.accent()) {
-            Paint.box(g, at - 2, y + 20, 22, 22, Paint.text());
+            Glass.ring(g, at - 2, y + 20, 22, 22, 11, Paint.text());
          }
-         Paint.box(g, at, y + 22, 18, 18, Paint.ACCENTS[i]);
+         Glass.card(g, at, y + 22, 18, 18, 9, Paint.ACCENTS[i]);
          this.click(at - 2, y + 20, 22, 22, () -> Profiles.setTheme(accent, Profiles.light()));
       }
       return y + 51;
@@ -270,7 +274,7 @@ public final class MenuScreen extends PageScreen {
       if (this.contentHeight > height) {
          int size = Math.max(12, height * height / this.contentHeight);
          int at = (int)(this.scroll * (height - size) / (this.contentHeight - height));
-         g.fill(x, y + at, x + 2, y + at + size, Paint.track());
+         Glass.flat(g, x, y + at, 2, size, 1, Paint.track());
          this.zone(x - 2, y, 6, height, true, (mx, my) -> this.scroll = (my - y - size / 2.0) * (this.contentHeight - height) / (height - size));
       }
    }

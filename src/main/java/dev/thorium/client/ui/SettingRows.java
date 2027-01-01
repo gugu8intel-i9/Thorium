@@ -1,5 +1,7 @@
 package dev.thorium.client.ui;
 
+import dev.thorium.client.Glass;
+import dev.thorium.client.Lettering;
 import dev.thorium.client.Setting;
 import java.awt.Color;
 import java.util.List;
@@ -12,6 +14,7 @@ final class SettingRows {
    private static final int ROW = 20;
    private static final int CONTROL = 120;
    private static final int BAR = 14;
+   private static final int KNOB = 10;
    private static final String[] COLOUR_BARS = {"Hue", "Strength", "Brightness", "Opacity"};
    private final PageScreen screen;
    private Setting.@Nullable Colour open;
@@ -29,7 +32,7 @@ final class SettingRows {
          int left = x + width - control - 6;
          boolean opened = setting == this.open;
          int height = ROW + (opened ? COLOUR_BARS.length * BAR + 4 : 0);
-         Paint.box(g, x, y, width, height, Paint.card());
+         Paint.card(g, x, y, width, height, false);
          Paint.text(g, font, Paint.fit(font, setting.name(), left - x - 10), x + 6, y + 6, Paint.text());
          switch (setting) {
             case Setting.Toggle toggle -> {
@@ -40,11 +43,11 @@ final class SettingRows {
                int text = 44;
                this.bar(g, left, y + 3, control - text, (slider.get() - slider.min) / (float)(slider.max - slider.min), Paint.accent(),
                   part -> slider.set(slider.min + Math.round(part * (slider.max - slider.min))));
-               Paint.text(g, font, slider.text(), x + width - 6 - font.width(slider.text()), y + 6, Paint.faint());
+               Paint.text(g, font, slider.text(), x + width - 6 - Lettering.width(font, slider.text()), y + 6, Paint.faint());
             }
             case Setting.Choice choice -> {
                boolean hover = this.screen.over(mouseX, mouseY, left, y + 2, control, ROW - 4);
-               Paint.box(g, left, y + 2, control, ROW - 4, hover ? Paint.cardHover() : Paint.side());
+               Glass.card(g, left, y + 2, control, ROW - 4, 8, hover ? Paint.cardHover() : Paint.card());
                Paint.text(g, font, "<", left + 5, y + 6, Paint.faint());
                Paint.text(g, font, ">", left + control - 10, y + 6, Paint.faint());
                Paint.middle(g, font, Paint.fit(font, choice.text(), control - 24), left + control / 2, y + 6, Paint.text());
@@ -53,10 +56,10 @@ final class SettingRows {
             }
             case Setting.Colour colour -> {
                int swatch = x + width - 36;
-               g.fill(swatch - 1, y + 3, swatch + 31, y + 17, Paint.track());
-               g.fill(swatch, y + 4, swatch + 30, y + 16, 0xFFFFFFFF);
-               g.fill(swatch + 15, y + 4, swatch + 30, y + 16, 0xFF808080);
-               g.fill(swatch, y + 4, swatch + 30, y + 16, colour.get());
+               g.fill(swatch + 6, y + 4, swatch + 15, y + 16, 0xFFFFFFFF);
+               g.fill(swatch + 15, y + 4, swatch + 24, y + 16, 0xFF808080);
+               Glass.flat(g, swatch, y + 4, 30, 12, 6, colour.get());
+               Glass.ring(g, swatch - 1, y + 3, 32, 14, 7, Paint.track());
                this.screen.click(x, y, width, ROW, () -> this.toggleColour(colour));
                if (opened) {
                   this.colourBars(g, font, colour, x, y + ROW, width);
@@ -69,8 +72,8 @@ final class SettingRows {
    }
 
    static void toggle(GuiGraphicsExtractor g, int x, int y, boolean on) {
-      Paint.box(g, x, y, 22, 10, on ? Paint.accent() : Paint.track());
-      Paint.box(g, on ? x + 13 : x + 1, y + 1, 8, 8, 0xFFFFFFFF);
+      Glass.card(g, x, y - 1, 22, 12, 6, on ? Paint.accent() : Paint.track());
+      Glass.flat(g, on ? x + 11 : x + 1, y, 10, 10, 5, 0xFFFFFFFF);
    }
 
    private void toggleColour(Setting.Colour colour) {
@@ -105,10 +108,11 @@ final class SettingRows {
    }
 
    private void bar(GuiGraphicsExtractor g, int x, int y, int length, float value, int colour, Part setter) {
-      int knob = Math.round(value * (length - 4));
-      g.fill(x, y + 6, x + length, y + 8, Paint.track());
-      g.fill(x, y + 6, x + knob, y + 8, colour);
-      Paint.box(g, x + knob, y + 2, 4, 10, Paint.text());
-      this.screen.zone(x - 3, y, length + 6, BAR, true, (mx, my) -> setter.set(Math.clamp((float)(mx - x - 2) / (length - 4), 0.0F, 1.0F)));
+      int knob = Math.round(value * (length - KNOB));
+      Glass.flat(g, x, y + 5, length, 4, 2, Paint.track());
+      Glass.flat(g, x, y + 5, knob + KNOB / 2, 4, 2, colour);
+      Glass.flat(g, x + knob, y + 2, KNOB, KNOB, KNOB / 2, 0xFFFFFFFF);
+      Glass.ring(g, x + knob, y + 2, KNOB, KNOB, KNOB / 2, 0x30000000);
+      this.screen.zone(x - 3, y, length + 6, BAR, true, (mx, my) -> setter.set(Math.clamp((float)(mx - x - KNOB / 2.0) / (length - KNOB), 0.0F, 1.0F)));
    }
 }

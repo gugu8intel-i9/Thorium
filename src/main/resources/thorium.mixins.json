@@ -40,6 +40,8 @@
 		"terrain.SectionOcclusionGraphMixin",
 		"misc.GameRendererProfileMixin",
 		"misc.DebugEntryFpsMixin",
+		"client.GuiAccess",
+		"client.GuiRendererMixin",
 		"client.CameraMixin",
 		"client.MouseHandlerMixin",
 		"client.KeyMappingMixin",

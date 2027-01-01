@@ -333,7 +333,7 @@ vec4 sampleRgss(vec2 uv, vec2 du, vec2 dv) {
     float size = max(texelScreen.x, texelScreen.y) * scale; // texels per pixel, squared
     float duTexels = dot(du, du) * scale;
     float dvTexels = dot(dv, dv) * scale;
-    // Each pixel only pays for the lookups it shows: one up close, four in the distance, both only in the narrow
+    // Each pixel only pays for the lookups it shows: one up close, two in the distance, both only in the narrow
     // band between.
     vec4 near = vec4(0.0);
     if (size < 4.0) {
@@ -352,13 +352,12 @@ vec4 sampleRgss(vec2 uv, vec2 du, vec2 dv) {
         // The four points lie within a fifth of a texel of the middle at this size and cancel out: one shows the same.
         far = textureLod(uAtlas, uv, 0.25 * log2(area));
     } else {
-        // The sampler blends the two mip levels itself, so one lookup per sample point is enough.
+        // The sampler blends the two mip levels itself, so one lookup per sample point is enough. Two points facing
+        // each other stand in for Minecraft's four: the difference is at most an eighth of a texel, as above.
         float mip = max(0.0, 0.25 * log2(max(area, 1e-10)));
         far = textureLod(uAtlas, uv + vec2(0.125, 0.375) * uPixelSize, mip);
         far += textureLod(uAtlas, uv + vec2(-0.125, -0.375) * uPixelSize, mip);
-        far += textureLod(uAtlas, uv + vec2(0.375, -0.125) * uPixelSize, mip);
-        far += textureLod(uAtlas, uv + vec2(-0.375, 0.125) * uPixelSize, mip);
-        far *= 0.25;
+        far *= 0.5;
     }
     if (size >= 4.0) {
         return far;

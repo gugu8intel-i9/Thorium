@@ -16,10 +16,10 @@ public final class ArmourHud extends HudItem {
    };
    private static final int ICON = 16;
    private static final int ROW = 17;
-   private static final int TEXT = 32;
-   private static final int GOOD = 0xFF6BE36B;
-   private static final int LOW = 0xFFFFC44D;
-   private static final int BAD = 0xFFFF5C5C;
+   private static final int TEXT = 28;
+   private static final int GOOD = 0xFF8DF0A6;
+   private static final int LOW = 0xFFFFD479;
+   private static final int BAD = 0xFFFF8A8A;
    private final Setting.Toggle held = this.add(new Setting.Toggle("Held item", true));
    private final Setting.Choice amount = this.add(new Setting.Choice("Show", 0, "Uses left", "Percent", "Bar only"));
    private final Setting.Toggle across = this.add(new Setting.Toggle("Side by side", false));
@@ -57,19 +57,19 @@ public final class ArmourHud extends HudItem {
 
    @Override
    public int width() {
-      return 4 + this.column() * (this.across.get() ? this.items.size() : 1);
+      return 10 + this.column() * (this.across.get() ? this.items.size() : 1);
    }
 
    @Override
    public int height() {
-      return 3 + ROW * (this.across.get() ? 1 : this.items.size());
+      return 5 + ROW * (this.across.get() ? 1 : this.items.size());
    }
 
    @Override
    protected void draw(GuiGraphicsExtractor g, Minecraft mc) {
-      g.fill(0, 0, this.width(), this.height(), this.backColour.get());
-      int x = 2;
-      int y = 2;
+      this.pane(g, 0, 0, this.width(), this.height(), 8);
+      int x = 5;
+      int y = 3;
       for (ItemStack stack : this.items) {
          g.fakeItem(stack, x, y);
          g.itemDecorations(mc.font, stack, x, y);
@@ -78,7 +78,7 @@ public final class ArmourHud extends HudItem {
             int left = max - stack.getDamageValue();
             int percent = left * 100 / max;
             int colour = percent > 50 ? GOOD : percent > 20 ? LOW : BAD;
-            g.text(mc.font, this.amount.get() == 0 ? String.valueOf(left) : percent + "%", x + ICON + 3, y + 4, colour, this.shadow.get());
+            this.text(g, mc, this.amount.get() == 0 ? String.valueOf(left) : percent + "%", x + ICON + 4, y + 4, colour);
          }
          if (this.across.get()) {
             x += this.column();

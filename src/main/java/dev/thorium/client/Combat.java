@@ -31,10 +31,10 @@ public final class Combat {
    }
 
    static List<String> comboText() {
-      return combo < 2 || Util.getMillis() - lastHit > COMBO_MS ? List.of() : List.of(combo + " combo");
+      return combo < 2 || Util.getMillis() - lastHit > COMBO_MS ? List.of() : List.of(combo + "\tcombo");
    }
 
    static List<String> reachText() {
-      return Util.getMillis() - lastHit > REACH_MS || lastHit == 0 ? List.of() : List.of(String.format(Locale.ROOT, "%.2f blocks", reach));
+      return Util.getMillis() - lastHit > REACH_MS || lastHit == 0 ? List.of() : List.of(String.format(Locale.ROOT, "%.2f\tblocks", reach));
    }
 }

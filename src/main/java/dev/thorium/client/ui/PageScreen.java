@@ -1,8 +1,10 @@
 package dev.thorium.client.ui;
 
+import dev.thorium.client.Glass;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -31,6 +33,16 @@ abstract class PageScreen extends Screen {
       super(title);
    }
 
+   /** In a world, only a light veil: the glass blurs what is behind it by itself. */
+   @Override
+   public void extractBackground(GuiGraphicsExtractor g) {
+      if (this.minecraft.level == null) {
+         super.extractBackground(g);
+      } else {
+         g.fill(0, 0, this.width, this.height, 0x38000000);
+      }
+   }
+
    abstract void page(GuiGraphicsExtractor g, int mouseX, int mouseY);
 
    @Override
@@ -42,12 +54,14 @@ abstract class PageScreen extends Screen {
    /** Until {@link #unclip}, draws and takes clicks only between these heights. */
    final void clip(GuiGraphicsExtractor g, int x0, int top, int x1, int bottom) {
       g.enableScissor(x0, top, x1, bottom);
+      Glass.clip(new ScreenRectangle(x0, top, x1 - x0, bottom - top));
       this.clipTop = top;
       this.clipBottom = bottom;
    }
 
    final void unclip(GuiGraphicsExtractor g) {
       g.disableScissor();
+      Glass.clip(null);
       this.clipTop = Integer.MIN_VALUE;
       this.clipBottom = Integer.MAX_VALUE;
    }
@@ -70,8 +84,8 @@ abstract class PageScreen extends Screen {
 
    final void button(GuiGraphicsExtractor g, int mouseX, int mouseY, String label, int x, int y, int width, int height, boolean strong, Runnable action) {
       boolean hover = this.over(mouseX, mouseY, x, y, width, height);
-      Paint.box(g, x, y, width, height, strong ? Paint.accent() : hover ? Paint.cardHover() : Paint.card());
-      Paint.middle(g, this.font, Paint.fit(this.font, label, width - 4), x + width / 2, y + (height - 8) / 2, strong ? 0xFFFFFFFF : Paint.text());
+      Glass.card(g, x, y, width, height, height / 2, strong ? Paint.accent() : hover ? Paint.cardHover() : Paint.card());
+      Paint.middle(g, this.font, Paint.fit(this.font, label, width - 8), x + width / 2, y + (height - 8) / 2, strong ? 0xFFFFFFFF : Paint.text());
       this.click(x, y, width, height, action);
    }
 

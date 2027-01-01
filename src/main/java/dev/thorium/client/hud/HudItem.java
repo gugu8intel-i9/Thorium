@@ -2,6 +2,8 @@ package dev.thorium.client.hud;
 
 import com.google.gson.JsonObject;
 import dev.thorium.client.Feature;
+import dev.thorium.client.Glass;
+import dev.thorium.client.Lettering;
 import dev.thorium.client.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,8 +14,8 @@ public abstract class HudItem extends Feature {
    private static final float MIN_SCALE = 0.5F;
    private static final float MAX_SCALE = 3.0F;
    protected final Setting.Colour textColour = this.add(new Setting.Colour("Text colour", 0xFFFFFFFF));
-   protected final Setting.Colour backColour = this.add(new Setting.Colour("Background", 0x66000000));
-   protected final Setting.Toggle shadow = this.add(new Setting.Toggle("Text shadow", true));
+   protected final Setting.Colour backColour = this.add(new Setting.Colour("Glass tint", 0x73121820));
+   protected final Setting.Toggle shadow = this.add(new Setting.Toggle("Shadow under text", false));
    private final Place initialPlace;
    private Place place;
    private float scale = 1.0F;
@@ -43,6 +45,15 @@ public abstract class HudItem extends Feature {
 
    /** Called before drawing, so sizes match what is about to be drawn. */
    protected void refresh(Minecraft mc, boolean preview) {
+   }
+
+   /** The glass behind this item. */
+   protected final void pane(GuiGraphicsExtractor g, int x, int y, int width, int height, int radius) {
+      Glass.pane(g, x, y, width, height, radius, this.backColour.get());
+   }
+
+   protected final void text(GuiGraphicsExtractor g, Minecraft mc, String text, int x, int y, int colour) {
+      Lettering.draw(g, mc.font, text, x, y, colour, this.shadow.get());
    }
 
    public final void show(GuiGraphicsExtractor g, Minecraft mc, boolean preview) {

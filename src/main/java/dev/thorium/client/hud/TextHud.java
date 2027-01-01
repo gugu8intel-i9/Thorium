@@ -1,5 +1,6 @@
 package dev.thorium.client.hud;
 
+import dev.thorium.client.Lettering;
 import java.util.List;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
@@ -9,7 +10,9 @@ import net.minecraft.util.Util;
 /** Lines of text. They are worked out ten times a second, not every frame. */
 public class TextHud extends HudItem {
    private static final long REFRESH_MS = 100;
-   private static final int PAD = 3;
+   private static final int PAD = 7;
+   private static final int PAD_TOP = 3;
+   private static final int RADIUS = 7;
    private static final int LINE = 10;
    private final Function<Minecraft, List<String>> text;
    private final List<String> example;
@@ -37,7 +40,7 @@ public class TextHud extends HudItem {
       }
       int widest = 0;
       for (String line : this.lines) {
-         widest = Math.max(widest, mc.font.width(line));
+         widest = Math.max(widest, Lettering.width(mc.font, line));
       }
       this.width = widest + 2 * PAD;
    }
@@ -54,15 +57,15 @@ public class TextHud extends HudItem {
 
    @Override
    public int height() {
-      return this.lines.size() * LINE + 2 * PAD - 2;
+      return this.lines.size() * LINE + 2 * PAD_TOP - 2;
    }
 
    @Override
    protected void draw(GuiGraphicsExtractor g, Minecraft mc) {
-      g.fill(0, 0, this.width(), this.height(), this.backColour.get());
-      int y = PAD;
+      this.pane(g, 0, 0, this.width(), this.height(), RADIUS);
+      int y = PAD_TOP;
       for (String line : this.lines) {
-         g.text(mc.font, line, PAD, y, this.textColour.get(), this.shadow.get());
+         this.text(g, mc, line, PAD, y, this.textColour.get());
          y += LINE;
       }
    }

@@ -1,5 +1,6 @@
 package dev.thorium.client.hud;
 
+import dev.thorium.client.Lettering;
 import dev.thorium.client.Setting;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,7 +18,7 @@ public final class EffectsHud extends HudItem {
    private static final int ICON = 18;
    private static final int ROW = 22;
    private static final int ENDING_TICKS = 200;
-   private static final int ENDING = 0xFFFF5C5C;
+   private static final int ENDING = 0xFFFF8A8A;
    private static final List<MobEffectInstance> EXAMPLE = List.of(
       new MobEffectInstance(MobEffects.SPEED, 1200, 1), new MobEffectInstance(MobEffects.NIGHT_VISION, 3600)
    );
@@ -44,9 +45,9 @@ public final class EffectsHud extends HudItem {
       this.effects = preview && found.isEmpty() ? EXAMPLE : found;
       int widest = 0;
       for (MobEffectInstance effect : this.effects) {
-         widest = Math.max(widest, Math.max(mc.font.width(time(effect)), this.names.get() ? mc.font.width(name(effect)) : 0));
+         widest = Math.max(widest, Math.max(Lettering.width(mc.font, time(effect)), this.names.get() ? Lettering.width(mc.font, name(effect)) : 0));
       }
-      this.width = ICON + 8 + widest;
+      this.width = ICON + 16 + widest;
    }
 
    private static String name(MobEffectInstance effect) {
@@ -74,22 +75,22 @@ public final class EffectsHud extends HudItem {
 
    @Override
    public int height() {
-      return ROW * this.effects.size();
+      return 2 + ROW * this.effects.size();
    }
 
    @Override
    protected void draw(GuiGraphicsExtractor g, Minecraft mc) {
-      g.fill(0, 0, this.width(), this.height(), this.backColour.get());
-      int y = 2;
+      this.pane(g, 0, 0, this.width(), this.height(), 8);
+      int y = 3;
       for (MobEffectInstance effect : this.effects) {
-         g.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(effect.getEffect()), 2, y, ICON, ICON);
+         g.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(effect.getEffect()), 5, y, ICON, ICON);
          boolean ending = !effect.isInfiniteDuration() && effect.getDuration() < ENDING_TICKS;
          int timeY = y + 5;
          if (this.names.get()) {
-            g.text(mc.font, name(effect), ICON + 5, y, this.textColour.get(), this.shadow.get());
+            this.text(g, mc, name(effect), ICON + 9, y, this.textColour.get());
             timeY = y + 10;
          }
-         g.text(mc.font, time(effect), ICON + 5, timeY, ending ? ENDING : 0xFFB8B8B8, this.shadow.get());
+         this.text(g, mc, time(effect), ICON + 9, timeY, ending ? ENDING : 0xFFE1E7EF);
          y += ROW;
       }
    }

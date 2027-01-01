@@ -7,7 +7,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 /** The time each of the last frames took, so stutters are visible. */
 public final class FrameGraphHud extends HudItem {
    private static final int FRAMES = 100;
-   private static final int HEIGHT = 32;
+   private static final int HEIGHT = 28;
+   private static final int PAD = 6;
    private static final float SMOOTH_MS = 1000.0F / 60.0F;
    private static final float ROUGH_MS = 1000.0F / 30.0F;
    private final Setting.Slider top = this.add(new Setting.Slider("Tallest bar", 20, 200, 50, " ms"));
@@ -29,17 +30,17 @@ public final class FrameGraphHud extends HudItem {
 
    @Override
    public int width() {
-      return FRAMES + 2;
+      return FRAMES + 2 * PAD;
    }
 
    @Override
    public int height() {
-      return HEIGHT + 2;
+      return HEIGHT + 2 * PAD;
    }
 
    @Override
    protected void draw(GuiGraphicsExtractor g, Minecraft mc) {
-      g.fill(0, 0, this.width(), this.height(), this.backColour.get());
+      this.pane(g, 0, 0, this.width(), this.height(), 8);
       // Neighbours of the same height and colour go into one rectangle.
       int start = 0;
       int height = this.bar(0);
@@ -48,7 +49,8 @@ public final class FrameGraphHud extends HudItem {
          int h = i < FRAMES ? this.bar(i) : -1;
          int c = i < FRAMES ? this.colour(i) : 0;
          if (h != height || c != colour) {
-            g.fill(1 + start, 1 + HEIGHT - height, 1 + i, 1 + HEIGHT, colour);
+            g.fill(PAD + start, PAD + HEIGHT - height, PAD + i, PAD + HEIGHT, colour & 0x55FFFFFF);
+            g.fill(PAD + start, PAD + HEIGHT - height, PAD + i, PAD + HEIGHT - height + 1, colour);
             start = i;
             height = h;
             colour = c;
@@ -66,6 +68,6 @@ public final class FrameGraphHud extends HudItem {
 
    private int colour(int i) {
       float ms = this.at(i);
-      return ms <= SMOOTH_MS ? 0xFF6BE36B : ms <= ROUGH_MS ? 0xFFFFC44D : 0xFFFF5C5C;
+      return ms <= SMOOTH_MS ? 0xE08DF0A6 : ms <= ROUGH_MS ? 0xE0FFD479 : 0xE0FF8A8A;
    }
 }

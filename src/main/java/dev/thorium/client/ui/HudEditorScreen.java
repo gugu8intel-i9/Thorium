@@ -2,6 +2,8 @@ package dev.thorium.client.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.thorium.client.Feature;
+import dev.thorium.client.Glass;
+import dev.thorium.client.Lettering;
 import dev.thorium.client.Profiles;
 import dev.thorium.client.ThoriumClient;
 import dev.thorium.client.hud.HudItem;
@@ -40,15 +42,6 @@ public final class HudEditorScreen extends PageScreen {
    }
 
    @Override
-   public void extractBackground(GuiGraphicsExtractor g) {
-      if (this.minecraft.level == null) {
-         super.extractBackground(g);
-      } else {
-         g.fill(0, 0, this.width, this.height, 0x60000000);
-      }
-   }
-
-   @Override
    void page(GuiGraphicsExtractor g, int mouseX, int mouseY) {
       List<HudItem> items = items();
       if (!this.dragging()) {
@@ -63,10 +56,11 @@ public final class HudEditorScreen extends PageScreen {
          int width = item.scaledWidth();
          int height = item.scaledHeight();
          boolean active = item == this.picked;
-         g.outline(x - 1, y - 1, width + 2, height + 2, active || this.over(mouseX, mouseY, x, y, width, height) ? Paint.accent() : 0x60FFFFFF);
+         Glass.ring(g, x - 1, y - 1, width + 2, height + 2, Math.round(8 * item.scale()), active || this.over(mouseX, mouseY, x, y, width, height) ? Paint.accent() : 0x60FFFFFF);
          this.zone(x, y, width, height, true, (mx, my) -> this.drag(item, mx, my));
          if (active) {
-            g.fill(x + width - HANDLE + 1, y + height - HANDLE + 1, x + width + 1, y + height + 1, Paint.accent());
+            Glass.flat(g, x + width - HANDLE + 1, y + height - HANDLE + 1, HANDLE + 1, HANDLE + 1, 3, 0xFFFFFFFF);
+            Glass.flat(g, x + width - HANDLE + 2, y + height - HANDLE + 2, HANDLE - 1, HANDLE - 1, 2, Paint.accent());
             this.zone(x + width - HANDLE, y + height - HANDLE, HANDLE + 3, HANDLE + 3, true, (mx, my) -> this.resize(item, mx, x));
          }
       }
@@ -84,13 +78,13 @@ public final class HudEditorScreen extends PageScreen {
          return;
       }
       int middle = this.width / 2;
-      int y = this.height / 2 + 20;
+      int y = this.height / 2 - 52;
       String help = empty ? "Switch something on in the HUD tab first" : "Drag to move. Scroll to resize. Right click for settings.";
-      int helpWidth = this.font.width(help) + 12;
-      Paint.box(g, middle - helpWidth / 2, y, helpWidth, 16, Paint.panel());
-      Paint.middle(g, this.font, help, middle, y + 4, Paint.text());
-      this.button(g, mouseX, mouseY, "Done", middle - 64, y + 20, 60, 18, true, this::onClose);
-      this.button(g, mouseX, mouseY, "Reset places", middle + 4, y + 20, 78, 18, false, () -> items().forEach(HudItem::resetPlace));
+      int helpWidth = Lettering.width(this.font, help) + 24;
+      Glass.thickPane(g, middle - helpWidth / 2, y, helpWidth, 46, 12, Paint.panel());
+      Paint.middle(g, this.font, help, middle, y + 7, Paint.text());
+      this.button(g, mouseX, mouseY, "Done", middle - 74, y + 22, 60, 18, true, this::onClose);
+      this.button(g, mouseX, mouseY, "Reset places", middle - 8, y + 22, 82, 18, false, () -> items().forEach(HudItem::resetPlace));
    }
 
    private void drag(HudItem item, double mouseX, double mouseY) {

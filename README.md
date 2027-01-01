@@ -23,6 +23,9 @@ If Sodium is installed, Sodium draws the world instead.
 | Speed | The settings that decide the frame rate |
 | Profiles, Colours | Named sets of settings; light or dark menu and its main colour |
 
+The menu and HUD are drawn as glass: the world behind them is blurred, only where there is glass. "Blur behind glass"
+in the Colours tab turns that off. The font is [Comfortaa](https://github.com/googlefonts/comfortaa) (SIL Open Font License).
+
 "Move HUD" drags, snaps and resizes everything on screen. Anything switched off costs nothing.
 Some servers have rules about fullbright; check before using it there.
 

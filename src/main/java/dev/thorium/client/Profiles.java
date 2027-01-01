@@ -26,6 +26,7 @@ public final class Profiles {
       String profile = DEFAULT;
       int accent;
       boolean light;
+      boolean blur = true;
       boolean welcomed;
    }
 
@@ -58,6 +59,15 @@ public final class Profiles {
 
    public static boolean light() {
       return shared.light;
+   }
+
+   /** Whether glass shows a blurred picture of what is behind it. */
+   public static boolean blur() {
+      return shared.blur;
+   }
+
+   public static void setBlur(boolean blur) {
+      shared.blur = blur;
    }
 
    public static void setTheme(int accent, boolean light) {
