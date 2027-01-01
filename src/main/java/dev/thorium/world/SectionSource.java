@@ -41,53 +41,53 @@ public final class SectionSource {
          LevelChunk chunk = level.getChunkSource().getChunk(sectionX, sectionZ, ChunkStatus.FULL, false);
          if (chunk == null) {
             return EMPTY;
-         } else {
-            LevelChunkSection section = chunk.getSections()[level.getSectionIndexFromSectionY(sectionY)];
-            PalettedContainer<BlockState> states = section.hasOnlyAir() ? null : section.getStates().copy();
-            SectionPos pos = SectionPos.of(sectionX, sectionY, sectionZ);
-            // Not copied: Minecraft replaces visible light data instead of changing it.
-            DataLayer block = level.getLightEngine().getLayerListener(LightLayer.BLOCK).getDataLayerData(pos);
-            byte[] blockData = block != null && !block.isEmpty() ? block.getData() : null;
-            byte[] skyData = null;
-            byte[] skyColumns = null;
-            int uniformSky = 0;
-            if (hasSky) {
-               LayerLightEventListener skyListener = level.getLightEngine().getLayerListener(LightLayer.SKY);
-               DataLayer sky = skyListener.getDataLayerData(pos);
-               if (sky != null && !sky.isEmpty()) {
-                  skyData = sky.getData();
-               } else {
-                  skyColumns = new byte[256];
-                  MutableBlockPos probe = new MutableBlockPos();
-                  int y = SectionPos.sectionToBlockCoord(sectionY) + 15;
-                  boolean uniform = true;
-                  int first = -1;
+         }
 
-                  for (int z = 0; z < 16; z++) {
-                     for (int x = 0; x < 16; x++) {
-                        probe.set(SectionPos.sectionToBlockCoord(sectionX) + x, y, SectionPos.sectionToBlockCoord(sectionZ) + z);
-                        int value = skyListener.getLightValue(probe);
-                        skyColumns[x + z * 16] = (byte)value;
-                        if (first < 0) {
-                           first = value;
-                        } else if (value != first) {
-                           uniform = false;
-                        }
+         LevelChunkSection section = chunk.getSections()[level.getSectionIndexFromSectionY(sectionY)];
+         PalettedContainer<BlockState> states = section.hasOnlyAir() ? null : section.getStates().copy();
+         SectionPos pos = SectionPos.of(sectionX, sectionY, sectionZ);
+         // Not copied: Minecraft replaces visible light data instead of changing it.
+         DataLayer block = level.getLightEngine().getLayerListener(LightLayer.BLOCK).getDataLayerData(pos);
+         byte[] blockData = block != null && !block.isEmpty() ? block.getData() : null;
+         byte[] skyData = null;
+         byte[] skyColumns = null;
+         int uniformSky = 0;
+         if (hasSky) {
+            LayerLightEventListener skyListener = level.getLightEngine().getLayerListener(LightLayer.SKY);
+            DataLayer sky = skyListener.getDataLayerData(pos);
+            if (sky != null && !sky.isEmpty()) {
+               skyData = sky.getData();
+            } else {
+               skyColumns = new byte[256];
+               MutableBlockPos probe = new MutableBlockPos();
+               int y = SectionPos.sectionToBlockCoord(sectionY) + 15;
+               boolean uniform = true;
+               int first = -1;
+
+               for (int z = 0; z < 16; z++) {
+                  for (int x = 0; x < 16; x++) {
+                     probe.set(SectionPos.sectionToBlockCoord(sectionX) + x, y, SectionPos.sectionToBlockCoord(sectionZ) + z);
+                     int value = skyListener.getLightValue(probe);
+                     skyColumns[x + z * 16] = (byte)value;
+                     if (first < 0) {
+                        first = value;
+                     } else if (value != first) {
+                        uniform = false;
                      }
                   }
+               }
 
-                  if (uniform) {
-                     uniformSky = first;
-                     skyColumns = null;
-                  }
+               if (uniform) {
+                  uniformSky = first;
+                  skyColumns = null;
                }
             }
-
-            return new SectionSource(states, blockData, skyData, skyColumns, uniformSky);
          }
-      } else {
-         return new SectionSource(null, null, null, null, hasSky && sectionY > level.getMaxSectionY() ? 15 : 0);
+
+         return new SectionSource(states, blockData, skyData, skyColumns, uniformSky);
       }
+
+      return new SectionSource(null, null, null, null, hasSky && sectionY > level.getMaxSectionY() ? 15 : 0);
    }
 
    BlockState get(int x, int y, int z, BlockState air) {

@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "com.mojang.renderpearl.backend.opengl.GlCommandEncoder")
 public class BufferWriteMixin {
    @Inject(method = "writeToBuffer", at = @At("HEAD"), cancellable = true)
-   private void thorium$freshBlock(GpuBufferSlice slice, ByteBuffer data, CallbackInfo ci) {
+   private void thoriumFreshBlock(GpuBufferSlice slice, ByteBuffer data, CallbackInfo ci) {
       GpuBuffer buffer = slice.buffer();
       if (slice.offset() == 0L
          && buffer.size() <= 1024L
@@ -25,7 +25,7 @@ public class BufferWriteMixin {
          && (buffer.usage() & GpuBuffer.USAGE_UNIFORM) != 0
          && !buffer.isClosed()
          && !GL.getCapabilities().GL_ARB_buffer_storage) {
-         GL33C.glBindBuffer(GL33C.GL_COPY_WRITE_BUFFER, ((GlBufferAccessor)buffer).thorium$handle());
+         GL33C.glBindBuffer(GL33C.GL_COPY_WRITE_BUFFER, ((GlBufferAccessor)buffer).thoriumHandle());
          GL33C.glBufferData(GL33C.GL_COPY_WRITE_BUFFER, data, GL33C.GL_DYNAMIC_DRAW);
          GL33C.glBindBuffer(GL33C.GL_COPY_WRITE_BUFFER, 0);
          ci.cancel();

@@ -48,11 +48,11 @@ public final class VoxelLighting {
    public static int withEmission(int scaledLight, int emission) {
       if (emission <= 0) {
          return scaledLight;
-      } else {
-         int block = Math.max(scaledLight & 0xFF, emission * 16);
-         int sky = scaledLight >> 8 & 0xFF;
-         return Math.min(block, 240) | sky << 8;
       }
+
+      int block = Math.max(scaledLight & 0xFF, emission * 16);
+      int sky = scaledLight >> 8 & 0xFF;
+      return Math.min(block, 240) | sky << 8;
    }
 
    public static int shadeColor(int argb, float factor) {

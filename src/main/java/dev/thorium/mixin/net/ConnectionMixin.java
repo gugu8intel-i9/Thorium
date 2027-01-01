@@ -22,7 +22,7 @@ public abstract class ConnectionMixin {
       method = {"channelActive"},
       at = {@At("TAIL")}
    )
-   private void thorium$meter(ChannelHandlerContext ctx, CallbackInfo ci) {
+   private void thoriumMeter(ChannelHandlerContext ctx, CallbackInfo ci) {
       if (this.getSending() == PacketFlow.SERVERBOUND && !this.isMemoryConnection() && ctx.pipeline().get("thorium_meter") == null) {
          ctx.pipeline().addFirst("thorium_meter", new LinkMeter.Handler());
       }

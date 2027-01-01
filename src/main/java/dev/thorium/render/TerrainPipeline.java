@@ -125,39 +125,39 @@ public final class TerrainPipeline {
       this.storage = storage;
       if (!this.gpu.terrainCreate()) {
          throw new IllegalStateException(this.gpu.lastError());
-      } else {
-         String renderer = this.gpu.renderer().toLowerCase(Locale.ROOT);
-         this.softwareRenderer = renderer.contains("llvmpipe") || renderer.contains("softpipe") || renderer.contains("software");
-         GLCapabilities caps = GL.getCapabilities();
-         TerrainPipeline.Tier indirect = !caps.OpenGL43 && !caps.GL_ARB_multi_draw_indirect ? TerrainPipeline.Tier.C : TerrainPipeline.Tier.B;
-         TerrainPipeline.Tier best = !caps.OpenGL43 || !caps.OpenGL46 && !caps.GL_ARB_indirect_parameters ? indirect : TerrainPipeline.Tier.A;
-         TerrainPipeline.Tier forced = forcedTier();
-         TerrainPipeline.Tier chosen = forced != null && forced.compareTo(best) >= 0 ? forced : best;
-         boolean culling = false;
-         if (chosen == TerrainPipeline.Tier.A) {
-            culling = this.gpu.terrainCreateCulling();
-            if (culling) {
-               Thorium.LOGGER.info("Thorium GPU culling active: two-pass Hi-Z occlusion, compute-generated draws");
-            } else {
-               Thorium.LOGGER.error("GPU culling unavailable, culling on the CPU: {}", this.gpu.lastError());
-               chosen = indirect;
-            }
-         }
-
-         this.gpuCulling = culling;
-         this.tier = chosen;
-         if (chosen == TerrainPipeline.Tier.C) {
-            this.storage.enableVertexMirror();
-         }
-
-         GreedyMerger.setMergeFaces(this.variant.mergeFor(chosen));
-
-         Thorium.LOGGER.info("Thorium terrain draw tier {} ({})", chosen, switch (chosen) {
-            case A -> "GPU culling, compute-generated draws";
-            case B -> "CPU culling, indirect multi-draw";
-            case C -> "CPU culling, multi-draw with base vertex (OpenGL 3.3 / macOS path)";
-         });
       }
+
+      String renderer = this.gpu.renderer().toLowerCase(Locale.ROOT);
+      this.softwareRenderer = renderer.contains("llvmpipe") || renderer.contains("softpipe") || renderer.contains("software");
+      GLCapabilities caps = GL.getCapabilities();
+      TerrainPipeline.Tier indirect = !caps.OpenGL43 && !caps.GL_ARB_multi_draw_indirect ? TerrainPipeline.Tier.C : TerrainPipeline.Tier.B;
+      TerrainPipeline.Tier best = !caps.OpenGL43 || !caps.OpenGL46 && !caps.GL_ARB_indirect_parameters ? indirect : TerrainPipeline.Tier.A;
+      TerrainPipeline.Tier forced = forcedTier();
+      TerrainPipeline.Tier chosen = forced != null && forced.compareTo(best) >= 0 ? forced : best;
+      boolean culling = false;
+      if (chosen == TerrainPipeline.Tier.A) {
+         culling = this.gpu.terrainCreateCulling();
+         if (culling) {
+            Thorium.LOGGER.info("Thorium GPU culling active: two-pass Hi-Z occlusion, compute-generated draws");
+         } else {
+            Thorium.LOGGER.error("GPU culling unavailable, culling on the CPU: {}", this.gpu.lastError());
+            chosen = indirect;
+         }
+      }
+
+      this.gpuCulling = culling;
+      this.tier = chosen;
+      if (chosen == TerrainPipeline.Tier.C) {
+         this.storage.enableVertexMirror();
+      }
+
+      GreedyMerger.setMergeFaces(this.variant.mergeFor(chosen));
+
+      Thorium.LOGGER.info("Thorium terrain draw tier {} ({})", chosen, switch (chosen) {
+         case A -> "GPU culling, compute-generated draws";
+         case B -> "CPU culling, indirect multi-draw";
+         case C -> "CPU culling, multi-draw with base vertex (OpenGL 3.3 / macOS path)";
+      });
    }
 
    private static TerrainPipeline.Tier forcedTier() {
@@ -165,7 +165,7 @@ public final class TerrainPipeline {
       if (value != null && !value.isBlank()) {
          try {
             return TerrainPipeline.Tier.valueOf(value.trim().toUpperCase(Locale.ROOT));
-         } catch (IllegalArgumentException var2) {
+         } catch (IllegalArgumentException e) {
             Thorium.LOGGER.warn("Unknown thorium.forceTier '{}', ignoring", value);
             return null;
          }
@@ -187,10 +187,10 @@ public final class TerrainPipeline {
       boolean merge = variant.mergeFor(this.tier);
       if (merge == GreedyMerger.mergeFaces()) {
          return false;
-      } else {
-         GreedyMerger.setMergeFaces(merge);
-         return true;
       }
+
+      GreedyMerger.setMergeFaces(merge);
+      return true;
    }
 
    public boolean gpuCullingActive() {
@@ -600,7 +600,7 @@ public final class TerrainPipeline {
       int color = GlIds.texture(colorTexture);
       int depth = GlIds.texture(depthTexture);
       if (this.prepared && color > 0 && depth > 0) {
-         Minecraft var19 = Minecraft.getInstance();
+         Minecraft minecraft = Minecraft.getInstance();
          GpuBufferSlice fog = RenderSystem.getShaderFog();
          GpuBufferSlice projection = RenderSystem.getProjectionMatrixBuffer();
          if (fog != null && projection != null) {
@@ -620,20 +620,20 @@ public final class TerrainPipeline {
             set(p, 10, GlIds.buffer(projection.buffer()));
             set(p, 11, (int)projection.offset());
             set(p, 12, (int)projection.length());
-            GpuTexture atlas = var19.getTextureManager().getTexture(SpriteAnimation.BLOCK_ATLAS).textureView().texture();
+            GpuTexture atlas = minecraft.getTextureManager().getTexture(SpriteAnimation.BLOCK_ATLAS).textureView().texture();
             set(p, 13, GlIds.texture(atlas));
             set(p, 14, atlas.getWidth(0));
             set(p, 15, atlas.getHeight(0));
-            set(p, 16, GlIds.texture(var19.gameRenderer.lightmap().texture()));
+            set(p, 16, GlIds.texture(minecraft.gameRenderer.lightmap().texture()));
             set(p, 17, this.storage.materials.texture());
-            boolean rgss = var19.options.textureFiltering().get() == TextureFilteringMethod.RGSS && !PartCosts.skips(PartCosts.Part.SMOOTH_TEXTURES);
+            boolean rgss = minecraft.options.textureFiltering().get() == TextureFilteringMethod.RGSS && !PartCosts.skips(PartCosts.Part.SMOOTH_TEXTURES);
             set(p, 18, ThoriumConfig.get().fastTextureFiltering && !rgss ? (this.variant.sampling() == 3 ? 2 : 1) : 0);
             set(p, 19, rgss ? 1 : 0);
             set(
                p,
                20,
-               var19.options.textureFiltering().get() == TextureFilteringMethod.ANISOTROPIC && this.variant.sampling() == 0
-                  ? var19.options.maxAnisotropyValue()
+               minecraft.options.textureFiltering().get() == TextureFilteringMethod.ANISOTROPIC && this.variant.sampling() == 0
+                  ? minecraft.options.maxAnisotropyValue()
                   : 1
             );
             set(p, 21, this.variant.sampling() == 2 ? 1 : 0);
@@ -682,7 +682,7 @@ public final class TerrainPipeline {
             f.setAtIndex(ValueLayout.JAVA_FLOAT, 16L, (float)(this.camera.x - bx));
             f.setAtIndex(ValueLayout.JAVA_FLOAT, 17L, (float)(this.camera.y - by));
             f.setAtIndex(ValueLayout.JAVA_FLOAT, 18L, (float)(this.camera.z - bz));
-            f.setAtIndex(ValueLayout.JAVA_FLOAT, 19L, (float)(var19.options.chunkSectionFadeInTime().get() * 1000.0));
+            f.setAtIndex(ValueLayout.JAVA_FLOAT, 19L, (float)(minecraft.options.chunkSectionFadeInTime().get() * 1000.0));
             if (this.segmentMemory.byteSize() < this.segmentCount * 4L) {
                this.segmentMemory = Gpu.ints(this.segmentCount * 2);
             }
@@ -693,12 +693,12 @@ public final class TerrainPipeline {
             this.drawNanos = this.drawNanos + (System.nanoTime() - drawStart);
             GpuProfiler.mark(translucent ? 4 : 2);
             return true;
-         } else {
-            return true;
          }
-      } else {
-         return this.prepared;
+
+         return true;
       }
+
+      return this.prepared;
    }
 
    private static void set(MemorySegment block, int index, int value) {

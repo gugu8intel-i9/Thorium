@@ -21,7 +21,7 @@ public class HotbarGlassMixin {
          target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"
       )
    )
-   private void thorium$glass(
+   private void thoriumGlass(
       GuiGraphicsExtractor g, GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height, Operation<Void> original
    ) {
       int tint = Features.GLASS_BARS.tint.get();

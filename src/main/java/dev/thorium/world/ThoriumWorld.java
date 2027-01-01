@@ -248,15 +248,15 @@ public final class ThoriumWorld {
       SectionManager manager = this.manager;
       if (manager == null) {
          return false;
-      } else {
-         ThoriumSection section = manager.sections()
-            .get(
-               SectionPos.asLong(
-                  SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ())
-               )
-            );
-         return section != null && section.built;
       }
+
+      ThoriumSection section = manager.sections()
+         .get(
+            SectionPos.asLong(
+               SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ())
+            )
+         );
+      return section != null && section.built;
    }
 
    public boolean allBuilt() {

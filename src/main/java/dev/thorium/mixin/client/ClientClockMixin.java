@@ -8,12 +8,12 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(targets = "net.minecraft.client.ClientClockManager$ClientClockInstance")
 public class ClientClockMixin {
    @ModifyReturnValue(method = "totalTicks", at = @At("RETURN"))
-   private long thorium$time(long ticks) {
+   private long thoriumTime(long ticks) {
       return Features.TIME.on() ? Features.TIME.apply(ticks) : ticks;
    }
 
    @ModifyReturnValue(method = "partialTick", at = @At("RETURN"))
-   private float thorium$still(float partial) {
+   private float thoriumStill(float partial) {
       return Features.TIME.on() ? 0.0F : partial;
    }
 }

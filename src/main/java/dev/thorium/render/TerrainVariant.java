@@ -84,7 +84,7 @@ public record TerrainVariant(int mergeGap, boolean dummyAttribute, int sampling,
             }
 
             return v;
-         } catch (NumberFormatException var6) {
+         } catch (NumberFormatException e) {
             return DEFAULT;
          }
       } else {

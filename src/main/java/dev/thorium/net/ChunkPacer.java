@@ -152,10 +152,10 @@ public final class ChunkPacer {
       this.lastVanilla = vanilla;
       if (!this.enabled) {
          return vanilla;
-      } else {
-         synchronized (this) {
-            return (float)this.dither(this.cap);
-         }
+      }
+
+      synchronized (this) {
+         return (float)this.dither(this.cap);
       }
    }
 

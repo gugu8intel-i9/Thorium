@@ -144,69 +144,69 @@ public final class TerrainStorage {
       this.release(section);
       if (mesh.isEmpty()) {
          return true;
-      } else {
-         long totalBytes = 0L;
+      }
 
-         for (int kind = 0; kind < 5; kind++) {
-            int[] data = kindData(mesh, kind);
-            int intsPerUnit = unitBytes(kind) / 4;
-            // Whole pages only matter where the shader looks the section up by page; plain vertices carry it themselves.
-            int pageUnits = this.vertices != null ? 8 : pageUnits(kind);
-            long dataUnits = data.length / intsPerUnit;
-            long units = (dataUnits + pageUnits - 1L) / pageUnits * pageUnits;
-            section.kindDataUnits[kind] = dataUnits;
-            section.kindUnits[kind] = units;
-            section.ramOffset[kind] = totalBytes;
-            totalBytes += units * unitBytes(kind);
-         }
+      long totalBytes = 0L;
 
-         ByteBuffer ram = MemoryUtil.memCalloc((int)totalBytes);
+      for (int kind = 0; kind < 5; kind++) {
+         int[] data = kindData(mesh, kind);
+         int intsPerUnit = unitBytes(kind) / 4;
+         // Whole pages only matter where the shader looks the section up by page; plain vertices carry it themselves.
+         int pageUnits = this.vertices != null ? 8 : pageUnits(kind);
+         long dataUnits = data.length / intsPerUnit;
+         long units = (dataUnits + pageUnits - 1L) / pageUnits * pageUnits;
+         section.kindDataUnits[kind] = dataUnits;
+         section.kindUnits[kind] = units;
+         section.ramOffset[kind] = totalBytes;
+         totalBytes += units * unitBytes(kind);
+      }
 
-         for (int kind = 0; kind < 5; kind++) {
-            int[] data = kindData(mesh, kind);
-            if (data.length != 0) {
-               int base = (int)section.ramOffset[kind];
-               ram.position(base);
-               ram.asIntBuffer().put(data);
-               if (kind <= 1) {
-                  int bytes = (int)(section.kindUnits[kind] * unitBytes(kind));
+      ByteBuffer ram = MemoryUtil.memCalloc((int)totalBytes);
 
-                  for (int o = data.length * 4; o < bytes; o += 16) {
-                     ram.putInt(base + o, 134217728);
-                  }
+      for (int kind = 0; kind < 5; kind++) {
+         int[] data = kindData(mesh, kind);
+         if (data.length != 0) {
+            int base = (int)section.ramOffset[kind];
+            ram.position(base);
+            ram.asIntBuffer().put(data);
+            if (kind <= 1) {
+               int bytes = (int)(section.kindUnits[kind] * unitBytes(kind));
+
+               for (int o = data.length * 4; o < bytes; o += 16) {
+                  ram.putInt(base + o, 134217728);
                }
             }
          }
-
-         ram.clear();
-         section.ramCopy = ram;
-         section.vramBytes = totalBytes;
-         this.ramBytes += totalBytes;
-         section.fadeStart = fadeStart;
-
-         for (int l = 0; l < 3; l++) {
-            section.freeQuads[l] = mesh.freeQuads(l);
-         }
-
-         for (int l = 0; l < 2; l++) {
-            System.arraycopy(mesh.gridDirCounts[l], 0, section.gridDirCounts[l], 0, 6);
-         }
-
-         section.translucentCentroids = mesh.translucentCentroids;
-         this.evictedCount++;
-         int[] order = section.freeQuads[2] > 0 ? (mesh.translucentOrder != null ? mesh.translucentOrder : identity(section.freeQuads[2])) : null;
-         if (!this.place(section, order)) {
-            return false;
-         } else {
-            if (order != null) {
-               section.sortX = mesh.sortX;
-               section.sortY = mesh.sortY;
-               section.sortZ = mesh.sortZ;
-            }
-
-            return true;
-         }
       }
+
+      ram.clear();
+      section.ramCopy = ram;
+      section.vramBytes = totalBytes;
+      this.ramBytes += totalBytes;
+      section.fadeStart = fadeStart;
+
+      for (int l = 0; l < 3; l++) {
+         section.freeQuads[l] = mesh.freeQuads(l);
+      }
+
+      for (int l = 0; l < 2; l++) {
+         System.arraycopy(mesh.gridDirCounts[l], 0, section.gridDirCounts[l], 0, 6);
+      }
+
+      section.translucentCentroids = mesh.translucentCentroids;
+      this.evictedCount++;
+      int[] order = section.freeQuads[2] > 0 ? (mesh.translucentOrder != null ? mesh.translucentOrder : identity(section.freeQuads[2])) : null;
+      if (!this.place(section, order)) {
+         return false;
+      }
+
+      if (order != null) {
+         section.sortX = mesh.sortX;
+         section.sortY = mesh.sortY;
+         section.sortZ = mesh.sortZ;
+      }
+
+      return true;
    }
 
    public boolean restore(ThoriumSection section, double camX, double camY, double camZ) {
@@ -224,19 +224,19 @@ public final class TerrainStorage {
 
          if (!this.place(section, order)) {
             return false;
-         } else {
-            this.restoredTotal++;
-            if (order != null) {
-               section.sortX = camX;
-               section.sortY = camY;
-               section.sortZ = camZ;
-            }
-
-            return true;
          }
-      } else {
+
+         this.restoredTotal++;
+         if (order != null) {
+            section.sortX = camX;
+            section.sortY = camY;
+            section.sortZ = camZ;
+         }
+
          return true;
       }
+
+      return true;
    }
 
    private long capUnits(int kind) {

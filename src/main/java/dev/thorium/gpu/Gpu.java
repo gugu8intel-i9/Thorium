@@ -46,8 +46,8 @@ public final class Gpu {
          try {
             instance = new Gpu();
             Thorium.LOGGER.info("Thorium GPU backend ready (native core)");
-         } catch (Throwable var2) {
-            Thorium.LOGGER.error("Thorium GPU backend failed to start; Thorium rendering stays off", var2);
+         } catch (Throwable e) {
+            Thorium.LOGGER.error("Thorium GPU backend failed to start; Thorium rendering stays off", e);
          }
       }
 
@@ -58,9 +58,9 @@ public final class Gpu {
       Gpu gpu = get();
       if (gpu == null) {
          throw new IllegalStateException("Thorium GPU backend unavailable");
-      } else {
-         return gpu;
       }
+
+      return gpu;
    }
 
    public static MemorySegment ints(int ints) {

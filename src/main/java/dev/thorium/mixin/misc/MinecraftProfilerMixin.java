@@ -19,7 +19,7 @@ public abstract class MinecraftProfilerMixin {
          target = "Lnet/minecraft/client/Minecraft;tick()V"
       )}
    )
-   private void thorium$tickStart(boolean advanceGameTime, CallbackInfo ci) {
+   private void thoriumTickStart(boolean advanceGameTime, CallbackInfo ci) {
       FrameProfiler.begin(0);
    }
 
@@ -31,7 +31,7 @@ public abstract class MinecraftProfilerMixin {
          shift = Shift.AFTER
       )}
    )
-   private void thorium$tickEnd(boolean advanceGameTime, CallbackInfo ci) {
+   private void thoriumTickEnd(boolean advanceGameTime, CallbackInfo ci) {
       FrameProfiler.end(0);
    }
 
@@ -42,7 +42,7 @@ public abstract class MinecraftProfilerMixin {
          target = "Lnet/minecraft/client/renderer/GameRenderer;extract(Lnet/minecraft/client/DeltaTracker;Z)V"
       )}
    )
-   private void thorium$extractStart(boolean advanceGameTime, CallbackInfo ci) {
+   private void thoriumExtractStart(boolean advanceGameTime, CallbackInfo ci) {
       FrameProfiler.begin(1);
    }
 
@@ -54,7 +54,7 @@ public abstract class MinecraftProfilerMixin {
          shift = Shift.AFTER
       )}
    )
-   private void thorium$extractEnd(boolean advanceGameTime, CallbackInfo ci) {
+   private void thoriumExtractEnd(boolean advanceGameTime, CallbackInfo ci) {
       FrameProfiler.end(1);
    }
 
@@ -65,7 +65,7 @@ public abstract class MinecraftProfilerMixin {
          target = "Lnet/minecraft/client/renderer/GameRenderer;render()V"
       )}
    )
-   private void thorium$renderStart(boolean advanceGameTime, CallbackInfo ci) {
+   private void thoriumRenderStart(boolean advanceGameTime, CallbackInfo ci) {
       FrameProfiler.begin(4);
    }
 
@@ -77,7 +77,7 @@ public abstract class MinecraftProfilerMixin {
          shift = Shift.AFTER
       )}
    )
-   private void thorium$renderEnd(boolean advanceGameTime, CallbackInfo ci) {
+   private void thoriumRenderEnd(boolean advanceGameTime, CallbackInfo ci) {
       FrameProfiler.end(4);
       FrameProfiler.begin(5);
    }
@@ -90,7 +90,7 @@ public abstract class MinecraftProfilerMixin {
          shift = Shift.AFTER
       )}
    )
-   private void thorium$presentEnd(boolean advanceGameTime, CallbackInfo ci) {
+   private void thoriumPresentEnd(boolean advanceGameTime, CallbackInfo ci) {
       FrameProfiler.end(5);
       FrameProfiler.endFrame();
       long now = System.nanoTime();

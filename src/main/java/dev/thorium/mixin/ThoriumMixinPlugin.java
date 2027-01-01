@@ -13,10 +13,10 @@ public final class ThoriumMixinPlugin implements IMixinConfigPlugin {
    public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
       if (!SODIUM) {
          return true;
-      } else {
-         String name = mixinClassName.substring("dev.thorium.mixin.".length());
-         return !name.startsWith("terrain.") && !name.startsWith("cull.Cloud") && !name.equals("cull.LevelExtractorTerrainMixin") && !name.equals("cull.ChunkLightMixin") && !name.equals("misc.VideoSettingsScreenMixin");
       }
+
+      String name = mixinClassName.substring("dev.thorium.mixin.".length());
+      return !name.startsWith("terrain.") && !name.startsWith("cull.Cloud") && !name.equals("cull.LevelExtractorTerrainMixin") && !name.equals("cull.ChunkLightMixin") && !name.equals("misc.VideoSettingsScreenMixin");
    }
 
    public void onLoad(String mixinPackage) {

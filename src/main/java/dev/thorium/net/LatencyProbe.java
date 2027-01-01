@@ -21,10 +21,10 @@ public final class LatencyProbe {
    public synchronized boolean shouldSend(long now) {
       if (now - this.lastSend < 250L) {
          return false;
-      } else {
-         this.lastSend = now;
-         return true;
       }
+
+      this.lastSend = now;
+      return true;
    }
 
    public synchronized void onSample(long now, long rtt) {
@@ -60,17 +60,17 @@ public final class LatencyProbe {
    public synchronized double recentQueueDelay() {
       if (this.samples.isEmpty()) {
          return 0.0;
-      } else {
-         Iterator<long[]> it = this.samples.descendingIterator();
-         long sum = it.next()[1];
-         int n = 1;
-         if (it.hasNext()) {
-            sum += (it.next())[1];
-            n++;
-         }
-
-         return Math.max(0.0, (double)sum / n - this.baseRtt());
       }
+
+      Iterator<long[]> it = this.samples.descendingIterator();
+      long sum = it.next()[1];
+      int n = 1;
+      if (it.hasNext()) {
+         sum += (it.next())[1];
+         n++;
+      }
+
+      return Math.max(0.0, (double)sum / n - this.baseRtt());
    }
 
    public synchronized double queueDelay() {
@@ -86,19 +86,19 @@ public final class LatencyProbe {
    public String summary() {
       if (!this.hasData()) {
          return "No ping data yet (multiplayer only).";
-      } else {
-         long base = this.baseRtt();
-         double queue = this.queueDelay();
-         String tip = base >= 150L ? " Most of your ping is distance: a closer server or a wired connection is the only real fix." : "";
-         return String.format(
-            Locale.ROOT,
-            "Ping %.0f ms = distance/route %d ms (no mod can change this) + connection clogging %.0f ms (Thorium keeps this low). %s%s",
-            this.currentRtt(),
-            base,
-            queue,
-            this.pacer.summary(),
-            tip
-         );
       }
+
+      long base = this.baseRtt();
+      double queue = this.queueDelay();
+      String tip = base >= 150L ? " Most of your ping is distance: a closer server or a wired connection is the only real fix." : "";
+      return String.format(
+         Locale.ROOT,
+         "Ping %.0f ms = distance/route %d ms (no mod can change this) + connection clogging %.0f ms (Thorium keeps this low). %s%s",
+         this.currentRtt(),
+         base,
+         queue,
+         this.pacer.summary(),
+         tip
+      );
    }
 }

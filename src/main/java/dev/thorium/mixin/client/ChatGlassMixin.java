@@ -28,12 +28,12 @@ public abstract class ChatGlassMixin {
    public abstract boolean isChatFocused();
 
    @Inject(method = PICTURE, at = @At("HEAD"))
-   private void thorium$begin(CallbackInfo ci, @Local(argsOnly = true) GuiGraphicsExtractor g, @Local(argsOnly = true) Font font) {
+   private void thoriumBegin(CallbackInfo ci, @Local(argsOnly = true) GuiGraphicsExtractor g, @Local(argsOnly = true) Font font) {
       ChatGlass.begin(g, font, this.isChatFocused());
    }
 
    @Inject(method = PICTURE, at = @At("RETURN"))
-   private void thorium$end(CallbackInfo ci) {
+   private void thoriumEnd(CallbackInfo ci) {
       ChatGlass.end();
    }
 
@@ -41,7 +41,7 @@ public abstract class ChatGlassMixin {
       method = "lambda$extractRenderState$1",
       at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;fill(IIIII)V")
    )
-   private static void thorium$line(
+   private static void thoriumLine(
       @Coerce Object access, int left, int top, int right, int bottom, int colour, Operation<Void> original, @Local(argsOnly = true) GuiMessage.Line line
    ) {
       if (!ChatGlass.line(line.content(), top, right, bottom, colour)) {
@@ -50,13 +50,13 @@ public abstract class ChatGlassMixin {
    }
 
    @Inject(method = LINES, at = @At(value = "INVOKE", target = FOR_EACH, ordinal = 0, shift = At.Shift.AFTER))
-   private void thorium$pane(CallbackInfo ci) {
+   private void thoriumPane(CallbackInfo ci) {
       ChatGlass.draw();
    }
 
    /** Room for the glass's rounded edge at the side of the screen; where you can click moves along. */
    @ModifyConstant(method = "lambda$extractRenderState$0", constant = @Constant(floatValue = 4.0F))
-   private static float thorium$left(float left) {
+   private static float thoriumLeft(float left) {
       return ChatGlass.left(left);
    }
 }

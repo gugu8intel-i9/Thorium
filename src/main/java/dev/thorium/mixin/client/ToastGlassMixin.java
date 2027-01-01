@@ -11,12 +11,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ToastManager.class)
 public class ToastGlassMixin {
    @Inject(method = "extractRenderState", at = @At("HEAD"))
-   private void thorium$begin(CallbackInfo ci) {
+   private void thoriumBegin(CallbackInfo ci) {
       GlassMenus.drawingToasts(true);
    }
 
    @Inject(method = "extractRenderState", at = @At("RETURN"))
-   private void thorium$end(CallbackInfo ci) {
+   private void thoriumEnd(CallbackInfo ci) {
       GlassMenus.drawingToasts(false);
    }
 }

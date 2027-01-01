@@ -11,7 +11,7 @@ public class ScreenFireMixin {
    @ModifyArg(
       method = "lambda$submitFire$0", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;translate(FFF)Lorg/joml/Matrix4f;"), index = 1
    )
-   private static float thorium$lower(float y) {
+   private static float thoriumLower(float y) {
       return Features.LOW_FIRE.on() ? y - Features.LOW_FIRE.lower.get() / 100.0F : y;
    }
 }

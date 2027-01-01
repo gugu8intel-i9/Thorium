@@ -14,14 +14,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin({ClientCommonPacketListenerImpl.class})
 public abstract class ClientCommonPacketListenerMixin {
    @Shadow
-   public abstract void send(Packet<?> var1);
+   public abstract void send(Packet<?> packet);
 
    @Inject(
       method = {"handleKeepAlive"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$keepAlive(ClientboundKeepAlivePacket packet, CallbackInfo ci) {
+   private void thoriumKeepAlive(ClientboundKeepAlivePacket packet, CallbackInfo ci) {
       if (ThoriumConfig.get().latencyControl) {
          this.send(new ServerboundKeepAlivePacket(packet.getId()));
          ci.cancel();

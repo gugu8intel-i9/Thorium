@@ -19,6 +19,7 @@ public final class NativeGraph {
    private static final ValueLayout INT = ValueLayout.JAVA_INT;
    private static final ValueLayout ADDR = ValueLayout.ADDRESS;
    private static final MethodHandle WALK = NativeLibrary.linkHeap("thorium_graph_walk", FunctionDescriptor.of( INT, ADDR, ADDR, INT, ADDR, INT, INT, ADDR, ADDR, INT, INT, ADDR, INT ));
+   private static final long ALL_VISIBLE = (1L << 36) - 1;
    private static final long NODE_BYTES = 48L;
    private static final long SCRATCH_BYTES = 8L;
    private Arena arena = Arena.ofConfined();
@@ -204,37 +205,34 @@ public final class NativeGraph {
 
    @Nullable
    public static String selfTest() {
-      Random random = new Random(7L);
       SectionManager.Standalone sections = new SectionManager.Standalone();
       NativeGraph graph = new NativeGraph();
 
-      String var8;
       try {
-         for (int x = -6; x <= 6; x++) {
-            for (int y = -2; y <= 2; y++) {
-               for (int z = -6; z <= 6; z++) {
-                  ThoriumSection s = sections.add(x, y, z);
-                  s.visibility = random.nextInt(3) == 0 ? random.nextLong() & 68719476735L : 68719476735L;
-                  graph.add(s);
-               }
-            }
-         }
-
+         addTestSections(sections, graph);
          Matrix4f vp = new Matrix4f().setPerspective((float)Math.toRadians(70.0), 1.6F, 512.0F, 0.05F, false).rotateY(0.7F).rotateX(0.2F);
          Vec3 camera = new Vec3(3.5, 7.25, -4.75);
          SectionGraph java = new SectionGraph();
          java.walkJava(sections.get(0, 0, -1), camera, 0, 0, -1, vp, 5, true);
-         ArrayList<ThoriumSection> nativeList = new ArrayList<>();
-         graph.walk(sections.get(0, 0, -1), camera, 0, 0, -1, vp, 5, true, nativeList);
-         if (nativeList.equals(java.visible()) && nativeList.size() >= 10) {
-            return null;
-         }
-
-         var8 = "visibility walk (" + nativeList.size() + " vs " + java.visible().size() + ")";
+         List<ThoriumSection> found = new ArrayList<>();
+         graph.walk(sections.get(0, 0, -1), camera, 0, 0, -1, vp, 5, true, found);
+         boolean same = found.equals(java.visible()) && found.size() >= 10;
+         return same ? null : "visibility walk (" + found.size() + " vs " + java.visible().size() + ")";
       } finally {
          graph.close();
       }
+   }
 
-      return var8;
+   private static void addTestSections(SectionManager.Standalone sections, NativeGraph graph) {
+      Random random = new Random(7L);
+      for (int x = -6; x <= 6; x++) {
+         for (int y = -2; y <= 2; y++) {
+            for (int z = -6; z <= 6; z++) {
+               ThoriumSection s = sections.add(x, y, z);
+               s.visibility = random.nextInt(3) == 0 ? random.nextLong() & ALL_VISIBLE : ALL_VISIBLE;
+               graph.add(s);
+            }
+         }
+      }
    }
 }

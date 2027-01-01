@@ -20,7 +20,7 @@ public class PartCostsPassMixin {
       at = @At("HEAD"),
       cancellable = true
    )
-   private void thorium$leaveOut(CallbackInfo ci) {
+   private void thoriumLeaveOut(CallbackInfo ci) {
       if (PartCosts.INSTANCE.running() && this.boundPipeline != null && PartCosts.skipsPipeline(this.boundPipeline.name())) {
          ci.cancel();
       }

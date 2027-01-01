@@ -17,12 +17,12 @@ public class TextureAtlasMixin {
    private Identifier location;
 
    @Inject(method = "cycleAnimationFrames", at = @At("HEAD"))
-   private void thorium$begin(CallbackInfo ci) {
+   private void thoriumBegin(CallbackInfo ci) {
       SpriteAnimation.beginTick(SpriteAnimation.BLOCK_ATLAS.equals(this.location));
    }
 
    @Inject(method = "cycleAnimationFrames", at = @At("RETURN"))
-   private void thorium$end(CallbackInfo ci) {
+   private void thoriumEnd(CallbackInfo ci) {
       SpriteAnimation.endTick();
    }
 }

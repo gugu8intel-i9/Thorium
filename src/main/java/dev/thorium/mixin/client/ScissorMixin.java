@@ -15,7 +15,7 @@ public abstract class ScissorMixin {
    public abstract ScreenRectangle peek();
 
    @Inject(method = {"push", "pop"}, at = @At("RETURN"))
-   private void thorium$clip(CallbackInfo ci) {
+   private void thoriumClip(CallbackInfo ci) {
       Glass.clip(this.peek());
    }
 }

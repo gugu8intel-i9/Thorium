@@ -34,68 +34,68 @@ public class SkyRendererMixin {
    @Unique
    private static final float THORIUM_DISC_EDGE = 1.5F;
    @Unique
-   private boolean thorium$skipSun;
+   private boolean thoriumSkipSun;
    @Unique
-   private boolean thorium$skipMoon;
+   private boolean thoriumSkipMoon;
    @Unique
-   private boolean thorium$skipOccluder;
+   private boolean thoriumSkipOccluder;
    @Unique
-   private float thorium$layerTop;
+   private float thoriumLayerTop;
    @Unique
-   private int thorium$rows = -1;
+   private int thoriumRows = -1;
 
    @Inject(method = "render", at = @At("HEAD"), require = 0)
-   private void thorium$plan(SkyRenderState state, RenderPass pass, Vector4f fogColor, CallbackInfo ci) {
-      float sun = thorium$elevation(state.sunAngle);
-      float moon = thorium$elevation(state.moonAngle);
+   private void thoriumPlan(SkyRenderState state, RenderPass pass, Vector4f fogColor, CallbackInfo ci) {
+      float sun = thoriumElevation(state.sunAngle);
+      float moon = thoriumElevation(state.moonAngle);
       boolean layer = state.hasSkyOccluder;
-      this.thorium$layerTop = state.occluderStartAngle;
-      this.thorium$skipSun = state.rainBrightness <= 0.0F || layer && sun + THORIUM_SUN_RADIUS < state.occluderEndAngle;
-      this.thorium$skipMoon = state.rainBrightness <= 0.0F || layer && moon + THORIUM_MOON_RADIUS < state.occluderEndAngle;
-      this.thorium$skipOccluder = layer
+      this.thoriumLayerTop = state.occluderStartAngle;
+      this.thoriumSkipSun = state.rainBrightness <= 0.0F || layer && sun + THORIUM_SUN_RADIUS < state.occluderEndAngle;
+      this.thoriumSkipMoon = state.rainBrightness <= 0.0F || layer && moon + THORIUM_MOON_RADIUS < state.occluderEndAngle;
+      this.thoriumSkipOccluder = layer
          && state.occluderStartAngle < THORIUM_DISC_EDGE
          && state.starBrightness <= 0.0F
          && state.sunriseAndSunsetColor != null
          && state.sunriseAndSunsetColor.w() <= 0.001F
-         && (this.thorium$skipSun || sun - THORIUM_SUN_RADIUS > state.occluderStartAngle)
-         && (this.thorium$skipMoon || moon - THORIUM_MOON_RADIUS > state.occluderStartAngle);
+         && (this.thoriumSkipSun || sun - THORIUM_SUN_RADIUS > state.occluderStartAngle)
+         && (this.thoriumSkipMoon || moon - THORIUM_MOON_RADIUS > state.occluderStartAngle);
    }
 
    @Unique
-   private static float thorium$elevation(float angle) {
+   private static float thoriumElevation(float angle) {
       return (float)Math.toDegrees(Math.asin(Math.cos(angle)));
    }
 
    @Inject(method = "renderSun", at = @At("HEAD"), cancellable = true, require = 0)
-   private void thorium$sun(RenderPass pass, float brightness, PoseStack pose, CallbackInfo ci) {
-      if (this.thorium$skipSun) {
+   private void thoriumSun(RenderPass pass, float brightness, PoseStack pose, CallbackInfo ci) {
+      if (this.thoriumSkipSun) {
          ci.cancel();
       }
    }
 
    @Inject(method = "renderMoon", at = @At("HEAD"), cancellable = true, require = 0)
-   private void thorium$moon(RenderPass pass, MoonPhase phase, float brightness, PoseStack pose, CallbackInfo ci) {
-      if (this.thorium$skipMoon) {
+   private void thoriumMoon(RenderPass pass, MoonPhase phase, float brightness, PoseStack pose, CallbackInfo ci) {
+      if (this.thoriumSkipMoon) {
          ci.cancel();
       }
    }
 
    /** Above its starting height the layer is see-through, so only the rows that reach below it are drawn. */
    @Inject(method = "renderSkyOccluder", at = @At("HEAD"), cancellable = true, require = 0)
-   private void thorium$occluder(RenderPass pass, Vector4f color, CallbackInfo ci) {
-      this.thorium$rows = -1;
-      if (this.thorium$skipOccluder) {
+   private void thoriumOccluder(RenderPass pass, Vector4f color, CallbackInfo ci) {
+      this.thoriumRows = -1;
+      if (this.thoriumSkipOccluder) {
          ci.cancel();
       } else if (ThoriumWorld.INSTANCE.isActive()) {
          GpuBufferSlice buffer = RenderSystem.getProjectionMatrixBuffer();
          Matrix4f projection = buffer == null ? null : ProjectionCapture.get(buffer.buffer());
          if (projection != null) {
             int height = Minecraft.getInstance().gameRenderer.mainRenderTarget().height;
-            int rows = SkyRows.below(this.thorium$layerTop, projection, RenderSystem.getModelViewMatrixCopy(), height);
+            int rows = SkyRows.below(this.thoriumLayerTop, projection, RenderSystem.getModelViewMatrixCopy(), height);
             if (rows == 0) {
                ci.cancel();
             } else if (rows < height) {
-               this.thorium$rows = rows;
+               this.thoriumRows = rows;
             }
          }
       }
@@ -106,12 +106,12 @@ public class SkyRendererMixin {
       at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/commands/RenderPass;draw(IIII)V"),
       require = 0
    )
-   private void thorium$drawRows(RenderPass pass, int vertices, int instances, int firstVertex, int firstInstance, Operation<Void> draw) {
-      if (this.thorium$rows > 0) {
-         pass.enableScissor(0, 0, Minecraft.getInstance().gameRenderer.mainRenderTarget().width, this.thorium$rows);
+   private void thoriumDrawRows(RenderPass pass, int vertices, int instances, int firstVertex, int firstInstance, Operation<Void> draw) {
+      if (this.thoriumRows > 0) {
+         pass.enableScissor(0, 0, Minecraft.getInstance().gameRenderer.mainRenderTarget().width, this.thoriumRows);
       }
       draw.call(pass, vertices, instances, firstVertex, firstInstance);
-      if (this.thorium$rows > 0) {
+      if (this.thoriumRows > 0) {
          pass.disableScissor();
       }
    }

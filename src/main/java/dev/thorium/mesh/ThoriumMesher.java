@@ -329,12 +329,12 @@ public final class ThoriumMesher {
       int slot = (int)(h >>> 52);
       if (s.faceKeys[slot] == key) {
          return s.faceVisible[slot];
-      } else {
-         boolean visible = Block.shouldRenderFace(state, neighbor, DIRECTIONS[dir]);
-         s.faceKeys[slot] = key;
-         s.faceVisible[slot] = visible;
-         return visible;
       }
+
+      boolean visible = Block.shouldRenderFace(state, neighbor, DIRECTIONS[dir]);
+      s.faceKeys[slot] = key;
+      s.faceVisible[slot] = visible;
+      return visible;
    }
 
    private void beginGather(SectionSnapshot snapshot, ThoriumMesher.Scratch s) {
@@ -406,16 +406,16 @@ public final class ThoriumMesher {
          }
 
          return v;
-      } else {
-         ThoriumMesher.PartsKey key = new ThoriumMesher.PartsKey(parts, emissive);
-         ThoriumMesher.Variant v = s.multiVariants.get(key);
-         if (v == null) {
-            v = this.encode(s, parts, emissive);
-            s.multiVariants.put(key, v);
-         }
-
-         return v;
       }
+
+      ThoriumMesher.PartsKey key = new ThoriumMesher.PartsKey(parts, emissive);
+      ThoriumMesher.Variant v = s.multiVariants.get(key);
+      if (v == null) {
+         v = this.encode(s, parts, emissive);
+         s.multiVariants.put(key, v);
+      }
+
+      return v;
    }
 
    private ThoriumMesher.Variant encode(ThoriumMesher.Scratch s, List<BlockStateModelPart> parts, boolean emissive) {
@@ -751,9 +751,9 @@ public final class ThoriumMesher {
             }
 
             return true;
-         } else {
-            return false;
          }
+
+         return false;
       }
    }
 

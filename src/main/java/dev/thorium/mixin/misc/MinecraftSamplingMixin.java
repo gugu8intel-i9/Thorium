@@ -14,7 +14,7 @@ public abstract class MinecraftSamplingMixin {
       method = {"constructProfiler"},
       at = {@At("RETURN")}
    )
-   private ProfilerFiller thorium$sample(ProfilerFiller original) {
+   private ProfilerFiller thoriumSample(ProfilerFiller original) {
       ProfilerFiller withGpu = ProfilerFiller.combine(original, GpuProfiler.SECTIONS);
       return SectionProfiler.INSTANCE.isSampling() ? ProfilerFiller.combine(withGpu, SectionProfiler.INSTANCE) : withGpu;
    }

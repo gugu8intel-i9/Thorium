@@ -20,12 +20,12 @@ public class ProjectionMatrixBufferMixin {
    private GpuBuffer buffer;
 
    @Inject(method = "writeBuffer", at = @At("HEAD"))
-   private void thorium$capture(Matrix4f projectionMatrix, CallbackInfoReturnable<?> cir) {
+   private void thoriumCapture(Matrix4f projectionMatrix, CallbackInfoReturnable<?> cir) {
       ProjectionCapture.written(this.buffer, projectionMatrix);
    }
 
    @Inject(method = "close", at = @At("HEAD"))
-   private void thorium$forget(CallbackInfo ci) {
+   private void thoriumForget(CallbackInfo ci) {
       ProjectionCapture.forget(this.buffer);
    }
 }

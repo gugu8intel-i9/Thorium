@@ -81,33 +81,33 @@ public final class HiZ {
    public boolean isOccluded(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
       if (!this.pyramid.isValid()) {
          return false;
-      } else {
-         NativeCore core = NativeCore.get();
-         if (core != null) {
-            double[] box = this.box;
-            box[0] = minX;
-            box[1] = minY;
-            box[2] = minZ;
-            box[3] = maxX;
-            box[4] = maxY;
-            box[5] = maxZ;
-            this.pyramid.fillParams(this.params, this.frameX, this.frameY, this.frameZ, 3.0);
-            return core.cullBoxes(this.pyramid, this.params, box, 1, this.boxOut) > 0;
-         } else {
-            return this.isOccludedJava(minX, minY, minZ, maxX, maxY, maxZ);
-         }
       }
+
+      NativeCore core = NativeCore.get();
+      if (core != null) {
+         double[] box = this.box;
+         box[0] = minX;
+         box[1] = minY;
+         box[2] = minZ;
+         box[3] = maxX;
+         box[4] = maxY;
+         box[5] = maxZ;
+         this.pyramid.fillParams(this.params, this.frameX, this.frameY, this.frameZ, 3.0);
+         return core.cullBoxes(this.pyramid, this.params, box, 1, this.boxOut) > 0;
+      }
+
+      return this.isOccludedJava(minX, minY, minZ, maxX, maxY, maxZ);
    }
 
    boolean isOccludedJava(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
       if (!this.pyramid.isValid()) {
          return false;
-      } else {
-         double cx = Math.clamp(this.frameX, minX, maxX) - this.frameX;
-         double cy = Math.clamp(this.frameY, minY, maxY) - this.frameY;
-         double cz = Math.clamp(this.frameZ, minZ, maxZ) - this.frameZ;
-         return cx * cx + cy * cy + cz * cz < 9.0 ? false : this.pyramid.isOccluded(minX, minY, minZ, maxX, maxY, maxZ);
       }
+
+      double cx = Math.clamp(this.frameX, minX, maxX) - this.frameX;
+      double cy = Math.clamp(this.frameY, minY, maxY) - this.frameY;
+      double cz = Math.clamp(this.frameZ, minZ, maxZ) - this.frameZ;
+      return cx * cx + cy * cy + cz * cz < 9.0 ? false : this.pyramid.isOccluded(minX, minY, minZ, maxX, maxY, maxZ);
    }
 
    public int cullSections(
@@ -127,10 +127,10 @@ public final class HiZ {
       if (core == null) {
          Arrays.fill(out, 0, count, 281474976710655L);
          return 0;
-      } else {
-         this.pyramid.fillParams(this.params, cameraX, cameraY, cameraZ, 3.0);
-         return core.cullSectionsTight(test ? this.pyramid : null, this.params, sections, allBoxes, groupBoxes, frustum, count, out);
       }
+
+      this.pyramid.fillParams(this.params, cameraX, cameraY, cameraZ, 3.0);
+      return core.cullSectionsTight(test ? this.pyramid : null, this.params, sections, allBoxes, groupBoxes, frustum, count, out);
    }
 
    public static int faceMask(double minX, double minY, double minZ, double cameraX, double cameraY, double cameraZ) {

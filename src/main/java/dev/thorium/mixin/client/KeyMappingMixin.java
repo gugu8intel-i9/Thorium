@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class KeyMappingMixin {
    /** Every press while playing comes through here, however short. */
    @Inject(method = "click", at = @At("HEAD"))
-   private static void thorium$count(InputConstants.Key key, CallbackInfo ci) {
+   private static void thoriumCount(InputConstants.Key key, CallbackInfo ci) {
       Minecraft mc = Minecraft.getInstance();
       if (KeyMappingHelper.getBoundKeyOf(mc.options.keyAttack).equals(key)) {
          Clicks.LEFT.press();

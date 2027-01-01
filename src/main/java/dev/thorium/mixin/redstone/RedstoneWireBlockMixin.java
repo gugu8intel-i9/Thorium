@@ -15,7 +15,7 @@ public abstract class RedstoneWireBlockMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private static void thorium$fastRedstone(Level level, CallbackInfoReturnable<Boolean> cir) {
+   private static void thoriumFastRedstone(Level level, CallbackInfoReturnable<Boolean> cir) {
       if (ThoriumConfig.get().fastRedstone) {
          cir.setReturnValue(true);
       }

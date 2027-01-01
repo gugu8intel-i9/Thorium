@@ -21,7 +21,7 @@ public class HudCrosshairMixin {
          ordinal = 0
       )
    )
-   private void thorium$crosshair(
+   private void thoriumCrosshair(
       GuiGraphicsExtractor g, GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height, Operation<Void> original
    ) {
       if (Features.CROSSHAIR.on()) {

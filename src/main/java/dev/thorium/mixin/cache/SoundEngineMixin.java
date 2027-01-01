@@ -26,9 +26,9 @@ public abstract class SoundEngineMixin {
    @Final
    private Listener listener;
    @Unique
-   private final Object2IntOpenHashMap<Object> thorium$playedThisTick = new Object2IntOpenHashMap<>();
+   private final Object2IntOpenHashMap<Object> thoriumPlayedThisTick = new Object2IntOpenHashMap<>();
    @Unique
-   private long thorium$tick = -1L;
+   private long thoriumTick = -1L;
 
    @Inject(
       method = {"play"},
@@ -38,7 +38,7 @@ public abstract class SoundEngineMixin {
       )},
       cancellable = true
    )
-   private void thorium$skipInaudible(SoundInstance instance, CallbackInfoReturnable<PlayResult> cir) {
+   private void thoriumSkipInaudible(SoundInstance instance, CallbackInfoReturnable<PlayResult> cir) {
       if (AssetCaches.soundsEnabled() && !instance.isRelative() && !instance.isLooping() && instance.getAttenuation() == Attenuation.LINEAR) {
          Sound sound = instance.getSound();
          if (sound != null) {
@@ -51,12 +51,12 @@ public abstract class SoundEngineMixin {
                cir.setReturnValue(PlayResult.NOT_STARTED);
             } else {
                long tick = Minecraft.getInstance().level == null ? 0L : Minecraft.getInstance().level.getGameTime();
-               if (tick != this.thorium$tick) {
-                  this.thorium$tick = tick;
-                  this.thorium$playedThisTick.clear();
+               if (tick != this.thoriumTick) {
+                  this.thoriumTick = tick;
+                  this.thoriumPlayedThisTick.clear();
                }
 
-               if (this.thorium$playedThisTick.addTo(sound.getLocation(), 1) >= 6) {
+               if (this.thoriumPlayedThisTick.addTo(sound.getLocation(), 1) >= 6) {
                   cir.setReturnValue(PlayResult.NOT_STARTED);
                }
             }

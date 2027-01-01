@@ -40,7 +40,7 @@ public class LevelExtractorTerrainMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$markDirty(int sectionX, int sectionY, int sectionZ, boolean playerChanged, CallbackInfo ci) {
+   private void thoriumMarkDirty(int sectionX, int sectionY, int sectionZ, boolean playerChanged, CallbackInfo ci) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          ThoriumWorld.INSTANCE.markDirty(sectionX, sectionY, sectionZ, playerChanged);
          ci.cancel();
@@ -52,7 +52,7 @@ public class LevelExtractorTerrainMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$countSections(CallbackInfoReturnable<Integer> cir) {
+   private void thoriumCountSections(CallbackInfoReturnable<Integer> cir) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          int count = 0;
 
@@ -70,7 +70,7 @@ public class LevelExtractorTerrainMixin {
       method = {"extractVisibleBlockEntities"},
       at = {@At("TAIL")}
    )
-   private void thorium$extractBlockEntities(Camera camera, float partialTick, LevelRenderState levelRenderState, CallbackInfo ci) {
+   private void thoriumExtractBlockEntities(Camera camera, float partialTick, LevelRenderState levelRenderState, CallbackInfo ci) {
       if (ThoriumWorld.INSTANCE.isActive() && this.level != null) {
          Vec3 cameraPos = camera.position();
          PoseStack poseStack = new PoseStack();

@@ -29,20 +29,20 @@ public final class RangeAllocator {
    public long allocate(long size) {
       if (size <= 0L) {
          throw new IllegalArgumentException("size " + size);
-      } else {
-         RangeAllocator.Block fit = this.bySize.ceiling(new RangeAllocator.Block(-1L, size));
-         if (fit == null) {
-            return -1L;
-         } else {
-            this.removeFree(fit.offset, fit.size);
-            if (fit.size > size) {
-               this.addFree(fit.offset + size, fit.size - size);
-            }
-
-            this.used += size;
-            return fit.offset;
-         }
       }
+
+      RangeAllocator.Block fit = this.bySize.ceiling(new RangeAllocator.Block(-1L, size));
+      if (fit == null) {
+         return -1L;
+      }
+
+      this.removeFree(fit.offset, fit.size);
+      if (fit.size > size) {
+         this.addFree(fit.offset + size, fit.size - size);
+      }
+
+      this.used += size;
+      return fit.offset;
    }
 
    public void free(long offset, long size) {

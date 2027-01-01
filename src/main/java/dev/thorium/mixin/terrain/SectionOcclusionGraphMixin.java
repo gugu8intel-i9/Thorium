@@ -14,7 +14,7 @@ public class SectionOcclusionGraphMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$disabled(CallbackInfo ci) {
+   private void thoriumDisabled(CallbackInfo ci) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          ci.cancel();
       }

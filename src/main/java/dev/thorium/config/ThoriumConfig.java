@@ -2,6 +2,7 @@ package dev.thorium.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
 import com.sun.management.OperatingSystemMXBean;
 import dev.thorium.Thorium;
 import java.io.IOException;
@@ -36,15 +37,15 @@ public final class ThoriumConfig {
    /** Animated textures out of view are updated only now and then. */
    public boolean animateVisibleOnly = true;
    public int entityLodPixels = 2;
-   public int configVersion = 0;
+   public int configVersion;
    static final int CURRENT_VERSION = 10;
    public boolean fastTextureFiltering = true;
    /** Finds hidden chunks with a small depth picture drawn on the processor, not one read back from the graphics card. Set by the tuner. */
-   public boolean rasterOcclusion = false;
+   public boolean rasterOcclusion;
    /** Which set of checks the last tuning ran; an older one is repeated once. */
-   public int tunedChecks = 0;
-   public int ramCacheMB = 0;
-   public int vramBudgetMB = 0;
+   public int tunedChecks;
+   public int ramCacheMB;
+   public int vramBudgetMB;
    public boolean fastRedstone = true;
    public boolean rustWorldgen = true;
    public boolean latencyControl = true;
@@ -68,15 +69,15 @@ public final class ThoriumConfig {
    }
 
    public static synchronized void load() {
-      ThoriumConfig.loaded = true;
+      loaded = true;
       if (Files.exists(PATH)) {
          try (Reader reader = Files.newBufferedReader(PATH)) {
-            ThoriumConfig loaded = GSON.fromJson(reader, ThoriumConfig.class);
-            if (loaded != null) {
-               instance = loaded;
+            ThoriumConfig read = GSON.fromJson(reader, ThoriumConfig.class);
+            if (read != null) {
+               instance = read;
             }
-         } catch (Exception var5) {
-            Thorium.LOGGER.warn("Could not read {}, using defaults", PATH, var5);
+         } catch (IOException | JsonParseException e) {
+            Thorium.LOGGER.warn("Could not read {}, using defaults", PATH, e);
          }
       }
 
@@ -91,22 +92,22 @@ public final class ThoriumConfig {
          try (Writer writer = Files.newBufferedWriter(PATH)) {
             GSON.toJson(instance, writer);
          }
-      } catch (IOException var5) {
-         Thorium.LOGGER.warn("Could not write {}", PATH, var5);
+      } catch (IOException e) {
+         Thorium.LOGGER.warn("Could not write {}", PATH, e);
       }
    }
 
    public long ramCacheBytes() {
       if (this.ramCacheMB != 0) {
          return Math.max(0, this.ramCacheMB) * 1024L * 1024L;
-      } else {
-         long total = 8589934592L;
-         if (ManagementFactory.getOperatingSystemMXBean() instanceof OperatingSystemMXBean os) {
-            total = os.getTotalMemorySize();
-         }
-
-         return Math.clamp(total / 8L, 536870912L, 4294967296L);
       }
+
+      long total = 8589934592L;
+      if (ManagementFactory.getOperatingSystemMXBean() instanceof OperatingSystemMXBean os) {
+         total = os.getTotalMemorySize();
+      }
+
+      return Math.clamp(total / 8L, 536870912L, 4294967296L);
    }
 
    void migrate() {

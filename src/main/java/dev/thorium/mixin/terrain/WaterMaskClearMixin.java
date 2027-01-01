@@ -22,7 +22,7 @@ public class WaterMaskClearMixin {
    private RenderTargetDescriptor.@Nullable TextureProperties depth;
 
    @Inject(method = "prepare(Lcom/mojang/blaze3d/pipeline/RenderTarget;)V", at = @At("HEAD"), cancellable = true)
-   private void thorium$skipWaterMask(RenderTarget target, CallbackInfo ci) {
+   private void thoriumSkipWaterMask(RenderTarget target, CallbackInfo ci) {
       if (this.depth == null && this.color != null && this.color.format() == GpuFormat.R32_FLOAT && this.color.clearColor().x() == -1.0F) {
          ci.cancel();
       }

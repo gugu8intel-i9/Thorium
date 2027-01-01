@@ -22,7 +22,7 @@ public class FramerateLimitTrackerMixin {
       at = {@At("RETURN")},
       cancellable = true
    )
-   private void thorium$limitUnfocused(CallbackInfoReturnable<Integer> cir) {
+   private void thoriumLimitUnfocused(CallbackInfoReturnable<Integer> cir) {
       int cap = ThoriumConfig.get().unfocusedFps;
       if (cap > 0 && !this.minecraft.isWindowActive() && !Benchmark.isRunning() && cir.getReturnValueI() > cap) {
          cir.setReturnValue(cap);

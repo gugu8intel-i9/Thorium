@@ -16,7 +16,7 @@ public class QuadParticleGroupMixin {
          target = "Lnet/minecraft/client/renderer/culling/Frustum;pointInFrustum(DDD)Z"
       )}
    )
-   private boolean thorium$cullParticle(Frustum frustum, double x, double y, double z) {
+   private boolean thoriumCullParticle(Frustum frustum, double x, double y, double z) {
       return frustum.pointInFrustum(x, y, z) && !Culling.isParticleHidden(x, y, z);
    }
 }

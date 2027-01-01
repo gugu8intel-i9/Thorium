@@ -58,11 +58,11 @@ public final class FrameProfiler {
       boolean gpuBound = GpuProfiler.available() && !GpuProfiler.byWaiting() && GpuProfiler.gpuFrameMs >= GpuProfiler.cpuFrameMs * 0.85 || ms(5) > averageFrame / 1000000.0 * 0.35;
       if (gpuBound) {
          return "Tip: the graphics card is the limit. Clouds Fast or Off, Biome Blend off and a lower render distance save the most here.";
-      } else {
-         return ms(0) + ms(1) > averageFrame / 1000000.0 * 0.4
-            ? "Tip: game logic and entities are the limit. Lower Entity Distance and Simulation Distance, and fewer mobs in view."
-            : "";
       }
+
+      return ms(0) + ms(1) > averageFrame / 1000000.0 * 0.4
+         ? "Tip: game logic and entities are the limit. Lower Entity Distance and Simulation Distance, and fewer mobs in view."
+         : "";
    }
 
    /** One line for F3: what a frame costs the processor and the graphics card, and which of them sets the frame rate. */

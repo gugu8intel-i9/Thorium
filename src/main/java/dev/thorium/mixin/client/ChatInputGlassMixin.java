@@ -23,7 +23,7 @@ public class ChatInputGlassMixin {
 
    /** Keeps what you type clear of the rounded edge. */
    @Inject(method = "init", at = @At("TAIL"))
-   private void thorium$inset(CallbackInfo ci) {
+   private void thoriumInset(CallbackInfo ci) {
       if (Features.GLASS_BARS.chat()) {
          this.input.setX(this.input.getX() + INSET);
          this.input.setWidth(this.input.getWidth() - 2 * INSET);
@@ -34,7 +34,7 @@ public class ChatInputGlassMixin {
       method = "extractRenderState",
       at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V")
    )
-   private void thorium$glass(GuiGraphicsExtractor g, int left, int top, int right, int bottom, int colour, Operation<Void> original) {
+   private void thoriumGlass(GuiGraphicsExtractor g, int left, int top, int right, int bottom, int colour, Operation<Void> original) {
       if (Features.GLASS_BARS.chat() && colour >>> 24 != 0) {
          Glass.pane(g, left, top, right - left, bottom - top, 5, Features.GLASS_BARS.tint.get());
       } else {

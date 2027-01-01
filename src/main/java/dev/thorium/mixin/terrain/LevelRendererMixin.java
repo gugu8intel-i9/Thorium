@@ -58,7 +58,7 @@ public abstract class LevelRendererMixin {
       method = {"render"},
       at = {@At("HEAD")}
    )
-   private void thorium$beginFrame(
+   private void thoriumBeginFrame(
       GraphicsResourceAllocator resourceAllocator,
       boolean renderOutline,
       CameraRenderState cameraState,
@@ -85,13 +85,13 @@ public abstract class LevelRendererMixin {
       method = {"render"},
       at = {@At("RETURN")}
    )
-   private void thorium$endFrame(CallbackInfo ci) {
+   private void thoriumEndFrame(CallbackInfo ci) {
       ThoriumWorld.INSTANCE.endFrame();
    }
 
    /** The clear that WaterMaskClearMixin leaves out, for the frames that need it. */
    @Inject(method = "executeWaterMask", at = @At("HEAD"), require = 1)
-   private void thorium$clearWaterMask(CallbackInfo ci) {
+   private void thoriumClearWaterMask(CallbackInfo ci) {
       RenderSystem.getDevice().createCommandEncoder().clearColorTexture(this.targets.waterMask.get().getColorTexture(), new Vector4f(-1.0F));
    }
 
@@ -100,7 +100,7 @@ public abstract class LevelRendererMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$reset(ClientLevel level, Options options, Camera camera, BlockColors blockColors, CallbackInfo ci) {
+   private void thoriumReset(ClientLevel level, Options options, Camera camera, BlockColors blockColors, CallbackInfo ci) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          this.cloudRenderer().markForRebuild();
          ThoriumWorld.INSTANCE.reset(level, options);
@@ -112,7 +112,7 @@ public abstract class LevelRendererMixin {
       method = {"resetLevelRenderData"},
       at = {@At("HEAD")}
    )
-   private void thorium$closeLevel(CallbackInfo ci) {
+   private void thoriumCloseLevel(CallbackInfo ci) {
       HiZ.INSTANCE.reset();
       if (ThoriumWorld.INSTANCE.isActive()) {
          ThoriumWorld.INSTANCE.closeLevel();
@@ -124,7 +124,7 @@ public abstract class LevelRendererMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$noViewArea(CameraRenderState camera, CallbackInfo ci) {
+   private void thoriumNoViewArea(CameraRenderState camera, CallbackInfo ci) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          ci.cancel();
       }
@@ -135,7 +135,7 @@ public abstract class LevelRendererMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$noVanillaCompile(CameraRenderState camera, CallbackInfo ci) {
+   private void thoriumNoVanillaCompile(CameraRenderState camera, CallbackInfo ci) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          ci.cancel();
       }
@@ -146,7 +146,7 @@ public abstract class LevelRendererMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$noVanillaDraws(Matrix4fc modelViewMatrix, boolean respectTranslucentOrder, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
+   private void thoriumNoVanillaDraws(Matrix4fc modelViewMatrix, boolean respectTranslucentOrder, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          java.util.Map<ChunkSectionLayer, List<ChunkSectionsToRender.DrawSeparateDrawGroup>> empty = new EnumMap<>(ChunkSectionLayer.class);
 
@@ -164,7 +164,7 @@ public abstract class LevelRendererMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$sectionReady(BlockPos pos, long gameTime, CallbackInfoReturnable<Boolean> cir) {
+   private void thoriumSectionReady(BlockPos pos, long gameTime, CallbackInfoReturnable<Boolean> cir) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          cir.setReturnValue(ThoriumWorld.INSTANCE.isSectionReady(pos));
       }
@@ -175,7 +175,7 @@ public abstract class LevelRendererMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$allBuilt(CallbackInfoReturnable<Boolean> cir) {
+   private void thoriumAllBuilt(CallbackInfoReturnable<Boolean> cir) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          cir.setReturnValue(ThoriumWorld.INSTANCE.allBuilt());
       }

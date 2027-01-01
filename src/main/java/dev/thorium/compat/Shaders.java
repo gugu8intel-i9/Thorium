@@ -19,24 +19,24 @@ public final class Shaders {
    public static boolean inShadowPass() {
       if (API == null) {
          return IRIS;
-      } else {
-         try {
-            return (boolean)SHADOW_PASS.invoke(API);
-         } catch (Throwable var1) {
-            return true;
-         }
+      }
+
+      try {
+         return (boolean)SHADOW_PASS.invoke(API);
+      } catch (Throwable e) {
+         return true;
       }
    }
 
    public static boolean packInUse() {
       if (API == null) {
          return IRIS;
-      } else {
-         try {
-            return (boolean)PACK_IN_USE.invoke(API);
-         } catch (Throwable var1) {
-            return true;
-         }
+      }
+
+      try {
+         return (boolean)PACK_IN_USE.invoke(API);
+      } catch (Throwable e) {
+         return true;
       }
    }
 
@@ -51,7 +51,7 @@ public final class Shaders {
             Lookup lookup = MethodHandles.publicLookup();
             shadow = lookup.findVirtual(type, "isRenderingShadowPass", MethodType.methodType(boolean.class));
             inUse = lookup.findVirtual(type, "isShaderPackInUse", MethodType.methodType(boolean.class));
-         } catch (Throwable var5) {
+         } catch (Throwable e) {
             api = null;
          }
       }

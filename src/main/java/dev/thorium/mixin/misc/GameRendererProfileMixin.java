@@ -17,7 +17,7 @@ public class GameRendererProfileMixin {
       method = {"render"},
       at = {@At("HEAD")}
    )
-   private void thorium$profileStart(CallbackInfo ci) {
+   private void thoriumProfileStart(CallbackInfo ci) {
       GpuProfiler.beginFrame();
    }
 
@@ -25,7 +25,7 @@ public class GameRendererProfileMixin {
       method = {"render"},
       at = {@At("RETURN")}
    )
-   private void thorium$profileEnd(CallbackInfo ci) {
+   private void thoriumProfileEnd(CallbackInfo ci) {
       GpuProfiler.endFrame();
    }
 
@@ -36,7 +36,7 @@ public class GameRendererProfileMixin {
          target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V"
       )}
    )
-   private void thorium$renderLevel(GameRenderer instance, Operation<Void> original) {
+   private void thoriumRenderLevel(GameRenderer instance, Operation<Void> original) {
       FrameProfiler.begin(2);
       original.call(new Object[]{instance});
       FrameProfiler.end(2);

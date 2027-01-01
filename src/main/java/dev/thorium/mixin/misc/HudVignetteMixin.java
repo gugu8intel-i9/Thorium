@@ -20,7 +20,7 @@ public class HudVignetteMixin {
          target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V"
       )
    )
-   private void thorium$skipInvisible(
+   private void thoriumSkipInvisible(
       GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier texture, int x, int y, float u, float v, int width, int height, int texWidth, int texHeight, int color, Operation<Void> original
    ) {
       // A strength of 1 in 255 changes no pixel by more than one step.

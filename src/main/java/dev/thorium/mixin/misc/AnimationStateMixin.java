@@ -15,46 +15,46 @@ public abstract class AnimationStateMixin implements SpriteAnimation.Owned {
    @Shadow
    private boolean isDirty;
    @Unique
-   private SpriteContents thorium$sprite;
+   private SpriteContents thoriumSprite;
    /** Its picture in the texture sheet is behind the animation. */
    @Unique
-   private boolean thorium$behind;
+   private boolean thoriumBehind;
    @Unique
-   private boolean thorium$hold;
+   private boolean thoriumHold;
    @Unique
-   private int thorium$drawnFrame;
+   private int thoriumDrawnFrame;
 
    @Override
-   public void thorium$setSprite(SpriteContents sprite) {
-      this.thorium$sprite = sprite;
+   public void thoriumSetSprite(SpriteContents sprite) {
+      this.thoriumSprite = sprite;
    }
 
    @Shadow
    public abstract boolean needsToDraw();
 
    @Inject(method = "tick", at = @At("RETURN"))
-   private void thorium$pace(CallbackInfo ci) {
-      this.thorium$hold = false;
-      if (!SpriteAnimation.active() || this.thorium$sprite == null) {
+   private void thoriumPace(CallbackInfo ci) {
+      this.thoriumHold = false;
+      if (!SpriteAnimation.active() || this.thoriumSprite == null) {
          return;
       }
-      boolean changed = this.needsToDraw() || this.thorium$behind;
+      boolean changed = this.needsToDraw() || this.thoriumBehind;
       if (!changed) {
          return;
       }
-      if (this.thorium$drawnFrame != SpriteAnimation.frame() && SpriteAnimation.due(this.thorium$sprite)) {
-         this.thorium$drawnFrame = SpriteAnimation.frame();
-         this.thorium$behind = false;
+      if (this.thoriumDrawnFrame != SpriteAnimation.frame() && SpriteAnimation.due(this.thoriumSprite)) {
+         this.thoriumDrawnFrame = SpriteAnimation.frame();
+         this.thoriumBehind = false;
          this.isDirty = true;
       } else {
-         this.thorium$behind = true;
-         this.thorium$hold = true;
+         this.thoriumBehind = true;
+         this.thoriumHold = true;
       }
    }
 
    @Inject(method = "needsToDraw", at = @At("HEAD"), cancellable = true)
-   private void thorium$hold(CallbackInfoReturnable<Boolean> cir) {
-      if (this.thorium$hold) {
+   private void thoriumHold(CallbackInfoReturnable<Boolean> cir) {
+      if (this.thoriumHold) {
          cir.setReturnValue(false);
       }
    }

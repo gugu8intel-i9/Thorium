@@ -114,12 +114,12 @@ public final class MeshKernel {
          int i = Grid.index(px, py, pz);
          if (group[i] == fluid) {
             return py + 1 < 18 && group[Grid.index(px, py + 1, pz)] == fluid ? 1.0F : height[i];
-         } else {
-            return (flags[i] & 2) != 0 ? Float.NaN : 0.0F;
          }
-      } else {
-         return Float.NaN;
+
+         return (flags[i] & 2) != 0 ? Float.NaN : 0.0F;
       }
+
+      return Float.NaN;
    }
 
    private static float cornerHeight(int[] flags, int[] group, float[] height, int fluid, int px, int py, int pz, int dx, int dz, float own) {

@@ -473,15 +473,15 @@ public final class SectionManager {
          candidates.sort((a, b) -> {
             if (a.playerDirty != b.playerDirty) {
                return a.playerDirty ? -1 : 1;
-            } else {
-               boolean va = a.seenStamp == seen && !DISTANCE_ONLY;
-               boolean vb = b.seenStamp == seen && !DISTANCE_ONLY;
-               if (va != vb) {
-                  return va ? -1 : 1;
-               } else {
-                  return Integer.compare(distanceSqr(a, camX, camY, camZ), distanceSqr(b, camX, camY, camZ));
-               }
             }
+
+            boolean va = a.seenStamp == seen && !DISTANCE_ONLY;
+            boolean vb = b.seenStamp == seen && !DISTANCE_ONLY;
+            if (va != vb) {
+               return va ? -1 : 1;
+            }
+
+            return Integer.compare(distanceSqr(a, camX, camY, camZ), distanceSqr(b, camX, camY, camZ));
          });
          int frameLimit = Math.min(capacity, MAX_CAPTURES_PER_FRAME);
          // A row of chunks arrives while Minecraft is busy loading it. Building it all at once too makes that frame slow,
@@ -551,11 +551,11 @@ public final class SectionManager {
       LevelChunk chunk = this.level.getChunkSource().getChunk(section.x, section.z, ChunkStatus.FULL, false);
       if (chunk == null) {
          return false;
-      } else {
-         LevelChunkSection[] chunkSections = chunk.getSections();
-         int index = this.level.getSectionIndexFromSectionY(section.y);
-         return index >= 0 && index < chunkSections.length && chunkSections[index].hasOnlyAir();
       }
+
+      LevelChunkSection[] chunkSections = chunk.getSections();
+      int index = this.level.getSectionIndexFromSectionY(section.y);
+      return index >= 0 && index < chunkSections.length && chunkSections[index].hasOnlyAir();
    }
 
    private static int distanceSqr(ThoriumSection s, int x, int y, int z) {
@@ -593,10 +593,10 @@ public final class SectionManager {
             results.add(new SectionManager.BuildResult(section, version, mesh));
             return;
          }
-      } catch (Throwable var12) {
+      } catch (Throwable e) {
          if (!this.failedOnce) {
             this.failedOnce = true;
-            Thorium.LOGGER.error("Thorium failed to build section {} {} {}", new Object[]{section.x, section.y, section.z, var12});
+            Thorium.LOGGER.error("Thorium failed to build section {} {} {}", new Object[]{section.x, section.y, section.z, e});
          }
 
          ThoriumMesh empty = new ThoriumMesh();
@@ -664,7 +664,7 @@ public final class SectionManager {
 
       try {
          this.executor.awaitTermination(2L, TimeUnit.SECONDS);
-      } catch (InterruptedException var3) {
+      } catch (InterruptedException e) {
          Thread.currentThread().interrupt();
       }
 

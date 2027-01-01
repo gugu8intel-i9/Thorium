@@ -15,14 +15,14 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(GuiGraphicsExtractor.class)
 public class GlassMenusMixin {
    @WrapMethod(method = "blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIII)V")
-   private void thorium$sprite(GuiPipeline pipeline, Identifier id, int x, int y, int width, int height, int colour, Operation<Void> original) {
+   private void thoriumSprite(GuiPipeline pipeline, Identifier id, int x, int y, int width, int height, int colour, Operation<Void> original) {
       if (!GlassMenus.sprite((GuiGraphicsExtractor)(Object)this, id, x, y, width, height, colour)) {
          original.call(pipeline, id, x, y, width, height, colour);
       }
    }
 
    @WrapMethod(method = "blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V")
-   private void thorium$panel(
+   private void thoriumPanel(
       GuiPipeline pipeline, Identifier id, int x, int y, float u, float v, int width, int height, int partWidth, int partHeight,
       int sheetWidth, int sheetHeight, int colour, Operation<Void> original
    ) {
@@ -34,7 +34,7 @@ public class GlassMenusMixin {
    @ModifyVariable(
       method = "text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)V", at = @At("HEAD"), argsOnly = true, ordinal = 2
    )
-   private int thorium$label(int colour) {
+   private int thoriumLabel(int colour) {
       return GlassMenus.textColour(colour);
    }
 }

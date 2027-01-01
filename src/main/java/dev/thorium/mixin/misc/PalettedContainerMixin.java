@@ -15,12 +15,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class PalettedContainerMixin {
    /** Both callers only read the array, before their next call. */
    @Unique
-   private static final ThreadLocal<int[]> thorium$contents = ThreadLocal.withInitial(() -> new int[4096]);
+   private static final ThreadLocal<int[]> thoriumContents = ThreadLocal.withInitial(() -> new int[4096]);
 
    @Inject(method = {"reencodeContents"}, at = {@At("HEAD")}, cancellable = true)
-   private static <T> void thorium$reuseContents(BitStorage storage, Palette<T> from, Palette<T> to, CallbackInfoReturnable<int[]> cir) {
+   private static <T> void thoriumReuseContents(BitStorage storage, Palette<T> from, Palette<T> to, CallbackInfoReturnable<int[]> cir) {
       if (storage.getSize() == 4096) {
-         int[] contents = thorium$contents.get();
+         int[] contents = thoriumContents.get();
          storage.unpack(contents);
          PaletteResize<T> noResize = PaletteResize.noResizeExpected();
          int last = -1;

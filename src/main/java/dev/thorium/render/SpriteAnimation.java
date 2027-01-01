@@ -22,14 +22,14 @@ public final class SpriteAnimation {
 
    /** Added to every texture: the last frame a terrain piece in view used it. */
    public interface Seen {
-      int thorium$lastSeen();
+      int thoriumLastSeen();
 
-      void thorium$see(int frame);
+      void thoriumSee(int frame);
    }
 
    /** Added to every running animation: the texture it belongs to. */
    public interface Owned {
-      void thorium$setSprite(SpriteContents sprite);
+      void thoriumSetSprite(SpriteContents sprite);
    }
 
    public static void nextFrame() {
@@ -38,7 +38,7 @@ public final class SpriteAnimation {
 
    public static void see(SpriteContents[] sprites) {
       for (SpriteContents sprite : sprites) {
-         ((Seen)sprite).thorium$see(frame);
+         ((Seen)sprite).thoriumSee(frame);
       }
    }
 
@@ -63,7 +63,7 @@ public final class SpriteAnimation {
 
    /** Whether this texture may be redrawn on this tick. */
    public static boolean due(SpriteContents sprite) {
-      if (frame - ((Seen)sprite).thorium$lastSeen() <= 1 || (tick + sprite.hashCode()) % IDLE_TICKS == 0) {
+      if (frame - ((Seen)sprite).thoriumLastSeen() <= 1 || (tick + sprite.hashCode()) % IDLE_TICKS == 0) {
          return true;
       }
       // Also drawn outside the terrain, right in front of the player.

@@ -214,47 +214,44 @@ public final class GpuProfiler implements ProfilerFiller {
    public static String restSummary() {
       if (!available()) {
          return "";
-      } else {
-         Integer[] order = new Integer[20];
-
-         for (int i = 0; i < 20; i++) {
-            order[i] = i;
-         }
-
-         Arrays.sort(order, (a, b) -> Double.compare(labelMs[b], labelMs[a]));
-         StringBuilder out = new StringBuilder("GPU besides terrain (ms):");
-         Integer[] var2 = order;
-         int var3 = order.length;
-
-         for (int var4 = 0; var4 < var3; var4++) {
-            int l = var2[var4];
-            if (l != 1 && l != 3 && !(labelMs[l] < 0.05)) {
-               out.append(String.format(Locale.ROOT, " %s %.2f,", l == 0 ? "other" : (LABEL_NAMES[l] == null ? "#" + l : LABEL_NAMES[l]), labelMs[l]));
-            }
-         }
-
-         out.setLength(out.length() - 1);
-         return out.toString();
       }
+
+      Integer[] order = new Integer[20];
+
+      for (int i = 0; i < 20; i++) {
+         order[i] = i;
+      }
+
+      Arrays.sort(order, (a, b) -> Double.compare(labelMs[b], labelMs[a]));
+      StringBuilder out = new StringBuilder("GPU besides terrain (ms):");
+
+      for (int l : order) {
+         if (l != 1 && l != 3 && !(labelMs[l] < 0.05)) {
+            out.append(String.format(Locale.ROOT, " %s %.2f,", l == 0 ? "other" : (LABEL_NAMES[l] == null ? "#" + l : LABEL_NAMES[l]), labelMs[l]));
+         }
+      }
+
+      out.setLength(out.length() - 1);
+      return out.toString();
    }
 
    public static String summary() {
       if (!available()) {
          return "GPU timing unavailable on this driver (see the CPU breakdown below)";
-      } else {
-         boolean gpuBound = gpuFrameMs >= cpuFrameMs * 0.85;
-         return String.format(
-            Locale.ROOT,
-            "frame %.2f ms (%.0f fps) | GPU %.2f ms: terrain %.2f, water/glass %.2f, rest %.2f | %s",
-            cpuFrameMs,
-            cpuFrameMs > 0.0 ? 1000.0 / cpuFrameMs : 0.0,
-            gpuFrameMs,
-            opaqueMs,
-            translucentMs,
-            Math.max(0.0, gpuFrameMs - opaqueMs - translucentMs),
-            gpuBound ? "GPU-bound: lower render distance helps" : "CPU-bound: fewer entities/chunks or a lower render distance helps"
-         );
       }
+
+      boolean gpuBound = gpuFrameMs >= cpuFrameMs * 0.85;
+      return String.format(
+         Locale.ROOT,
+         "frame %.2f ms (%.0f fps) | GPU %.2f ms: terrain %.2f, water/glass %.2f, rest %.2f | %s",
+         cpuFrameMs,
+         cpuFrameMs > 0.0 ? 1000.0 / cpuFrameMs : 0.0,
+         gpuFrameMs,
+         opaqueMs,
+         translucentMs,
+         Math.max(0.0, gpuFrameMs - opaqueMs - translucentMs),
+         gpuBound ? "GPU-bound: lower render distance helps" : "CPU-bound: fewer entities/chunks or a lower render distance helps"
+      );
    }
 
    public void startTick() {

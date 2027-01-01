@@ -8,14 +8,14 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(AbstractContainerScreen.class)
 public interface ContainerAccess {
    @Accessor("leftPos")
-   int thorium$left();
+   int thoriumLeft();
 
    @Accessor("topPos")
-   int thorium$top();
+   int thoriumTop();
 
    @Accessor("imageWidth")
-   int thorium$width();
+   int thoriumWidth();
 
    @Accessor("imageHeight")
-   int thorium$height();
+   int thoriumHeight();
 }

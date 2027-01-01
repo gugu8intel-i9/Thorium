@@ -282,11 +282,11 @@ public final class TerrainTuner {
    static double median(double[] values, int count) {
       if (count == 0) {
          return Double.MAX_VALUE;
-      } else {
-         double[] copy = Arrays.copyOf(values, count);
-         Arrays.sort(copy);
-         return count % 2 == 1 ? copy[count / 2] : (copy[count / 2 - 1] + copy[count / 2]) * 0.5;
       }
+
+      double[] copy = Arrays.copyOf(values, count);
+      Arrays.sort(copy);
+      return count % 2 == 1 ? copy[count / 2] : (copy[count / 2 - 1] + copy[count / 2]) * 0.5;
    }
 
    static final class Search {

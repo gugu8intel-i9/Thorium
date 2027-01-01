@@ -162,7 +162,7 @@ public final class Glass {
       if (bounds != null) {
          int round = Math.min(radius, Math.min(width, height) / 2);
          TextureSetup behind = TextureSetup.singleTexture(behind(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-         ((GuiAccess)g).thorium$state().addGuiElement(new Shape(pose, x, y, width, height, round, kind, margin, colour, behind, clip, bounds));
+         ((GuiAccess)g).thoriumState().addGuiElement(new Shape(pose, x, y, width, height, round, kind, margin, colour, behind, clip, bounds));
       }
       return bounds;
    }

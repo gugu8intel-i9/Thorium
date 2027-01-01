@@ -4,8 +4,11 @@ import dev.thorium.nativebridge.NativeCore;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 public final class GreedyMerger {
-   private final int[] rows = new int[16];
-   private final int[] nativeRects = new int[1280];
+   private static final int SIZE = 16;
+   private static final int CELLS = SIZE * SIZE;
+   private static final int RECTANGLE_INTS = 5;
+   private final int[] rows = new int[SIZE];
+   private final int[] nativeRects = new int[CELLS * RECTANGLE_INTS];
    private static volatile boolean mergeFaces = true;
 
    public static void setMergeFaces(boolean merge) {
@@ -28,7 +31,7 @@ public final class GreedyMerger {
          int n = core.greedyMerge(keys, this.nativeRects);
 
          for (int i = 0; i < n; i++) {
-            int o = i * 5;
+            int o = i * RECTANGLE_INTS;
             sink.quad(this.nativeRects[o], this.nativeRects[o + 1], this.nativeRects[o + 2], this.nativeRects[o + 3], keys[this.nativeRects[o + 4]]);
          }
       }
@@ -41,69 +44,71 @@ public final class GreedyMerger {
          out.add(v);
          out.add(w);
          out.add(h);
-         out.add(u + v * 16);
+         out.add(u + v * SIZE);
       });
       return out.toIntArray();
    }
 
    private void mergeInJava(long[] keys, GreedyMerger.Sink sink) {
       if (!mergeFaces) {
-         for (int cell = 0; cell < 256; cell++) {
+         for (int cell = 0; cell < CELLS; cell++) {
             if (keys[cell] != 0L) {
-               sink.quad(cell & 15, cell >> 4, 1, 1, keys[cell]);
+               sink.quad(cell % SIZE, cell / SIZE, 1, 1, keys[cell]);
             }
          }
-      } else {
-         for (int v = 0; v < 16; v++) {
-            int mask = 0;
-
-            for (int u = 0; u < 16; u++) {
-               if (keys[u + v * 16] != 0L) {
-                  mask |= 1 << u;
-               }
+         return;
+      }
+      this.fillRows(keys);
+      for (int v = 0; v < SIZE; v++) {
+         while (this.rows[v] != 0) {
+            int u = Integer.numberOfTrailingZeros(this.rows[v]);
+            int width = this.width(keys, u, v);
+            int run = (1 << width) - 1 << u;
+            int height = 1;
+            while (v + height < SIZE && this.rowMatches(keys, keys[u + v * SIZE], run, v + height)) {
+               height++;
             }
-
-            this.rows[v] = mask;
-         }
-
-         for (int v = 0; v < 16; v++) {
-            while (this.rows[v] != 0) {
-               int u0 = Integer.numberOfTrailingZeros(this.rows[v]);
-               long key = keys[u0 + v * 16];
-               int width = 1;
-
-               while (u0 + width < 16 && (this.rows[v] >>> u0 + width & 1) != 0 && keys[u0 + width + v * 16] == key) {
-                  width++;
-               }
-
-               int runMask = (width == 32 ? -1 : (1 << width) - 1) << u0;
-
-               int height;
-               label85:
-               for (height = 1; v + height < 16; height++) {
-                  int row = this.rows[v + height];
-                  if ((row & runMask) != runMask) {
-                     break;
-                  }
-
-                  for (int ux = u0; ux < u0 + width; ux++) {
-                     if (keys[ux + (v + height) * 16] != key) {
-                        break label85;
-                     }
-                  }
-               }
-
-               for (int h = 0; h < height; h++) {
-                  this.rows[v + h] = this.rows[v + h] & ~runMask;
-               }
-
-               sink.quad(u0, v, width, height, key);
+            for (int h = 0; h < height; h++) {
+               this.rows[v + h] &= ~run;
             }
+            sink.quad(u, v, width, height, keys[u + v * SIZE]);
          }
       }
    }
 
+   private void fillRows(long[] keys) {
+      for (int v = 0; v < SIZE; v++) {
+         int mask = 0;
+         for (int u = 0; u < SIZE; u++) {
+            if (keys[u + v * SIZE] != 0L) {
+               mask |= 1 << u;
+            }
+         }
+         this.rows[v] = mask;
+      }
+   }
+
+   private int width(long[] keys, int u, int v) {
+      int width = 1;
+      while (u + width < SIZE && (this.rows[v] >>> u + width & 1) != 0 && keys[u + width + v * SIZE] == keys[u + v * SIZE]) {
+         width++;
+      }
+      return width;
+   }
+
+   private boolean rowMatches(long[] keys, long key, int run, int v) {
+      if ((this.rows[v] & run) != run) {
+         return false;
+      }
+      for (int left = run; left != 0; left &= left - 1) {
+         if (keys[Integer.numberOfTrailingZeros(left) + v * SIZE] != key) {
+            return false;
+         }
+      }
+      return true;
+   }
+
    public interface Sink {
-      void quad(int var1, int var2, int var3, int var4, long var5);
+      void quad(int u, int v, int width, int height, long key);
    }
 }

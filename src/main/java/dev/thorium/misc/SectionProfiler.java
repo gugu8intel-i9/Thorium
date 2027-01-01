@@ -66,29 +66,29 @@ public final class SectionProfiler implements ProfilerFiller {
       List<String> lines = new ArrayList<>();
       if (this.frames == 0) {
          return lines;
-      } else {
-         List<Entry<String>> entries = new ArrayList<>(this.totals.object2LongEntrySet());
-         entries.sort((a, b) -> Long.compare(b.getLongValue(), a.getLongValue()));
-         lines.add(String.format(Locale.ROOT, "Biggest costs per frame, own time of each step (%d frames sampled):", this.frames));
-         int shown = 0;
+      }
 
-         for (Entry<String> e : entries) {
-            String path = e.getKey();
-            double ms = e.getLongValue() / 1000000.0 / this.frames;
-            if (ms < 0.05) {
-               break;
-            }
+      List<Entry<String>> entries = new ArrayList<>(this.totals.object2LongEntrySet());
+      entries.sort((a, b) -> Long.compare(b.getLongValue(), a.getLongValue()));
+      lines.add(String.format(Locale.ROOT, "Biggest costs per frame, own time of each step (%d frames sampled):", this.frames));
+      int shown = 0;
 
-            String[] parts = path.split("/");
-            String shortPath = String.join("/", Arrays.copyOfRange(parts, Math.max(0, parts.length - 3), parts.length));
-            lines.add(String.format(Locale.ROOT, "  %5.2f ms  %s", ms, shortPath));
-            if (++shown == 12) {
-               break;
-            }
+      for (Entry<String> e : entries) {
+         String path = e.getKey();
+         double ms = e.getLongValue() / 1000000.0 / this.frames;
+         if (ms < 0.05) {
+            break;
          }
 
-         return lines;
+         String[] parts = path.split("/");
+         String shortPath = String.join("/", Arrays.copyOfRange(parts, Math.max(0, parts.length - 3), parts.length));
+         lines.add(String.format(Locale.ROOT, "  %5.2f ms  %s", ms, shortPath));
+         if (++shown == 12) {
+            break;
+         }
       }
+
+      return lines;
    }
 
    public void push(String name) {

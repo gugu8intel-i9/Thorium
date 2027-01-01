@@ -20,13 +20,13 @@ public class MouseHandlerMixin {
    private Minecraft minecraft;
 
    @WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
-   private void thorium$slowWhileZoomed(LocalPlayer player, double x, double y, Operation<Void> turn) {
+   private void thoriumSlowWhileZoomed(LocalPlayer player, double x, double y, Operation<Void> turn) {
       double slow = ZoomState.mouse();
       turn.call(player, x * slow, y * slow);
    }
 
    @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
-   private void thorium$scrollZoom(long window, double x, double y, CallbackInfo ci) {
+   private void thoriumScrollZoom(long window, double x, double y, CallbackInfo ci) {
       if (this.minecraft.gui.screen() == null && this.minecraft.gui.overlay() == null && ZoomState.scroll(y)) {
          ci.cancel();
       }

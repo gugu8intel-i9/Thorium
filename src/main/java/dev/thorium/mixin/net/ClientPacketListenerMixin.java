@@ -22,9 +22,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin({ClientPacketListener.class})
 public abstract class ClientPacketListenerMixin {
    @Unique
-   private boolean thorium$logged;
+   private boolean thoriumLogged;
    @Unique
-   private long thorium$lastWindow;
+   private long thoriumLastWindow;
 
    @Shadow
    public abstract Connection getConnection();
@@ -33,7 +33,7 @@ public abstract class ClientPacketListenerMixin {
       method = {"tick"},
       at = {@At("HEAD")}
    )
-   private void thorium$probe(CallbackInfo ci) {
+   private void thoriumProbe(CallbackInfo ci) {
       Connection connection = this.getConnection();
       if (connection.isMemoryConnection()) {
          ChunkPacer.INSTANCE.setEnabled(false);
@@ -41,8 +41,8 @@ public abstract class ClientPacketListenerMixin {
          boolean enabled = ThoriumConfig.get().latencyControl;
          ChunkPacer.INSTANCE.setEnabled(enabled);
          ChunkPacer.INSTANCE.setTargetMs(ThoriumConfig.get().pingTargetMs);
-         if (!this.thorium$logged) {
-            this.thorium$logged = true;
+         if (!this.thoriumLogged) {
+            this.thoriumLogged = true;
             LatencyProbe.INSTANCE.reset();
             Thorium.LOGGER.info("Thorium ping control {} for this server", enabled ? "on" : "off");
          }
@@ -52,8 +52,8 @@ public abstract class ClientPacketListenerMixin {
             connection.send(new ServerboundPingRequestPacket(now));
          }
 
-         if (now - this.thorium$lastWindow >= 500L) {
-            this.thorium$lastWindow = now;
+         if (now - this.thoriumLastWindow >= 500L) {
+            this.thoriumLastWindow = now;
             ChunkPacer.INSTANCE.onWindow(now, LinkMeter.BYTES.get(), LinkMeter.CHUNKS.get(), LatencyProbe.INSTANCE.recentQueueDelay());
          }
       }
@@ -63,7 +63,7 @@ public abstract class ClientPacketListenerMixin {
       method = {"handleSetTime"},
       at = {@At("HEAD")}
    )
-   private void thorium$serverTime(ClientboundSetTimePacket packet, CallbackInfo ci) {
+   private void thoriumServerTime(ClientboundSetTimePacket packet, CallbackInfo ci) {
       ChunkPacer.INSTANCE.onServerTime(packet.gameTime(), Util.getMillis());
    }
 
@@ -71,7 +71,7 @@ public abstract class ClientPacketListenerMixin {
       method = {"handleChunkBatchFinished"},
       at = {@At("HEAD")}
    )
-   private void thorium$countChunks(ClientboundChunkBatchFinishedPacket packet, CallbackInfo ci) {
+   private void thoriumCountChunks(ClientboundChunkBatchFinishedPacket packet, CallbackInfo ci) {
       LinkMeter.CHUNKS.addAndGet(packet.batchSize());
    }
 
@@ -79,7 +79,7 @@ public abstract class ClientPacketListenerMixin {
       method = {"handlePongResponse"},
       at = {@At("HEAD")}
    )
-   private void thorium$pong(ClientboundPongResponsePacket packet, CallbackInfo ci) {
+   private void thoriumPong(ClientboundPongResponsePacket packet, CallbackInfo ci) {
       long now = Util.getMillis();
       LatencyProbe.INSTANCE.onSample(now, now - packet.time());
    }

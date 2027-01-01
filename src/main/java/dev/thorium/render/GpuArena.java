@@ -98,9 +98,9 @@ public final class GpuArena {
          }
 
          return this.maxTexelBytes / this.unitBytes;
-      } else {
-         return Long.MAX_VALUE;
       }
+
+      return Long.MAX_VALUE;
    }
 
    public void ensureCapacityExact(long units) {

@@ -12,10 +12,10 @@ public final class GlIds {
    }
 
    public static int texture(@Nullable GpuTexture texture) {
-      return (Object)texture instanceof GlTextureAccessor gl ? gl.thorium$id() : -1;
+      return (Object)texture instanceof GlTextureAccessor gl ? gl.thoriumId() : -1;
    }
 
    public static int buffer(@Nullable GpuBuffer buffer) {
-      return (Object)buffer instanceof GlBufferAccessor gl ? gl.thorium$handle() : -1;
+      return (Object)buffer instanceof GlBufferAccessor gl ? gl.thoriumHandle() : -1;
    }
 }

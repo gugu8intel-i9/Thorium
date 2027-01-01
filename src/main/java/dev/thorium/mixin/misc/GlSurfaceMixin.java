@@ -15,7 +15,7 @@ public class GlSurfaceMixin {
       method = {"configure"},
       at = {@At("TAIL")}
    )
-   private void thorium$swapInterval(Configuration config, CallbackInfo ci) {
+   private void thoriumSwapInterval(Configuration config, CallbackInfo ci) {
       MacCheck.afterSwapInterval(config.presentMode() == PresentMode.FIFO);
    }
 }

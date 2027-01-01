@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GuiRenderer.class)
 public class GuiRendererMixin {
    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;prepare()V"))
-   private void thorium$blurBehindGlass(CallbackInfo ci) {
+   private void thoriumBlurBehindGlass(CallbackInfo ci) {
       Glass.blur();
    }
 }

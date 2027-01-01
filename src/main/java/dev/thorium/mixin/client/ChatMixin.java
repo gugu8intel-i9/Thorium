@@ -23,7 +23,7 @@ public abstract class ChatMixin {
    private List<GuiMessage.Line> trimmedMessages;
 
    @ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
-   private Component thorium$dress(Component message) {
+   private Component thoriumDress(Component message) {
       if (!Features.CHAT.on()) {
          return message;
       }

@@ -22,25 +22,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin({ChunkSectionsToRender.class})
 public class ChunkSectionsToRenderMixin {
    @Unique
-   private static double thorium$captureMs;
+   private static double thoriumCaptureMs;
    @Unique
-   private static int thorium$frame;
+   private static int thoriumFrame;
 
    @Inject(
       method = {"renderGroup"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void thorium$renderGroup(ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures fog, boolean wireframe, boolean waterMask, CallbackInfo ci) {
+   private void thoriumRenderGroup(ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures fog, boolean wireframe, boolean waterMask, CallbackInfo ci) {
       if (ThoriumWorld.INSTANCE.isActive()) {
          Minecraft mc = Minecraft.getInstance();
          if (group == ChunkSectionLayerGroup.TRANSLUCENT && ThoriumWorld.INSTANCE.pipeline() != null) {
-            ThoriumWorld.INSTANCE.pipeline().setWaterMask(!waterMask ? 0 : Math.max(GlIds.texture(((LevelRendererAccessor)mc.levelRenderer).thorium$targets().waterMask.get().getColorTexture()), 0));
+            ThoriumWorld.INSTANCE.pipeline().setWaterMask(!waterMask ? 0 : Math.max(GlIds.texture(((LevelRendererAccessor)mc.levelRenderer).thoriumTargets().waterMask.get().getColorTexture()), 0));
          }
 
          ThoriumWorld.INSTANCE.render(mc.gameRenderer.mainRenderTarget(),
             fog == null ? 0 : Math.max(GlIds.texture(fog.skyView().texture()), 0), group == ChunkSectionLayerGroup.TRANSLUCENT);
-         thorium$afterGroup(group);
+         thoriumAfterGroup(group);
          ci.cancel();
       }
    }
@@ -49,20 +49,20 @@ public class ChunkSectionsToRenderMixin {
       method = {"renderGroup"},
       at = {@At("TAIL")}
    )
-   private void thorium$afterVanillaGroup(ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures fog, boolean wireframe, boolean waterMask, CallbackInfo ci) {
-      thorium$afterGroup(group);
+   private void thoriumAfterVanillaGroup(ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures fog, boolean wireframe, boolean waterMask, CallbackInfo ci) {
+      thoriumAfterGroup(group);
    }
 
    @Unique
-   private static void thorium$afterGroup(ChunkSectionLayerGroup group) {
+   private static void thoriumAfterGroup(ChunkSectionLayerGroup group) {
       if (group == ChunkSectionLayerGroup.OPAQUE) {
-         int interval = thorium$captureMs > 1.5 ? 3 : (thorium$captureMs > 0.75 ? 2 : 1);
+         int interval = thoriumCaptureMs > 1.5 ? 3 : (thoriumCaptureMs > 0.75 ? 2 : 1);
          TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
          if (pipeline != null && pipeline.tier() == TerrainPipeline.Tier.C) {
             interval = Math.max(interval, 2);
          }
 
-         if (thorium$frame++ % interval != 0 || PartCosts.skips(PartCosts.Part.HIDDEN)) {
+         if (thoriumFrame++ % interval != 0 || PartCosts.skips(PartCosts.Part.HIDDEN)) {
             return;
          }
 
@@ -72,7 +72,7 @@ public class ChunkSectionsToRenderMixin {
          HiZ.INSTANCE.capture(net.minecraft.client.Minecraft.getInstance().gameRenderer.mainRenderTarget());
          GpuProfiler.end();
          double ms = (System.nanoTime() - start) / 1000000.0;
-         thorium$captureMs = thorium$captureMs == 0.0 ? ms : thorium$captureMs + (ms - thorium$captureMs) * 0.1;
+         thoriumCaptureMs = thoriumCaptureMs == 0.0 ? ms : thoriumCaptureMs + (ms - thoriumCaptureMs) * 0.1;
          Profiler.get().pop();
       }
    }

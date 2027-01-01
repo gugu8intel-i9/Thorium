@@ -39,12 +39,12 @@ public final class Culling {
       int threshold = ThoriumConfig.get().entityLodPixels;
       if (threshold <= 0) {
          return false;
-      } else {
-         Vec3 camera = minecraft.gameRenderer.mainCamera().position();
-         double radius = Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize())) * 0.5;
-         double distance = Math.sqrt(camera.distanceToSqr(box.getCenter()));
-         return projectedPixels(radius, distance, minecraft.getWindow().getHeight(), minecraft.options.fov().get()) < threshold;
       }
+
+      Vec3 camera = minecraft.gameRenderer.mainCamera().position();
+      double radius = Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize())) * 0.5;
+      double distance = Math.sqrt(camera.distanceToSqr(box.getCenter()));
+      return projectedPixels(radius, distance, minecraft.getWindow().getHeight(), minecraft.options.fov().get()) < threshold;
    }
 
    public static boolean isEntityHidden(Entity entity) {
@@ -58,17 +58,17 @@ public final class Culling {
          && (minecraft.player == null || !entity.hasIndirectPassenger(minecraft.player) && !minecraft.player.hasIndirectPassenger(entity))) {
          if (entity instanceof Leashable leashable && leashable.isLeashed()) {
             return false;
+         }
+
+         AABB box = entity.getBoundingBox();
+         if (isTiny(box, minecraft)) {
+            countedEntities++;
+            return true;
+         } else if (occlusion && HiZ.INSTANCE.isOccluded(box.minX - 1.0, box.minY - 1.0, box.minZ - 1.0, box.maxX + 1.0, box.maxY + 1.0, box.maxZ + 1.0)) {
+            countedEntities++;
+            return true;
          } else {
-            AABB box = entity.getBoundingBox();
-            if (isTiny(box, minecraft)) {
-               countedEntities++;
-               return true;
-            } else if (occlusion && HiZ.INSTANCE.isOccluded(box.minX - 1.0, box.minY - 1.0, box.minZ - 1.0, box.maxX + 1.0, box.maxY + 1.0, box.maxZ + 1.0)) {
-               countedEntities++;
-               return true;
-            } else {
-               return false;
-            }
+            return false;
          }
       } else {
          return false;

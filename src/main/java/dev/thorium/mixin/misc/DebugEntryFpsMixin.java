@@ -27,10 +27,10 @@ public class DebugEntryFpsMixin {
       method = {"display"},
       at = {@At("TAIL")}
    )
-   private void thorium$renderer(
+   private void thoriumRenderer(
       DebugScreenDisplayer displayer, @Nullable Level level, @Nullable LevelChunk clientChunk, @Nullable LevelChunk serverChunk, CallbackInfo ci
    ) {
-      displayer.addPriorityLine(thorium$line());
+      displayer.addPriorityLine(thoriumLine());
       displayer.addPriorityLine(FrameProfiler.limitLine());
       String parts = GpuProfiler.topParts(5);
       if (!parts.isEmpty()) {
@@ -38,7 +38,7 @@ public class DebugEntryFpsMixin {
       }
    }
 
-   private static String thorium$line() {
+   private static String thoriumLine() {
       ThoriumWorld world = ThoriumWorld.INSTANCE;
       TerrainPipeline pipeline = world.pipeline();
       if (world.isActive() && pipeline != null) {
@@ -52,8 +52,8 @@ public class DebugEntryFpsMixin {
             + "k quads, "
             + pipeline.statDraws
             + " draws";
-      } else {
-         return "Terrain: " + (Shaders.SODIUM ? "Sodium" : "vanilla") + " renderer (Thorium terrain off)";
       }
+
+      return "Terrain: " + (Shaders.SODIUM ? "Sodium" : "vanilla") + " renderer (Thorium terrain off)";
    }
 }

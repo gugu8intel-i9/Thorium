@@ -13,9 +13,9 @@ public final class RadixSort {
          int[] out = new int[n];
          core.radixSortDescending(keys, n, out);
          return out;
-      } else {
-         return sortDescendingJava(keys, n);
       }
+
+      return sortDescendingJava(keys, n);
    }
 
    public static int[] sortDescendingJava(float[] keys, int n) {

@@ -35,7 +35,7 @@ public class LevelExtractorMixin {
       at = {@At("RETURN")},
       cancellable = true
    )
-   private void thorium$occludeEntity(Entity entity, Frustum frustum, double camX, double camY, double camZ, float partialTick, long gameTime, CallbackInfoReturnable<Boolean> cir) {
+   private void thoriumOccludeEntity(Entity entity, Frustum frustum, double camX, double camY, double camZ, float partialTick, long gameTime, CallbackInfoReturnable<Boolean> cir) {
       if (cir.getReturnValueZ() && !Shaders.inShadowPass() && Culling.isEntityHidden(entity)) {
          cir.setReturnValue(false);
       }
@@ -49,7 +49,7 @@ public class LevelExtractorMixin {
          target = "Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher;tryExtractRenderState(Lnet/minecraft/world/level/block/entity/BlockEntity;FLnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;Z)Lnet/minecraft/client/renderer/blockentity/state/BlockEntityRenderState;"
       )}
    )
-   private BlockEntityRenderState thorium$cullBlockEntity(
+   private BlockEntityRenderState thoriumCullBlockEntity(
       BlockEntityRenderDispatcher dispatcher,
       BlockEntity blockEntity,
       float partialTick,

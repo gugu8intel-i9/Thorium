@@ -19,7 +19,7 @@ public class CloudShaderMixin {
       ),
       require = 1
    )
-   private static RenderPipeline.Builder thorium$largerFaces(RenderPipeline.Builder builder, String shader, Operation<RenderPipeline.Builder> original) {
+   private static RenderPipeline.Builder thoriumLargerFaces(RenderPipeline.Builder builder, String shader, Operation<RenderPipeline.Builder> original) {
       return builder.withVertexShader(Identifier.fromNamespaceAndPath("thorium", "core/clouds"));
    }
 }

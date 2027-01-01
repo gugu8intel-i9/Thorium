@@ -22,7 +22,7 @@ public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
       method = {"addOptions"},
       at = {@At("TAIL")}
    )
-   private void thorium$addButton(CallbackInfo ci) {
+   private void thoriumAddButton(CallbackInfo ci) {
       this.list
          .addBig(
             Button.builder(

@@ -14,7 +14,7 @@ public abstract class ChunkBatchSizeCalculatorMixin {
       at = {@At("RETURN")},
       cancellable = true
    )
-   private void thorium$pace(CallbackInfoReturnable<Float> cir) {
+   private void thoriumPace(CallbackInfoReturnable<Float> cir) {
       cir.setReturnValue(ChunkPacer.INSTANCE.apply(cir.getReturnValueF()));
    }
 }

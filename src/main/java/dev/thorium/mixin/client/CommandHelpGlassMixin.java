@@ -16,7 +16,7 @@ public class CommandHelpGlassMixin {
       method = "extractUsage",
       at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V")
    )
-   private void thorium$glass(GuiGraphicsExtractor g, int left, int top, int right, int bottom, int colour, Operation<Void> original) {
+   private void thoriumGlass(GuiGraphicsExtractor g, int left, int top, int right, int bottom, int colour, Operation<Void> original) {
       if (Features.GLASS_BARS.chat()) {
          Glass.pane(g, left - 3, top, right - left + 6, bottom - top, 5, Features.GLASS_BARS.tint.get());
       } else {

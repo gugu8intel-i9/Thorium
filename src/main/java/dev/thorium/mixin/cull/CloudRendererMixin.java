@@ -28,51 +28,51 @@ public class CloudRendererMixin {
    @Shadow
    private CloudRenderer.TextureData texture;
    @Unique
-   private final CloudView thorium$view = new CloudView();
+   private final CloudView thoriumView = new CloudView();
    @Unique
-   private final CloudMesher thorium$mesher = new CloudMesher();
+   private final CloudMesher thoriumMesher = new CloudMesher();
 
    @Inject(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V", at = @At("HEAD"), require = 1)
-   private void thorium$look(int color, CloudStatus status, float bottomY, int range, Vec3 camera, long gameTime, float partialTicks, CallbackInfo ci) {
-      if (this.thorium$view.update((float)(bottomY - camera.y))) {
+   private void thoriumLook(int color, CloudStatus status, float bottomY, int range, Vec3 camera, long gameTime, float partialTicks, CallbackInfo ci) {
+      if (this.thoriumView.update((float)(bottomY - camera.y))) {
          this.needsRebuild = true;
       }
    }
 
    @ModifyConstant(method = "getSizeForCloudDistance", constant = @Constant(intValue = 3), require = 1)
-   private static int thorium$roomForFaces(int bytes) {
+   private static int thoriumRoomForFaces(int bytes) {
       return CloudMesher.FACE_BYTES;
    }
 
    @ModifyConstant(
       method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V", constant = @Constant(intValue = 3), require = 1
    )
-   private int thorium$countFaces(int bytes) {
+   private int thoriumCountFaces(int bytes) {
       return CloudMesher.FACE_BYTES;
    }
 
    @Inject(method = "encodeFace", at = @At("TAIL"), require = 1)
-   private void thorium$oneCell(ByteBuffer faces, int x, int z, Direction direction, int flags, CallbackInfo ci) {
+   private void thoriumOneCell(ByteBuffer faces, int x, int z, Direction direction, int flags, CallbackInfo ci) {
       faces.put((byte)1).put((byte)1);
    }
 
    @Inject(method = "buildMesh", at = @At("HEAD"), cancellable = true, require = 1)
-   private void thorium$largerFaces(@Coerce Object position, ByteBuffer faces, int centerX, int centerZ, boolean extrude, int radius, CallbackInfo ci) {
+   private void thoriumLargerFaces(@Coerce Object position, ByteBuffer faces, int centerX, int centerZ, boolean extrude, int radius, CallbackInfo ci) {
       String side = ((Enum<?>)position).name();
       CloudRenderer.TextureData clouds = this.texture;
       if (clouds != null && (!extrude || !side.equals("INSIDE_CLOUDS"))) {
-         this.thorium$mesher.build(
-            faces, clouds.cells(), clouds.width(), clouds.height(), centerX, centerZ, side.equals("ABOVE_CLOUDS"), extrude, radius, this.thorium$view
+         this.thoriumMesher.build(
+            faces, clouds.cells(), clouds.width(), clouds.height(), centerX, centerZ, side.equals("ABOVE_CLOUDS"), extrude, radius, this.thoriumView
          );
          ci.cancel();
       }
    }
 
    @Inject(method = "tryBuildCell", at = @At("HEAD"), cancellable = true, require = 1)
-   private void thorium$skipUnseen(
+   private void thoriumSkipUnseen(
       @Coerce Object relativePos, ByteBuffer faces, int cellX, int cellZ, boolean extrude, int x, int width, int z, int height, long[] cells, CallbackInfo ci
    ) {
-      if (!this.thorium$view.mayShow(x, z)) {
+      if (!this.thoriumView.mayShow(x, z)) {
          ci.cancel();
       }
    }

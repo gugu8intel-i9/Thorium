@@ -40,10 +40,10 @@ public final class MeshCache {
             ThoriumMesh mesh = decode(data);
             mesh.animated = entry.animated;
             return mesh;
-         } else {
-            this.misses++;
-            return null;
          }
+
+         this.misses++;
+         return null;
       }
    }
 
