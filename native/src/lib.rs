@@ -8,13 +8,14 @@ pub mod kernels;
 pub mod mesh;
 pub mod raster;
 pub mod shaders;
+pub mod threads;
 
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::slice;
 use std::sync::atomic::Ordering;
 
-const ABI_VERSION: i32 = 11;
+const ABI_VERSION: i32 = 12;
 
 /// Runs `f`, turning a Rust panic into `fallback` instead of tearing down the game.
 fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
@@ -618,6 +619,12 @@ pub unsafe extern "C" fn thorium_mac_swap_interval(want: i32) -> i32 {
 #[no_mangle]
 pub extern "C" fn thorium_mac_swap_interval(_want: i32) -> i32 {
     -1
+}
+
+/// Puts the threads that can wait behind those that draw; returns how many there are.
+#[no_mangle]
+pub extern "C" fn thorium_calm_threads() -> i32 {
+    guard(0, threads::calm)
 }
 
 /// Runs the calling thread behind the game's own threads when the processor is busy.

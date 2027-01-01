@@ -41,6 +41,7 @@ public final class Bench implements ClientModInitializer {
 		}
 		if (measuring && lastFrame != 0 && frameCount < frameNanos.length) frameNanos[frameCount++] = now - lastFrame;
 		if (WHY && measuring) why(now - lastFrame);
+		if (Stacks.ON && measuring && lastFrame != 0) Stacks.frame(lastFrame, now);
 		lastFrame = now;
 	}
 
@@ -290,6 +291,7 @@ public final class Bench implements ClientModInitializer {
 			measuring = false;
 			System.out.println(frameReport() + ownReport());
 			if (WHY) whyReport();
+			if (Stacks.ON) Stacks.report();
 			// The first sample can straddle the warmup edge.
 			java.util.List<Integer> s = this.samples.subList(1, this.samples.size());
 			double avg = s.stream().mapToInt(Integer::intValue).average().orElse(0);

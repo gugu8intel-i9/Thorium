@@ -1,6 +1,7 @@
 package dev.thorium;
 
 import dev.thorium.client.ThoriumClient;
+import dev.thorium.misc.SmoothFrames;
 import dev.thorium.misc.ThoriumCommands;
 import net.fabricmc.api.ClientModInitializer;
 import org.slf4j.Logger;
@@ -15,5 +16,6 @@ public final class Thorium implements ClientModInitializer {
   public void onInitializeClient() {
     ThoriumCommands.register();
     ThoriumClient.init();
+    SmoothFrames.init();
   }
 }

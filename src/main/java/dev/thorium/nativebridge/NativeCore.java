@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 /** The Rust core, when it loads and works; everything it does has a Java version too. */
 public final class NativeCore {
-  private static final int ABI_VERSION = 11;
+  private static final int ABI_VERSION = 12;
   @Nullable private static NativeCore instance;
   private static boolean tried;
   private final NativeCulling culling = new NativeCulling();
@@ -65,6 +65,14 @@ public final class NativeCore {
     NativeLibrary.run(() -> {
       CoreFunctions.BACKGROUND_THREAD.invokeExact();
     });
+  }
+
+  /**
+   * Puts the threads that load and build the world, and Java's compiler, behind those that draw.
+   * Returns how many there are.
+   */
+  public int calmThreads() {
+    return NativeLibrary.call(() -> (int) CoreFunctions.CALM_THREADS.invokeExact());
   }
 
   /** Which sides of a section can see each other; {@code free} has a bit for each open block. */

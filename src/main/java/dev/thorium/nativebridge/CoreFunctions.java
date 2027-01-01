@@ -13,6 +13,8 @@ final class CoreFunctions {
       NativeLibrary.link("thorium_abi_version", FunctionDescriptor.of(INT));
   static final MethodHandle BACKGROUND_THREAD =
       NativeLibrary.link("thorium_background_thread", FunctionDescriptor.ofVoid());
+  static final MethodHandle CALM_THREADS =
+      NativeLibrary.link("thorium_calm_threads", FunctionDescriptor.of(INT));
   static final MethodHandle VISGRAPH =
       NativeLibrary.linkHeap("thorium_visgraph", FunctionDescriptor.of(LONG, ADDR));
   static final MethodHandle GREEDY_MERGE =

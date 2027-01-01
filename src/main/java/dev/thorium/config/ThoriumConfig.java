@@ -63,6 +63,7 @@ public final class ThoriumConfig {
 
   public boolean fastRedstone = true;
   public boolean latencyControl = true;
+  public boolean smoothFrames = true;
   public boolean nativeCore = true;
   public boolean soundOptimiser = true;
   public int pingTargetMs = 40;
