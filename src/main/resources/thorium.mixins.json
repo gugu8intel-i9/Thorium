@@ -58,6 +58,11 @@
 		"client.ChatInputGlassMixin",
 		"client.SuggestionsGlassMixin",
 		"client.CommandHelpGlassMixin",
+		"client.GlassMenusMixin",
+		"client.ScissorMixin",
+		"client.ContainerAccess",
+		"client.ContainerGlassMixin",
+		"client.ToastGlassMixin",
 		"client.OwnNameMixin"
 	],
 	"injectors": {

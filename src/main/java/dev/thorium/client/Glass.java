@@ -69,7 +69,7 @@ public final class Glass {
    private Glass() {
    }
 
-   /** Glass shapes only draw inside this until it is set to null; the interface's own clipping doesn't reach them. */
+   /** Glass shapes only draw inside this until it is set to null. Kept the same as the interface's own clipping, which doesn't reach them. */
    public static void clip(@Nullable ScreenRectangle area) {
       clip = area;
    }

@@ -15,6 +15,7 @@ public final class Features {
    public static final Clean CLEAN = new Clean();
    public static final Feature OWN_NAME = new Feature(Category.LOOKS, "ownname", "Your own name", "See your name above you in third person", false);
    public static final GlassBars GLASS_BARS = new GlassBars();
+   public static final GlassMenus GLASS_MENUS = new GlassMenus();
    public static final Chat CHAT = new Chat();
 
    private Features() {
@@ -107,6 +108,17 @@ public final class Features {
 
       public boolean chat() {
          return this.on() && this.chat.get();
+      }
+   }
+
+   public static final class GlassMenus extends Feature {
+      public final Setting.Toggle buttons = this.add(new Setting.Toggle("Buttons and boxes", true));
+      public final Setting.Toggle inventories = this.add(new Setting.Toggle("Inventories and chests", true));
+      public final Setting.Toggle popups = this.add(new Setting.Toggle("Tooltips and pop-ups", true));
+      public final Setting.Colour tint = this.add(new Setting.Colour("Glass tint", 0x73121820));
+
+      GlassMenus() {
+         super(Category.LOOKS, "glassmenus", "Glass Minecraft menus", "Draws Minecraft's own buttons, inventories and pop-ups as glass", true);
       }
    }
 
