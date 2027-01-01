@@ -3,8 +3,8 @@
 A fast Minecraft client. It replaces Minecraft's world drawing to raise the frame rate, with its core written in Rust,
 and adds a menu full of HUD items and extras. It is built for older graphics cards, including Macs limited to OpenGL 4.1.
 
-
 How to use everything: the [wiki](https://github.com/gugu8intel-i9/thorium/wiki).
+
 ## Install
 
 Download the jar from the [latest release](https://github.com/gugu8intel-i9/thorium/releases/latest).
