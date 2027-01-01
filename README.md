@@ -5,6 +5,8 @@ and adds a menu full of HUD items and extras. It is built for older graphics car
 
 ## Install
 
+Download the jar from the [latest release](https://github.com/gugu8intel-i9/thorium/releases/latest).
+
 - **As a client:** double-click the jar (needs Java on the computer). It adds a "Thorium" entry to the normal Minecraft
   launcher, with Fabric and Fabric API set up in a folder of its own.
 - **As a mod:** put the jar in the `mods` folder with Fabric Loader and Fabric API.
