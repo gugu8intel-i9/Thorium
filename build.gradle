@@ -17,6 +17,8 @@ repositories {
 	}
 }
 
+sourceSets { installer }
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
@@ -25,6 +27,11 @@ dependencies {
 	compileOnly "maven.modrinth:sodium:${project.sodium_version}"
 	errorprone 'com.google.errorprone:error_prone_core:2.54.0'
 	spotbugsSlf4j 'org.slf4j:slf4j-simple:2.0.20'
+	testImplementation platform('org.junit:junit-bom:5.14.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter-api'
+	testImplementation sourceSets.installer.output
+	testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 processResources {
@@ -37,7 +44,6 @@ processResources {
 
 // The Rust native core, prebuilt per platform (native/prebuilt/<platform>/), packed under natives/.
 // The installer that runs when the jar is double-clicked goes in too; it must also start on old Java versions.
-sourceSets { installer }
 tasks.named('jar') {
 	from('native/prebuilt') { into 'natives' }
 	from(sourceSets.installer.output)
@@ -55,6 +61,8 @@ tasks.named('compileInstallerJava') {
 	options.release = 8
 	options.compilerArgs << '-Xlint:-options'
 }
+
+test { useJUnitPlatform() }
 
 // Every check below fails the build on any finding.
 tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xlint:all', '-Xlint:-classfile', '-Werror'] } // classfile: only about other projects' jars
