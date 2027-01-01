@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
 
 /**
  * Thorium's rounded letters (Comfortaa), drawn at the size they appear on screen so they stay
@@ -28,10 +29,39 @@ public final class Lettering {
     }
   }
 
+  /** How much smaller or larger than usual the screen being laid out is. */
+  private static float screenScale = 1.0F;
+
   /** One line of text and how to draw it. */
   public record Line(String text, int colour, boolean shadow) {}
 
   private Lettering() {}
+
+  /** Measures text for a screen drawn at this scale, until set back to 1. */
+  public static void measureAt(float scale) {
+    screenScale = scale;
+  }
+
+  /** The font to draw with where Minecraft asks for {@code asked}. */
+  public static FontDescription instead(FontDescription asked) {
+    return Features.ROUND_TEXT.on() && FontDescription.DEFAULT.equals(asked)
+        ? style(screenScale).getFont()
+        : asked;
+  }
+
+  /** The same text, in letters that stay sharp when drawn at this scale. */
+  public static FormattedCharSequence sharp(FormattedCharSequence text, float scale) {
+    if (scale == 1.0F || !Features.ROUND_TEXT.on()) {
+      return text;
+    }
+    FontDescription letters = style(scale).getFont();
+    return sink ->
+        text.accept((at, style, letter) ->
+            sink.accept(
+                at,
+                FontDescription.DEFAULT.equals(style.getFont()) ? style.withFont(letters) : style,
+                letter));
+  }
 
   private static Style style(float scale) {
     float wanted = Minecraft.getInstance().getWindow().getGuiScale() * scale;

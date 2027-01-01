@@ -34,6 +34,11 @@ public final class Features {
           false);
   public static final GlassBars GLASS_BARS = new GlassBars();
   static final GlassMenus GLASS_MENUS = new GlassMenus();
+  static final Feature ROUND_TEXT =
+      new Feature(
+          Category.LOOKS,
+          new About("roundtext", "Rounded text", "Uses the Comfortaa font for all of Minecraft"),
+          true);
   public static final Chat CHAT = new Chat();
 
   static final List<Feature> ALL =
@@ -50,6 +55,7 @@ public final class Features {
           OWN_NAME,
           GLASS_BARS,
           GLASS_MENUS,
+          ROUND_TEXT,
           CHAT);
 
   private Features() {}
