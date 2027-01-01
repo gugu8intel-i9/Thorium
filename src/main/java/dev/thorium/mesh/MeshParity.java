@@ -1,133 +1,161 @@
 package dev.thorium.mesh;
 
+import static dev.thorium.mesh.CornerLighting.CORNERS;
+
 import dev.thorium.nativebridge.NativeCore;
 import java.util.Arrays;
 import java.util.Random;
 import org.jspecify.annotations.Nullable;
 
+/** Checks at startup, on made-up sections, that the Rust kernel gives exactly what the Java one does. */
 public final class MeshParity {
-   private MeshParity() {
+   private static final int ROUNDS = 24;
+   private static final int SIDES = 6;
+   private static final int INNER = 16;
+   private static final int SPRITES = 40;
+   private static final int MAX_LIGHT = 16;
+   private static final float SOURCE_HEIGHT = 8.0F / 9.0F;
+   private static final float[] SHADE = {0.5F, 1.0F, 0.8F, 0.8F, 0.6F, 0.6F};
+   private static final int SOLID_BLOCK = BlockStateTable.OPAQUE | BlockStateTable.AO_OCCLUDER;
+   private final Random random;
+   private int quadsToEmit;
+
+   private MeshParity(long seed) {
+      this.random = new Random(seed);
    }
 
+   /** The name of what differs, or null if nothing does. */
    @Nullable
    public static String checkKernel(NativeCore core, long seed) {
-      Random random = new Random(seed);
+      MeshParity maker = new MeshParity(seed);
       MeshKernel kernel = new MeshKernel();
-
-      for (int round = 0; round < 24; round++) {
-         int[] flags = new int[5832];
-         byte[] light = new byte[5832];
-
-         for (int i = 0; i < 5832; i++) {
-            int r = random.nextInt(10);
-            flags[i] = r < 3 ? 66 : (r < 4 ? 64 : 1);
-            light[i] = (byte)random.nextInt(256);
-         }
-
-         int quadCount = 40 + random.nextInt(60);
-         int[] quads = new int[quadCount * 32];
-
-         for (int q = 0; q < quadCount; q++) {
-            int o = q * 32;
-            int dir = random.nextInt(6);
-            boolean full = random.nextInt(3) != 0;
-            int axis = Dir.axis(dir);
-            float plane = full ? (Dir.positive(dir) ? 1.0F : 0.0F) : (random.nextInt(3) == 0 ? random.nextFloat() : 0.5F);
-            quads[o] = random.nextInt(3) == 0 ? 6 : dir;
-            quads[o + 1] = dir;
-            quads[o + 2] = random.nextInt(3);
-            boolean aligned = random.nextInt(5) != 0;
-            quads[o + 3] = (aligned ? 1 : 0) | (random.nextBoolean() ? 2 : 0) | (random.nextBoolean() ? 4 : 0) | (random.nextBoolean() ? 8 : 0);
-            quads[o + 4] = random.nextInt(8);
-            quads[o + 5] = random.nextInt(40);
-            quads[o + 6] = full && random.nextBoolean() ? random.nextInt(8) : -1;
-            quads[o + 7] = random.nextInt(4) == 0 ? random.nextInt(16) : 0;
-            quads[o + 8] = Float.floatToRawIntBits(plane);
-            int[] u = Dir.U[dir];
-            int[] v = Dir.V[dir];
-
-            for (int k = 0; k < 4; k++) {
-               float cu = full ? (k != 1 && k != 2 ? 0.0F : 1.0F) : random.nextFloat();
-               float cv = full ? (k >= 2 ? 1.0F : 0.0F) : random.nextFloat();
-               float[] p = new float[3];
-               p[axis] = aligned ? plane : random.nextFloat();
-               p[u[0] != 0 ? 0 : (u[1] != 0 ? 1 : 2)] = cu;
-               p[v[0] != 0 ? 0 : (v[1] != 0 ? 1 : 2)] = cv;
-
-               for (int a = 0; a < 3; a++) {
-                  quads[o + 9 + k * 3 + a] = Float.floatToRawIntBits(p[a]);
-               }
-
-               quads[o + 21 + k * 2] = Float.floatToRawIntBits(random.nextFloat());
-               quads[o + 22 + k * 2] = Float.floatToRawIntBits(random.nextFloat());
-            }
-         }
-
-         int cellCount = 50 + random.nextInt(300);
-         int[] cells = new int[cellCount * 16];
-         int emit = 0;
-
-         for (int c = 0; c < cellCount; c++) {
-            int o = c * 16;
-            cells[o] = Grid.index(1 + random.nextInt(16), 1 + random.nextInt(16), 1 + random.nextInt(16));
-            cells[o + 1] = random.nextInt(64);
-            int first = random.nextInt(quadCount);
-            int count = 1 + random.nextInt(Math.min(8, quadCount - first));
-            cells[o + 2] = first;
-            cells[o + 3] = count;
-            emit += count;
-            cells[o + 4] = random.nextInt(6) == 0 ? 1 : 0;
-            boolean offset = random.nextInt(5) == 0;
-            cells[o + 5] = Float.floatToRawIntBits(offset ? (random.nextFloat() - 0.5F) * 0.5F : 0.0F);
-            cells[o + 6] = Float.floatToRawIntBits(offset ? -random.nextFloat() * 0.2F : 0.0F);
-            cells[o + 7] = Float.floatToRawIntBits(offset ? (random.nextFloat() - 0.5F) * 0.5F : 0.0F);
-
-            for (int t = 0; t < 8; t++) {
-               cells[o + 8 + t] = random.nextInt(3) == 0 ? -1 : 0xFF000000 | random.nextInt(16777216);
-            }
-         }
-
-         float[] shade = new float[]{0.5F, 1.0F, 0.8F, 0.8F, 0.6F, 0.6F};
-         int[] group = new int[5832];
-         float[] height = new float[5832];
-
-         for (int i = 0; i < 5832; i++) {
-            if ((flags[i] & 2) == 0 && random.nextInt(3) == 0) {
-               group[i] = 1 + random.nextInt(2);
-               height[i] = random.nextInt(4) == 0 ? 0.8888889F : random.nextFloat();
-            }
-         }
-
-         int fluidCount = 20 + random.nextInt(100);
-         int[] fluids = new int[fluidCount * 24];
-
-         for (int f = 0; f < fluidCount; f++) {
-            int o = f * 24;
-            int index = Grid.index(1 + random.nextInt(16), 1 + random.nextInt(16), 1 + random.nextInt(16));
-            group[index] = 1 + random.nextInt(2);
-            fluids[o] = index;
-            fluids[o + 1] = random.nextBoolean() ? 2 : 0;
-            fluids[o + 2] = random.nextInt(3) == 0 ? -1 : 0xFF000000 | random.nextInt(16777216);
-            fluids[o + 3] = group[index];
-            fluids[o + 4] = Float.floatToRawIntBits(height[index]);
-
-            for (int k = 5; k < 21; k++) {
-               fluids[o + k] = Float.floatToRawIntBits(random.nextFloat());
-            }
-
-            fluids[o + 21] = random.nextInt(2);
-            emit += 6;
-         }
-
-         int[] javaOut = new int[MeshKernel.outputBound(emit)];
+      for (int round = 0; round < ROUNDS; round++) {
+         MeshInput input = maker.section();
+         int[] javaOut = new int[MeshOutput.bound(maker.quadsToEmit)];
          int[] nativeOut = new int[javaOut.length];
-         int a = kernel.run(cells, cellCount, quads, flags, light, shade, fluids, fluidCount, group, height, javaOut);
-         int b = core.meshBlocks(cells, cellCount, quads, quadCount, flags, light, shade, fluids, fluidCount, group, height, nativeOut, false);
-         if (a != b || !Arrays.equals(javaOut, 0, a, nativeOut, 0, b)) {
+         int javaSize = kernel.run(input, javaOut);
+         int nativeSize = core.meshBlocks(input, nativeOut, false);
+         if (javaSize != nativeSize || !Arrays.equals(javaOut, 0, javaSize, nativeOut, 0, nativeSize)) {
             return "mesh kernel";
          }
       }
-
       return null;
+   }
+
+   private boolean oneIn(int chances) {
+      return this.random.nextInt(chances) == 0;
+   }
+
+   private int number(float value) {
+      return Float.floatToRawIntBits(value);
+   }
+
+   private int color() {
+      return this.oneIn(3) ? -1 : 0xFF000000 | this.random.nextInt(0x1000000);
+   }
+
+   private int innerBlock() {
+      return Grid.index(1 + this.random.nextInt(INNER), 1 + this.random.nextInt(INNER), 1 + this.random.nextInt(INNER));
+   }
+
+   private MeshInput section() {
+      this.quadsToEmit = 0;
+      int[] flags = new int[Grid.VOLUME];
+      byte[] light = new byte[Grid.VOLUME];
+      this.random.nextBytes(light);
+      for (int i = 0; i < Grid.VOLUME; i++) {
+         int kind = this.random.nextInt(10);
+         flags[i] = kind < 3 ? SOLID_BLOCK : kind < 4 ? BlockStateTable.AO_OCCLUDER : BlockStateTable.AIR;
+      }
+      int[] groups = new int[Grid.VOLUME];
+      float[] heights = new float[Grid.VOLUME];
+      for (int i = 0; i < Grid.VOLUME; i++) {
+         if ((flags[i] & BlockStateTable.OPAQUE) == 0 && this.oneIn(3)) {
+            groups[i] = 1 + this.random.nextInt(2);
+            heights[i] = this.oneIn(4) ? SOURCE_HEIGHT : this.random.nextFloat();
+         }
+      }
+      int[] quads = this.quads(40 + this.random.nextInt(60));
+      int quadCount = quads.length / MeshInput.QUAD_INTS;
+      int[] cells = this.cells(50 + this.random.nextInt(300), quadCount);
+      int[] fluids = this.fluids(20 + this.random.nextInt(100), groups, heights);
+      return new MeshInput(
+         cells, cells.length / MeshInput.CELL_INTS, quads, quadCount, flags, light, SHADE, fluids, fluids.length / MeshInput.FLUID_INTS, groups, heights
+      );
+   }
+
+   private int[] quads(int count) {
+      int[] quads = new int[count * MeshInput.QUAD_INTS];
+      for (int at = 0; at < quads.length; at += MeshInput.QUAD_INTS) {
+         int dir = this.random.nextInt(SIDES);
+         boolean full = !this.oneIn(3);
+         boolean aligned = !this.oneIn(5);
+         float plane = full ? dir % 2 : this.oneIn(3) ? this.random.nextFloat() : 0.5F;
+         int styles = this.random.nextInt(8) * MeshInput.SMOOTH;
+         quads[at] = this.oneIn(3) ? MeshInput.NO_CULL : dir;
+         quads[at + MeshInput.QUAD_DIR] = dir;
+         quads[at + MeshInput.QUAD_LAYER] = this.random.nextInt(3);
+         quads[at + MeshInput.QUAD_FLAGS] = styles | (aligned ? MeshInput.ALIGNED : 0);
+         quads[at + MeshInput.QUAD_TINT] = this.random.nextInt(MeshInput.TINT_SLOTS);
+         quads[at + MeshInput.QUAD_SPRITE] = this.random.nextInt(SPRITES);
+         quads[at + MeshInput.QUAD_TRANSFORM] = full && this.random.nextBoolean() ? this.random.nextInt(8) : -1;
+         quads[at + MeshInput.QUAD_EMISSION] = this.oneIn(4) ? this.random.nextInt(MAX_LIGHT) : 0;
+         quads[at + MeshInput.QUAD_PLANE] = this.number(plane);
+         for (int k = 0; k < CORNERS; k++) {
+            float[] corner = new float[3];
+            corner[Dir.axis(dir)] = aligned ? plane : this.random.nextFloat();
+            corner[Dir.along(Dir.U[dir])] = full ? (k == 1 || k == 2 ? 1.0F : 0.0F) : this.random.nextFloat();
+            corner[Dir.along(Dir.V[dir])] = full ? k / 2 : this.random.nextFloat();
+            for (int axis = 0; axis < corner.length; axis++) {
+               quads[at + MeshInput.QUAD_POSITIONS + k * corner.length + axis] = this.number(corner[axis]);
+            }
+         }
+         for (int i = 0; i < CORNERS * 2; i++) {
+            quads[at + MeshInput.QUAD_UVS + i] = this.number(this.random.nextFloat());
+         }
+      }
+      return quads;
+   }
+
+   private int[] cells(int count, int quadCount) {
+      int[] cells = new int[count * MeshInput.CELL_INTS];
+      for (int at = 0; at < cells.length; at += MeshInput.CELL_INTS) {
+         int first = this.random.nextInt(quadCount);
+         int used = 1 + this.random.nextInt(Math.min(8, quadCount - first));
+         this.quadsToEmit += used;
+         cells[at] = this.innerBlock();
+         cells[at + MeshInput.CELL_VISIBLE] = this.random.nextInt(1 << SIDES);
+         cells[at + MeshInput.CELL_FIRST] = first;
+         cells[at + MeshInput.CELL_COUNT] = used;
+         cells[at + MeshInput.CELL_SOLID] = this.oneIn(6) ? 1 : 0;
+         if (this.oneIn(5)) {
+            cells[at + MeshInput.CELL_OFFSET] = this.number((this.random.nextFloat() - 0.5F) * 0.5F);
+            cells[at + MeshInput.CELL_OFFSET + 1] = this.number(-this.random.nextFloat() * 0.2F);
+            cells[at + MeshInput.CELL_OFFSET + 2] = this.number((this.random.nextFloat() - 0.5F) * 0.5F);
+         }
+         for (int slot = 0; slot < MeshInput.TINT_SLOTS; slot++) {
+            cells[at + MeshInput.CELL_TINTS + slot] = this.color();
+         }
+      }
+      return cells;
+   }
+
+   private int[] fluids(int count, int[] groups, float[] heights) {
+      int[] fluids = new int[count * MeshInput.FLUID_INTS];
+      this.quadsToEmit += count * MeshInput.FLUID_QUADS;
+      for (int at = 0; at < fluids.length; at += MeshInput.FLUID_INTS) {
+         int index = this.innerBlock();
+         groups[index] = 1 + this.random.nextInt(2);
+         fluids[at] = index;
+         fluids[at + MeshInput.FLUID_LAYER] = this.random.nextBoolean() ? ThoriumMesh.TRANSLUCENT : ThoriumMesh.SOLID;
+         fluids[at + MeshInput.FLUID_COLOUR] = this.color();
+         fluids[at + MeshInput.FLUID_GROUP] = groups[index];
+         fluids[at + MeshInput.FLUID_HEIGHT] = this.number(heights[index]);
+         for (int field = MeshInput.FLUID_STILL; field < MeshInput.FLUID_TOP; field++) {
+            fluids[at + field] = this.number(this.random.nextFloat());
+         }
+         fluids[at + MeshInput.FLUID_TOP] = this.random.nextInt(2);
+      }
+      return fluids;
    }
 }

@@ -8,13 +8,15 @@ public final class ThoriumMesh {
    public static final int SOLID = 0;
    public static final int CUTOUT = 1;
    public static final int TRANSLUCENT = 2;
+   private static final int[] NO_INTS = new int[0];
    public static final int GRID_INTS = 4;
+   static final int VERTEX_INTS = 4;
    public static final int FREE_INTS = 16;
-   public final int[][] grid = new int[2][];
+   public final int[][] grid = {NO_INTS, NO_INTS};
    public final int[][] gridDirCounts = new int[2][6];
-   public final int[][] free = new int[3][];
+   public final int[][] free = {NO_INTS, NO_INTS, NO_INTS};
    public float[] translucentCentroids = new float[0];
-   public final int[][] gridGroupCounts = new int[2][48];
+   public final int[][] gridGroupCounts = new int[2][MeshBounds.GROUPS];
    public byte[] groupBoxes = MeshBounds.FULL_BOXES;
    public float[] allBox = MeshBounds.FULL_UNION;
    /** Solid faces merged by shape alone, for finding what they hide. */

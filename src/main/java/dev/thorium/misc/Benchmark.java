@@ -13,7 +13,6 @@ import dev.thorium.world.ThoriumWorld;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -164,19 +163,6 @@ public final class Benchmark {
 
             if (LatencyProbe.INSTANCE.hasData()) {
                Thorium.LOGGER.info("[stats] ping: {}", LatencyProbe.INSTANCE.summary());
-            }
-
-            SectionManager manager = ThoriumWorld.INSTANCE.manager();
-            if (manager != null && manager.stats().built() > 0) {
-               AtomicLongArray stages = manager.mesher().stageNanos;
-               long n = manager.stats().built();
-               Thorium.LOGGER
-                  .info(
-                     "[stats] mesh stages us/section: expand {} classify {} visgraph {} gather {} kernel {}",
-                     new Object[]{
-                        stages.get(0) / 1000L / n, stages.get(1) / 1000L / n, stages.get(2) / 1000L / n, stages.get(3) / 1000L / n, stages.get(4) / 1000L / n
-                     }
-                  );
             }
          }
 

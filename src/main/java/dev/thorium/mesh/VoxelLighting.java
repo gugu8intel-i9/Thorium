@@ -14,28 +14,19 @@ public final class VoxelLighting {
       return ao0 + ao2 < ao1 + ao3;
    }
 
-   public static int cornerLight(int center, int side1, int side2, int corner, boolean side1Solid, boolean side2Solid, boolean cornerSolid) {
+   /** The light where four cells meet. {@code around} holds the two beside it and the diagonal one; solid ones don't count. */
+   static int cornerLight(int center, int[] around, boolean[] solid) {
       int block = center & 15;
       int sky = center >> 4 & 15;
       int count = 1;
-      if (!side1Solid) {
-         block += side1 & 15;
-         sky += side1 >> 4 & 15;
-         count++;
+      boolean diagonalHidden = solid[0] && solid[1];
+      for (int i = 0; i < around.length; i++) {
+         if (!solid[i] && (i < 2 || !diagonalHidden)) {
+            block += around[i] & 15;
+            sky += around[i] >> 4 & 15;
+            count++;
+         }
       }
-
-      if (!side2Solid) {
-         block += side2 & 15;
-         sky += side2 >> 4 & 15;
-         count++;
-      }
-
-      if (!cornerSolid && (!side1Solid || !side2Solid)) {
-         block += corner & 15;
-         sky += corner >> 4 & 15;
-         count++;
-      }
-
       int blockScaled = (block * 16 + count / 2) / count;
       int skyScaled = (sky * 16 + count / 2) / count;
       return Math.min(blockScaled, 240) | Math.min(skyScaled, 240) << 8;

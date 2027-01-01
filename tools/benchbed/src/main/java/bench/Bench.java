@@ -115,9 +115,8 @@ public final class Bench implements ClientModInitializer {
 		try {
 			Class<?> w = Class.forName("dev.thorium.world.ThoriumWorld");
 			Object m = w.getMethod("manager").invoke(w.getField("INSTANCE").get(null));
-			var f = m.getClass().getDeclaredField("statBuiltTotal");
-			f.setAccessible(true);
-			return ((Number) f.get(m)).longValue();
+			Object stats = m.getClass().getMethod("stats").invoke(m);
+			return ((Number) stats.getClass().getMethod("built").invoke(stats)).longValue();
 		} catch (Throwable e) {
 			return 0;
 		}

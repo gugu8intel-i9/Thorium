@@ -124,12 +124,10 @@ public final class ThoriumWorld {
       this.materials = new MaterialRegistry();
       this.storage.resetMaterials();
       ThoriumMesher mesher = new ThoriumMesher(
-         table,
-         this.sprites,
-         this.materials,
-         minecraft.getBlockColors(),
-         minecraft.getModelManager().getFluidStateModelSet(),
-         options.ambientOcclusion().get()
+         new ThoriumMesher.Looks(
+            table, minecraft.getBlockColors(), minecraft.getModelManager().getFluidStateModelSet(), options.ambientOcclusion().get()
+         ),
+         new ThoriumMesher.Registries(this.sprites, this.materials)
       );
       this.manager = new SectionManager(level, mesher, this.storage);
       this.manager.scanLoadedChunks(minecraft.gameRenderer.mainCamera().position(), options.getEffectiveRenderDistance());

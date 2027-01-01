@@ -64,23 +64,23 @@ public final class BlockStateTable {
       return this.modelCache[id];
    }
 
-   private int compute(int id, BlockState state) {
+   private void compute(int id, BlockState state) {
       int value = 0;
       int faces = 0;
       if (state.isAir()) {
-         value |= 1;
+         value |= AIR;
       }
 
       if (state.isSolidRender()) {
-         value |= 2;
+         value |= OPAQUE;
       }
 
       if (state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
-         value |= 64;
+         value |= AO_OCCLUDER;
       }
 
       if (!state.getFluidState().isEmpty()) {
-         value |= 8;
+         value |= HAS_FLUID;
       }
 
       if (state.canOcclude()) {
@@ -95,20 +95,19 @@ public final class BlockStateTable {
       BlockStateModel model = null;
       if (state.getRenderShape() == RenderShape.MODEL) {
          model = this.models.get(state);
-         value |= 4;
+         value |= HAS_MODEL;
          if (isCullOnly(model)) {
-            value |= 16;
+            value |= CULL_ONLY;
          }
 
          if (!this.cutoutLeaves && state.getBlock() instanceof LeavesBlock) {
-            value |= 32;
+            value |= FORCE_OPAQUE;
          }
       }
 
       this.fullFaces[id] = (byte)faces;
       this.modelCache[id] = model;
       this.flags[id] = value;
-      return value;
    }
 
    private static boolean isCullOnly(BlockStateModel model) {

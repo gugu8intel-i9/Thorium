@@ -9,10 +9,14 @@ public final class Grid {
    }
 
    public static int index(int x, int y, int z) {
-      return (y * 18 + z) * 18 + x;
+      return row(y, z) * SIZE + x;
    }
 
    public static int row(int y, int z) {
-      return y * 18 + z;
+      return y * SIZE + z;
+   }
+
+   static boolean contains(int x, int y, int z) {
+      return Math.min(x, Math.min(y, z)) >= 0 && Math.max(x, Math.max(y, z)) < SIZE;
    }
 }

@@ -22,6 +22,11 @@ public final class Dir {
       return (dir & 1) == 1;
    }
 
+   /** The axis, 0 to 2, that one of the directions in {@link #U} and {@link #V} runs along. */
+   static int along(int[] direction) {
+      return direction[0] != 0 ? 0 : direction[1] != 0 ? 1 : 2;
+   }
+
    private Dir() {
    }
 }

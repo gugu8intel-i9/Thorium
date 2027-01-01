@@ -1,13 +1,13 @@
 package dev.thorium.mesh;
 
 public final class QuadFormat {
-   public static final int GRID_SKIP = 134217728;
+   public static final int GRID_SKIP = 1 << 27;
 
    private QuadFormat() {
    }
 
    public static int gridHeader(int x, int y, int z, int dir, int width, int height, int uvTransform, boolean flip) {
-      return x | y << 4 | z << 8 | dir << 12 | width - 1 << 15 | height - 1 << 19 | uvTransform << 23 | (flip ? 67108864 : 0);
+      return x | y << 4 | z << 8 | dir << 12 | width - 1 << 15 | height - 1 << 19 | uvTransform << 23 | (flip ? 1 << 26 : 0);
    }
 
    public static int headerX(int h) {

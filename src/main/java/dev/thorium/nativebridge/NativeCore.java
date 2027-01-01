@@ -1,5 +1,6 @@
 package dev.thorium.nativebridge;
 
+import dev.thorium.mesh.MeshInput;
 import dev.thorium.Thorium;
 import dev.thorium.config.ThoriumConfig;
 import dev.thorium.cull.DepthPyramid;
@@ -94,34 +95,21 @@ public final class NativeCore {
       }
    }
 
-   public int meshBlocks(
-      int[] cells,
-      int cellCount,
-      int[] quads,
-      int quadCount,
-      int[] flags,
-      byte[] light,
-      float[] shade,
-      int[] fluids,
-      int fluidCount,
-      int[] fluidGroup,
-      float[] fluidHeight,
-      int[] out,
-      boolean lod
-   ) {
+   /** Returns how much of {@code out} it filled, or less than 0 if it can't do this section. */
+   public int meshBlocks(MeshInput in, int[] out, boolean lod) {
       try {
          return (int)CoreFunctions.MESH_BLOCKS.invokeExact(
-               MemorySegment.ofArray(cells),
-               cellCount,
-               MemorySegment.ofArray(quads),
-               quadCount,
-               MemorySegment.ofArray(flags),
-               MemorySegment.ofArray(light),
-               MemorySegment.ofArray(shade),
-               MemorySegment.ofArray(fluids),
-               fluidCount,
-               MemorySegment.ofArray(fluidGroup),
-               MemorySegment.ofArray(fluidHeight),
+               MemorySegment.ofArray(in.cells()),
+               in.cellCount(),
+               MemorySegment.ofArray(in.quads()),
+               in.quadCount(),
+               MemorySegment.ofArray(in.flags()),
+               MemorySegment.ofArray(in.light()),
+               MemorySegment.ofArray(in.shade()),
+               MemorySegment.ofArray(in.fluids()),
+               in.fluidCount(),
+               MemorySegment.ofArray(in.fluidGroup()),
+               MemorySegment.ofArray(in.fluidHeight()),
                MemorySegment.ofArray(out),
                out.length,
                (lod ? 1 : 0)

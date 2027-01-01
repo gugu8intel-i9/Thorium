@@ -1,517 +1,212 @@
 package dev.thorium.mesh;
 
-import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import static dev.thorium.mesh.CornerLighting.CORNERS;
+
 import java.util.Arrays;
 
+/** Turns blocks into quads. The Rust core does this much faster; this one is the fallback, and what Rust is checked against. */
 public final class MeshKernel {
-   public static final int CELL_INTS = 16;
-   public static final int QUAD_INTS = 32;
-   public static final int HEADER = 20;
-   public static final int CELL_FORCE_OPAQUE = 1;
-   public static final int QUAD_ALIGNED = 1;
-   public static final int QUAD_AO = 2;
-   public static final int QUAD_SHADE = 4;
-   public static final int QUAD_TINTED = 8;
-   public static final int NO_CULL = 6;
-   public static final int FLUID_INTS = 24;
-   private static final float SIDE_INSET = 0.001F;
    private static final float EPS = 1.0E-4F;
-   private final IntBuilder[] grid = new IntBuilder[12];
-   private final IntBuilder[] free = new IntBuilder[3];
-   private final FloatBuilder centroids = new FloatBuilder();
-   private final long[][] keys = new long[12][4096];
-   private final int[] touched = new int[12];
-   private final long[] sliceKeys = new long[256];
+   private static final int SLICE = 256;
+   private static final int SIZE = 16;
+   private static final int SIDES = 6;
+   private static final int ALL_CORNERS = 0b01010101;
+   private static final int AO_SHIFT = 16;
+   private static final int TRANSFORM_SHIFT = 18;
+   private static final int MATERIAL_SHIFT = 21;
+   private static final int MATERIAL_MASK = 0xFFFFFF;
+   private final MeshOutput output = new MeshOutput();
+   private final CornerLighting corners = new CornerLighting();
+   private final FluidKernel fluids = new FluidKernel(this.output);
    private final GreedyMerger merger = new GreedyMerger();
-   private final Long2IntOpenHashMap palette = new Long2IntOpenHashMap();
-   private final IntBuilder paletteOut = new IntBuilder();
-   private final int[] cornerLight = new int[4];
-   private final int[] cornerAo = new int[4];
-   private final float[] vx = new float[4];
-   private final float[] vy = new float[4];
-   private final float[] vz = new float[4];
-   private int mergeInput;
-   private int mergeOutput;
-   private static final int[] NO_FLUIDS = new int[0];
-   private static final int[] NO_GROUPS = new int[5832];
-   private static final float[] NO_HEIGHTS = new float[5832];
+   private final long[][] keys = new long[MeshOutput.GRIDS][SIZE * SLICE];
+   private final int[] touched = new int[MeshOutput.GRIDS];
+   private final long[] sliceKeys = new long[SLICE];
+   /** The quad being worked on: its corners along x, y and z, inside its block. */
+   private final float[][] position = new float[3][CORNERS];
+   private final int[] block = new int[3];
 
-   public static int outputBound(int quads) {
-      return 20 + quads * 27 + 16;
+   /** Fills {@code out} and returns how many ints it used. */
+   public int run(MeshInput in, int[] out) {
+      this.output.clear();
+      for (int c = 0; c < in.cellCount(); c++) {
+         this.cell(in, c * MeshInput.CELL_INTS);
+      }
+      for (int f = 0; f < in.fluidCount(); f++) {
+         this.fluids.add(in, f * MeshInput.FLUID_INTS);
+      }
+      for (int slot = 0; slot < MeshOutput.GRIDS; slot++) {
+         this.mergeFaces(slot);
+      }
+      return this.output.write(out);
    }
 
-   public MeshKernel() {
-      for (int i = 0; i < 12; i++) {
-         this.grid[i] = new IntBuilder();
-      }
-
-      for (int i = 0; i < 3; i++) {
-         this.free[i] = new IntBuilder();
-      }
-
-      this.palette.defaultReturnValue(-1);
-   }
-
-   public int run(int[] cells, int cellCount, int[] quads, int[] flags, byte[] light, float[] shade, int[] out) {
-      return this.run(cells, cellCount, quads, flags, light, shade, NO_FLUIDS, 0, NO_GROUPS, NO_HEIGHTS, out);
-   }
-
-   public int run(
-      int[] cells,
-      int cellCount,
-      int[] quads,
-      int[] flags,
-      byte[] light,
-      float[] shade,
-      int[] fluids,
-      int fluidCount,
-      int[] fluidGroup,
-      float[] fluidHeight,
-      int[] out
-   ) {
-      for (int i = 0; i < 12; i++) {
-         this.grid[i].clear();
-      }
-
-      for (int i = 0; i < 3; i++) {
-         this.free[i].clear();
-      }
-
-      this.centroids.clear();
-      this.palette.clear();
-      this.paletteOut.clear();
-      this.mergeInput = 0;
-      this.mergeOutput = 0;
-
-      for (int c = 0; c < cellCount; c++) {
-         int co = c * 16;
-         int index = cells[co];
-         int px = index % 18;
-         int pz = index / 18 % 18;
-         int py = index / 324;
-         int visible = cells[co + 1];
-         int first = cells[co + 2];
-         int count = cells[co + 3];
-
-         for (int q = first; q < first + count; q++) {
-            int cull = quads[q * 32];
-            if (cull == 6 || (visible >> cull & 1) != 0) {
-               this.emitQuad(cells, co, quads, q * 32, flags, light, shade, px, py, pz);
-            }
-         }
-      }
-
-      for (int f = 0; f < fluidCount; f++) {
-         this.fluid(fluids, f * 24, flags, light, shade, fluidGroup, fluidHeight);
-      }
-
-      this.flushGreedy();
-      return this.write(out);
-   }
-
-   private static float cellHeight(int[] flags, int[] group, float[] height, int fluid, int px, int py, int pz) {
-      if (px >= 0 && pz >= 0 && px < 18 && pz < 18) {
-         int i = Grid.index(px, py, pz);
-         if (group[i] == fluid) {
-            return py + 1 < 18 && group[Grid.index(px, py + 1, pz)] == fluid ? 1.0F : height[i];
-         }
-
-         return (flags[i] & 2) != 0 ? Float.NaN : 0.0F;
-      }
-
-      return Float.NaN;
-   }
-
-   private static float cornerHeight(int[] flags, int[] group, float[] height, int fluid, int px, int py, int pz, int dx, int dz, float own) {
-      float sum = 0.0F;
-      int count = 0;
-
-      for (int a = 0; a < 2; a++) {
-         for (int b = 0; b < 2; b++) {
-            int x = px + (a == 0 ? 0 : dx);
-            int z = pz + (b == 0 ? 0 : dz);
-            float h = cellHeight(flags, group, height, fluid, x, py, z);
-            if (h >= 1.0F) {
-               return 1.0F;
-            }
-
-            if (!Float.isNaN(h)) {
-               float weight = h >= 0.8F ? 10.0F : 1.0F;
-               sum += h * weight;
-               count += (int)weight;
-            }
-         }
-      }
-
-      return count == 0 ? own : sum / count;
-   }
-
-   private void fluid(int[] r, int o, int[] flags, byte[] light, float[] shade, int[] group, float[] height) {
-      int index = r[o];
-      int px = index % 18;
-      int pz = index / 18 % 18;
-      int py = index / 324;
-      int layer = r[o + 1];
-      int tint = r[o + 2];
-      int fluid = r[o + 3];
-      float own = Float.intBitsToFloat(r[o + 4]);
-      boolean doubleSided = layer == 2;
-      IntBuilder out = this.free[layer];
-      int ownLight = light[index] & 255;
-      int aboveLight = light[Grid.index(px, py + 1, pz)] & 255;
-      int lit = VoxelLighting.flatLight(Math.max(ownLight & 15, aboveLight & 15) | Math.max(ownLight >> 4, aboveLight >> 4) << 4);
-      boolean fluidAbove = group[Grid.index(px, py + 1, pz)] == fluid;
-      float h00 = fluidAbove ? 1.0F : cornerHeight(flags, group, height, fluid, px, py, pz, -1, -1, own);
-      float h10 = fluidAbove ? 1.0F : cornerHeight(flags, group, height, fluid, px, py, pz, 1, -1, own);
-      float h11 = fluidAbove ? 1.0F : cornerHeight(flags, group, height, fluid, px, py, pz, 1, 1, own);
-      float h01 = fluidAbove ? 1.0F : cornerHeight(flags, group, height, fluid, px, py, pz, -1, 1, own);
-      float x = px - 1;
-      float y = py - 1;
-      float z = pz - 1;
-      float su0 = Float.intBitsToFloat(r[o + 5]);
-      float sv0 = Float.intBitsToFloat(r[o + 6]);
-      float su1 = Float.intBitsToFloat(r[o + 7]);
-      float sv1 = Float.intBitsToFloat(r[o + 8]);
-      float fu0 = Float.intBitsToFloat(r[o + 9]);
-      float fv0 = Float.intBitsToFloat(r[o + 10]);
-      float fu1 = Float.intBitsToFloat(r[o + 11]);
-      float fv1 = Float.intBitsToFloat(r[o + 12]);
-      if (r[o + 21] != 0) {
-         int color = sided(VoxelLighting.shadeColor(tint, shade[1]), doubleSided);
-         float[] cx = new float[]{0.0F, 0.0F, 1.0F, 1.0F};
-         float[] cz = new float[]{0.0F, 1.0F, 1.0F, 0.0F};
-         float[] ch = new float[]{h00, h01, h11, h10};
-         float[] cu = new float[4];
-         float[] cv = new float[4];
-
-         for (int k = 0; k < 4; k++) {
-            cu[k] = Float.intBitsToFloat(r[o + 13 + k * 2]);
-            cv[k] = Float.intBitsToFloat(r[o + 14 + k * 2]);
-         }
-
-         this.fluidQuad(out, x, y, z, cx, ch, cz, cu, cv, lit, color, layer);
-      }
-
-      int below = Grid.index(px, py - 1, pz);
-      if (group[below] != fluid && (flags[below] & 2) == 0) {
-         int color = sided(VoxelLighting.shadeColor(tint, shade[0]), doubleSided);
-         float[] cx = new float[]{0.0F, 1.0F, 1.0F, 0.0F};
-         float[] cy = new float[]{0.001F, 0.001F, 0.001F, 0.001F};
-         float[] cz = new float[]{0.0F, 0.0F, 1.0F, 1.0F};
-         float[] cu = new float[]{su0, su1, su1, su0};
-         float[] cv = new float[]{sv0, sv0, sv1, sv1};
-         this.fluidQuad(out, x, y, z, cx, cy, cz, cu, cv, lit, color, layer);
-      }
-
-      float[][] sides = new float[][]{
-         {0.0F, 0.0F, 1.0F, 0.0F, h00, h10}, {1.0F, 1.0F, 0.0F, 1.0F, h11, h01}, {0.0F, 1.0F, 0.0F, 0.0F, h01, h00}, {1.0F, 0.0F, 1.0F, 1.0F, h10, h11}
-      };
-      int[] dirs = new int[]{2, 3, 4, 5};
-
-      for (int side = 0; side < 4; side++) {
-         int d = dirs[side];
-         int n = Grid.index(px + Dir.DX[d], py, pz + Dir.DZ[d]);
-         if (group[n] != fluid && (flags[n] & 2) == 0) {
-            float[] f = sides[side];
-            float ha = f[4];
-            float hb = f[5];
-            int color = sided(VoxelLighting.shadeColor(tint, shade[d]), doubleSided);
-            float[] cx = new float[]{f[0], f[2], f[2], f[0]};
-            float[] cz = new float[]{f[1], f[3], f[3], f[1]};
-            float[] cy = new float[]{ha, hb, 0.0F, 0.0F};
-            float du = fu1 - fu0;
-            float dv = fv1 - fv0;
-            float[] cu = new float[]{fu0 + du * 0.0F, fu0 + du * 0.5F, fu0 + du * 0.5F, fu0 + du * 0.0F};
-            float[] cv = new float[]{fv0 + dv * ((1.0F - ha) * 0.5F), fv0 + dv * ((1.0F - hb) * 0.5F), fv0 + dv * 0.5F, fv0 + dv * 0.5F};
-            this.fluidQuad(out, x, y, z, cx, cy, cz, cu, cv, lit, color, layer);
+   private void cell(MeshInput in, int cell) {
+      int index = in.cells()[cell];
+      this.block[0] = index % Grid.SIZE;
+      this.block[1] = index / Grid.ROWS;
+      this.block[2] = index / Grid.SIZE % Grid.SIZE;
+      int visible = in.cells()[cell + MeshInput.CELL_VISIBLE];
+      int first = in.cells()[cell + MeshInput.CELL_FIRST];
+      int end = first + in.cells()[cell + MeshInput.CELL_COUNT];
+      for (int quad = first; quad < end; quad++) {
+         int cull = in.quads()[quad * MeshInput.QUAD_INTS];
+         if (cull == MeshInput.NO_CULL || (visible >> cull & 1) != 0) {
+            this.quad(in, cell, quad * MeshInput.QUAD_INTS);
          }
       }
    }
 
-   static int sided(int color, boolean doubleSided) {
-      return doubleSided ? color & 16777215 | -33554432 : color;
-   }
-
-   private void fluidQuad(
-      IntBuilder out, float x, float y, float z, float[] cx, float[] cy, float[] cz, float[] cu, float[] cv, int light, int color, int layer
-   ) {
-      float sumX = 0.0F;
-      float sumY = 0.0F;
-      float sumZ = 0.0F;
-
-      for (int k = 0; k < 4; k++) {
-         out.add(QuadFormat.encodePosition(x + cx[k]) | QuadFormat.encodePosition(y + cy[k]) << 16);
-         out.add(QuadFormat.encodePosition(z + cz[k]) | light << 16);
-         out.add(color);
-         out.add(QuadFormat.encodeUnorm(cu[k]) | QuadFormat.encodeUnorm(cv[k]) << 16);
-         sumX += cx[k];
-         sumY += cy[k];
-         sumZ += cz[k];
-      }
-
-      if (layer == 2) {
-         this.centroids.add(x + sumX * 0.25F);
-         this.centroids.add(y + sumY * 0.25F);
-         this.centroids.add(z + sumZ * 0.25F);
-      }
-   }
-
-   private void emitQuad(int[] cells, int co, int[] quads, int qo, int[] flags, byte[] light, float[] shade, int px, int py, int pz) {
-      int dir = quads[qo + 1];
-      int layer = (cells[co + 4] & 1) != 0 ? 0 : quads[qo + 2];
-      int qf = quads[qo + 3];
+   private void quad(MeshInput in, int cell, int quad) {
+      int[] quads = in.quads();
+      int dir = quads[quad + MeshInput.QUAD_DIR];
+      int flags = quads[quad + MeshInput.QUAD_FLAGS];
+      boolean aligned = (flags & MeshInput.ALIGNED) != 0;
+      boolean moved = this.place(in, cell, quad);
       int axis = Dir.axis(dir);
-      float ofx = Float.intBitsToFloat(cells[co + 5]);
-      float ofy = Float.intBitsToFloat(cells[co + 6]);
-      float ofz = Float.intBitsToFloat(cells[co + 7]);
+      float plane = Float.intBitsToFloat(quads[quad + MeshInput.QUAD_PLANE]) + Float.intBitsToFloat(in.cells()[cell + MeshInput.CELL_OFFSET + axis]);
+      boolean onBoundary = aligned && Math.abs(plane - (Dir.positive(dir) ? 1.0F : 0.0F)) < EPS;
+      this.light(in, quad, onBoundary);
 
-      for (int k = 0; k < 4; k++) {
-         this.vx[k] = Float.intBitsToFloat(quads[qo + 9 + k * 3]) + ofx;
-         this.vy[k] = Float.intBitsToFloat(quads[qo + 10 + k * 3]) + ofy;
-         this.vz[k] = Float.intBitsToFloat(quads[qo + 11 + k * 3]) + ofz;
+      int layer = (in.cells()[cell + MeshInput.CELL_SOLID] & 1) != 0 ? ThoriumMesh.SOLID : quads[quad + MeshInput.QUAD_LAYER];
+      int tint = (flags & MeshInput.TINTED) != 0 ? in.cells()[cell + MeshInput.CELL_TINTS + quads[quad + MeshInput.QUAD_TINT]] : -1;
+      float shade = (flags & MeshInput.SHADED) != 0 ? in.shade()[dir] : 1.0F;
+      if (onBoundary && !moved && layer != ThoriumMesh.TRANSLUCENT && quads[quad + MeshInput.QUAD_TRANSFORM] >= 0) {
+         int material = this.output.material(quads[quad + MeshInput.QUAD_SPRITE], VoxelLighting.shadeColor(tint, shade));
+         this.fullFace(layer * SIDES + dir, material, quads[quad + MeshInput.QUAD_TRANSFORM]);
+      } else {
+         this.freeFace(quads, quad, layer, new Paint(tint, shade));
       }
+   }
 
-      boolean aligned = (qf & 1) != 0;
-      float plane = Float.intBitsToFloat(quads[qo + 8]) + (axis == 0 ? ofx : (axis == 1 ? ofy : ofz));
-      float boundary = Dir.positive(dir) ? 1.0F : 0.0F;
-      boolean onBoundary = aligned && Math.abs(plane - boundary) < 1.0E-4F;
-      int tint = (qf & 8) != 0 ? cells[co + 8 + quads[qo + 4]] : -1;
-      float faceShade = (qf & 4) != 0 ? shade[dir] : 1.0F;
-      int emission = quads[qo + 7];
-      int cx = px;
-      int cy = py;
-      int cz = pz;
+   private record Paint(int tint, float shade) {
+   }
+
+   /** Reads the quad's corners; true if its block is nudged off the grid, like flowers are. */
+   private boolean place(MeshInput in, int cell, int quad) {
+      boolean moved = false;
+      for (int axis = 0; axis < this.position.length; axis++) {
+         float offset = Float.intBitsToFloat(in.cells()[cell + MeshInput.CELL_OFFSET + axis]);
+         moved |= offset != 0.0F;
+         for (int k = 0; k < CORNERS; k++) {
+            this.position[axis][k] = Float.intBitsToFloat(in.quads()[quad + MeshInput.QUAD_POSITIONS + k * this.position.length + axis]) + offset;
+         }
+      }
+      return moved;
+   }
+
+   private void light(MeshInput in, int quad, boolean onBoundary) {
+      int dir = in.quads()[quad + MeshInput.QUAD_DIR];
+      int flags = in.quads()[quad + MeshInput.QUAD_FLAGS];
+      int x = this.block[0];
+      int y = this.block[1];
+      int z = this.block[2];
       if (onBoundary) {
-         cx = px + Dir.DX[dir];
-         cy = py + Dir.DY[dir];
-         cz = pz + Dir.DZ[dir];
+         x += Dir.DX[dir];
+         y += Dir.DY[dir];
+         z += Dir.DZ[dir];
       }
-
-      if (aligned) {
-         this.cornerLighting(flags, light, dir, cx, cy, cz, (qf & 2) != 0);
+      if ((flags & MeshInput.ALIGNED) != 0 && (flags & MeshInput.SMOOTH) != 0) {
+         this.corners.smooth(in, dir, x, y, z);
       } else {
-         int flat = VoxelLighting.flatLight(light[Grid.index(px, py, pz)] & 255);
-         Arrays.fill(this.cornerLight, flat);
-         Arrays.fill(this.cornerAo, 3);
+         this.corners.flat(in.light()[Grid.index(x, y, z)]);
       }
-
+      int emission = in.quads()[quad + MeshInput.QUAD_EMISSION];
       if (emission > 0) {
-         for (int c = 0; c < 4; c++) {
-            this.cornerLight[c] = VoxelLighting.withEmission(this.cornerLight[c], emission);
-         }
+         this.corners.emit(emission);
       }
+   }
 
-      int transform = quads[qo + 6];
-      if (onBoundary && layer != 2 && ofx == 0.0F && ofy == 0.0F && ofz == 0.0F && transform >= 0) {
-         this.grid(dir, layer, px, py, pz, transform, quads[qo + 5], VoxelLighting.shadeColor(tint, faceShade));
+   private void fullFace(int slot, int material, int transform) {
+      int dir = slot % SIDES;
+      int x = this.block[0] - 1;
+      int y = this.block[1] - 1;
+      int z = this.block[2] - 1;
+      if (this.corners.uniform()) {
+         int slice = this.block[Dir.axis(dir)] - 1;
+         int u = this.block[Dir.along(Dir.U[dir])] - 1;
+         int v = this.block[Dir.along(Dir.V[dir])] - 1;
+         this.keys[slot][slice * SLICE + u + v * SIZE] = Long.MIN_VALUE
+            | (long)material << MATERIAL_SHIFT
+            | (long)transform << TRANSFORM_SHIFT
+            | (long)this.corners.ao[0] << AO_SHIFT
+            | this.corners.light[0];
+         this.touched[slot] |= 1 << slice;
+         this.output.mergeInput++;
       } else {
-         this.emitFree(quads, qo, dir, layer, px, py, pz, tint, faceShade, aligned);
+         IntBuilder out = this.output.grids[slot];
+         out.add(QuadFormat.gridHeader(x, y, z, dir, 1, 1, transform, this.corners.flipped()));
+         out.add(material | this.corners.packedAo() << 24);
+         out.add(this.corners.light[0] | this.corners.light[1] << 16);
+         out.add(this.corners.light[2] | this.corners.light[3] << 16);
       }
    }
 
-   private int material(int spriteId, int color) {
-      long key = MaterialRegistry.key(spriteId, color);
-      int id = this.palette.get(key);
-      if (id < 0) {
-         id = this.palette.size();
-         this.palette.put(key, id);
-         this.paletteOut.add(spriteId);
-         this.paletteOut.add(color & 16777215);
-      }
-
-      return id;
-   }
-
-   private void grid(int dir, int layer, int px, int py, int pz, int transform, int spriteId, int color) {
-      int ua = Dir.U[dir][0] != 0 ? 0 : (Dir.U[dir][1] != 0 ? 1 : 2);
-      int va = Dir.V[dir][0] != 0 ? 0 : (Dir.V[dir][1] != 0 ? 1 : 2);
-      int bx = px - 1;
-      int by = py - 1;
-      int bz = pz - 1;
-      int light0 = this.cornerLight[0];
-      int ao0 = this.cornerAo[0];
-      boolean uniform = true;
-
-      for (int c = 1; c < 4; c++) {
-         if (this.cornerLight[c] != light0 || this.cornerAo[c] != ao0) {
-            uniform = false;
-            break;
-         }
-      }
-
-      int material = this.material(spriteId, color);
-      int slot = layer * 6 + dir;
-      if (uniform) {
-         long key = Long.MIN_VALUE | (long)material << 21 | (long)transform << 18 | (long)ao0 << 16 | light0;
-         int axis = Dir.axis(dir);
-         int slice = axis == 0 ? bx : (axis == 1 ? by : bz);
-         int u = ua == 0 ? bx : (ua == 1 ? by : bz);
-         int v = va == 0 ? bx : (va == 1 ? by : bz);
-         this.keys[slot][slice * 256 + u + v * 16] = key;
-         this.mergeInput++;
-         this.touched[slot] = this.touched[slot] | 1 << slice;
-      } else {
-         boolean flip = VoxelLighting.flipDiagonal(this.cornerAo[0], this.cornerAo[1], this.cornerAo[2], this.cornerAo[3]);
-         IntBuilder out = this.grid[slot];
-         out.add(QuadFormat.gridHeader(bx, by, bz, dir, 1, 1, transform, flip));
-         out.add(material | this.cornerAo[0] << 24 | this.cornerAo[1] << 26 | this.cornerAo[2] << 28 | this.cornerAo[3] << 30);
-         out.add(this.cornerLight[0] | this.cornerLight[1] << 16);
-         out.add(this.cornerLight[2] | this.cornerLight[3] << 16);
-      }
-   }
-
-   private void cornerLighting(int[] flags, byte[] light, int dir, int cx, int cy, int cz, boolean ao) {
-      cx = clampPad(cx);
-      cy = clampPad(cy);
-      cz = clampPad(cz);
-      int centerLight = light[Grid.index(cx, cy, cz)] & 255;
-      if (!ao) {
-         int flat = VoxelLighting.flatLight(centerLight);
-         Arrays.fill(this.cornerLight, flat);
-         Arrays.fill(this.cornerAo, 3);
-      } else {
-         int[] u = Dir.U[dir];
-         int[] v = Dir.V[dir];
-
-         for (int c = 0; c < 4; c++) {
-            int su = c != 1 && c != 2 ? -1 : 1;
-            int sv = c >= 2 ? 1 : -1;
-            int s1 = Grid.index(clampPad(cx + u[0] * su), clampPad(cy + u[1] * su), clampPad(cz + u[2] * su));
-            int s2 = Grid.index(clampPad(cx + v[0] * sv), clampPad(cy + v[1] * sv), clampPad(cz + v[2] * sv));
-            int cc = Grid.index(clampPad(cx + u[0] * su + v[0] * sv), clampPad(cy + u[1] * su + v[1] * sv), clampPad(cz + u[2] * su + v[2] * sv));
-            int f1 = flags[s1];
-            int f2 = flags[s2];
-            int fc = flags[cc];
-            this.cornerAo[c] = VoxelLighting.aoLevel((f1 & 64) != 0, (f2 & 64) != 0, (fc & 64) != 0);
-            this.cornerLight[c] = VoxelLighting.cornerLight(
-               centerLight, light[s1] & 255, light[s2] & 255, light[cc] & 255, (f1 & 2) != 0, (f2 & 2) != 0, (fc & 2) != 0
-            );
-         }
-      }
-   }
-
-   private static int clampPad(int value) {
-      return value < 0 ? 0 : Math.min(value, 17);
-   }
-
-   private float component(int k, int axis) {
-      return axis == 0 ? this.vx[k] : (axis == 1 ? this.vy[k] : this.vz[k]);
-   }
-
-   private void emitFree(int[] quads, int qo, int dir, int layer, int px, int py, int pz, int tint, float shade, boolean aligned) {
-      int[] uAxis = Dir.U[dir];
-      int[] vAxis = Dir.V[dir];
-      int ua = uAxis[0] != 0 ? 0 : (uAxis[1] != 0 ? 1 : 2);
-      int va = vAxis[0] != 0 ? 0 : (vAxis[1] != 0 ? 1 : 2);
-      IntBuilder out = this.free[layer];
-      float sx = px - 1;
-      float sy = py - 1;
-      float sz = pz - 1;
-
-      for (int k = 0; k < 4; k++) {
-         int light;
-         float brightness;
+   private void freeFace(int[] quads, int quad, int layer, Paint paint) {
+      int dir = quads[quad + MeshInput.QUAD_DIR];
+      boolean aligned = (quads[quad + MeshInput.QUAD_FLAGS] & MeshInput.ALIGNED) != 0;
+      IntBuilder out = this.output.frees[layer];
+      float x = this.block[0] - 1;
+      float y = this.block[1] - 1;
+      float z = this.block[2] - 1;
+      for (int k = 0; k < CORNERS; k++) {
+         int light = this.corners.light[0];
+         float brightness = 1.0F;
          if (aligned) {
-            float fu = Math.clamp(this.component(k, ua), 0.0F, 1.0F);
-            float fv = Math.clamp(this.component(k, va), 0.0F, 1.0F);
-            float w0 = (1.0F - fu) * (1.0F - fv);
-            float w1 = fu * (1.0F - fv);
-            float w2 = fu * fv;
-            float w3 = (1.0F - fu) * fv;
-            int[] cl = this.cornerLight;
-            float block = w0 * (cl[0] & 0xFF) + w1 * (cl[1] & 0xFF) + w2 * (cl[2] & 0xFF) + w3 * (cl[3] & 0xFF);
-            float sky = w0 * (cl[0] >> 8) + w1 * (cl[1] >> 8) + w2 * (cl[2] >> 8) + w3 * (cl[3] >> 8);
-            light = Math.round(block) | Math.round(sky) << 8;
-            brightness = w0 * VoxelLighting.AO_BRIGHTNESS[this.cornerAo[0]]
-               + w1 * VoxelLighting.AO_BRIGHTNESS[this.cornerAo[1]]
-               + w2 * VoxelLighting.AO_BRIGHTNESS[this.cornerAo[2]]
-               + w3 * VoxelLighting.AO_BRIGHTNESS[this.cornerAo[3]];
-         } else {
-            light = this.cornerLight[0];
-            brightness = 1.0F;
+            float[] weights = weights(this.position[Dir.along(Dir.U[dir])][k], this.position[Dir.along(Dir.V[dir])][k]);
+            light = this.corners.lightBetween(weights);
+            brightness = this.corners.brightnessBetween(weights);
          }
-
-         float u = Float.intBitsToFloat(quads[qo + 21 + k * 2]);
-         float v = Float.intBitsToFloat(quads[qo + 22 + k * 2]);
-         out.add(QuadFormat.encodePosition(sx + this.vx[k]) | QuadFormat.encodePosition(sy + this.vy[k]) << 16);
-         out.add(QuadFormat.encodePosition(sz + this.vz[k]) | light << 16);
-         out.add(VoxelLighting.shadeColor(tint, shade * brightness));
+         float u = Float.intBitsToFloat(quads[quad + MeshInput.QUAD_UVS + k * 2]);
+         float v = Float.intBitsToFloat(quads[quad + MeshInput.QUAD_UVS + k * 2 + 1]);
+         out.add(QuadFormat.encodePosition(x + this.position[0][k]) | QuadFormat.encodePosition(y + this.position[1][k]) << 16);
+         out.add(QuadFormat.encodePosition(z + this.position[2][k]) | light << 16);
+         out.add(VoxelLighting.shadeColor(paint.tint, paint.shade * brightness));
          out.add(QuadFormat.encodeUnorm(u) | QuadFormat.encodeUnorm(v) << 16);
       }
-
-      if (layer == 2) {
-         this.centroids.add(sx + (this.vx[0] + this.vx[1] + this.vx[2] + this.vx[3]) * 0.25F);
-         this.centroids.add(sy + (this.vy[0] + this.vy[1] + this.vy[2] + this.vy[3]) * 0.25F);
-         this.centroids.add(sz + (this.vz[0] + this.vz[1] + this.vz[2] + this.vz[3]) * 0.25F);
+      if (layer == ThoriumMesh.TRANSLUCENT) {
+         this.output.centroids.add(x + middle(this.position[0]));
+         this.output.centroids.add(y + middle(this.position[1]));
+         this.output.centroids.add(z + middle(this.position[2]));
       }
    }
 
-   private void flushGreedy() {
-      for (int layer = 0; layer < 2; layer++) {
-         for (int dir = 0; dir < 6; dir++) {
-            int slot = layer * 6 + dir;
-            int touched = this.touched[slot];
-            if (touched != 0) {
-               this.touched[slot] = 0;
-               long[] keys = this.keys[slot];
-               int[] uAxis = Dir.U[dir];
-               int[] vAxis = Dir.V[dir];
-               int axis = Dir.axis(dir);
-               IntBuilder out = this.grid[slot];
-               int finalDir = dir;
-
-               while (touched != 0) {
-                  int slice = Integer.numberOfTrailingZeros(touched);
-                  touched &= touched - 1;
-                  System.arraycopy(keys, slice * 256, this.sliceKeys, 0, 256);
-                  Arrays.fill(keys, slice * 256, slice * 256 + 256, 0L);
-                  this.merger.merge(this.sliceKeys, (u, v, w, h, key) -> {
-                     int x = axis == 0 ? slice : uAxis[0] * u + vAxis[0] * v;
-                     int y = axis == 1 ? slice : uAxis[1] * u + vAxis[1] * v;
-                     int z = axis == 2 ? slice : uAxis[2] * u + vAxis[2] * v;
-                     int light = (int)(key & 65535L);
-                     int ao = (int)(key >>> 16 & 3L);
-                     int transform = (int)(key >>> 18 & 7L);
-                     int material = (int)(key >>> 21 & 16777215L);
-                     this.mergeOutput++;
-                     out.add(QuadFormat.gridHeader(x, y, z, finalDir, w, h, transform, false));
-                     out.add(material | ao * 85 << 24);
-                     out.add(light | light << 16);
-                     out.add(light | light << 16);
-                  });
-               }
-            }
-         }
-      }
+   /** How much each corner of the face counts at a point on it. */
+   private static float[] weights(float atU, float atV) {
+      float u = Math.clamp(atU, 0.0F, 1.0F);
+      float v = Math.clamp(atV, 0.0F, 1.0F);
+      return new float[]{(1.0F - u) * (1.0F - v), u * (1.0F - v), u * v, (1.0F - u) * v};
    }
 
-   private int write(int[] out) {
-      int p = 20;
+   static float middle(float[] corners) {
+      return (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25F;
+   }
 
-      for (int i = 0; i < 12; i++) {
-         out[i] = this.grid[i].size;
-         System.arraycopy(this.grid[i].data, 0, out, p, this.grid[i].size);
-         p += this.grid[i].size;
+   /** Joins equal faces that lie next to each other into bigger ones. */
+   private void mergeFaces(int slot) {
+      int dir = slot % SIDES;
+      for (int left = this.touched[slot]; left != 0; left &= left - 1) {
+         int slice = Integer.numberOfTrailingZeros(left);
+         long[] all = this.keys[slot];
+         System.arraycopy(all, slice * SLICE, this.sliceKeys, 0, SLICE);
+         Arrays.fill(all, slice * SLICE, slice * SLICE + SLICE, 0L);
+         this.merger.merge(this.sliceKeys, (u, v, width, height, key) -> {
+            int[] at = new int[3];
+            at[Dir.axis(dir)] = slice;
+            at[Dir.along(Dir.U[dir])] = u;
+            at[Dir.along(Dir.V[dir])] = v;
+            int light = (int)(key & 0xFFFF);
+            int ao = (int)(key >>> AO_SHIFT & 3) * ALL_CORNERS;
+            int transform = (int)(key >>> TRANSFORM_SHIFT & 7);
+            int material = (int)(key >>> MATERIAL_SHIFT) & MATERIAL_MASK;
+            IntBuilder out = this.output.grids[slot];
+            out.add(QuadFormat.gridHeader(at[0], at[1], at[2], dir, width, height, transform, false));
+            out.add(material | ao << 24);
+            out.add(light | light << 16);
+            out.add(light | light << 16);
+            this.output.mergeOutput++;
+         });
       }
-
-      for (int i = 0; i < 3; i++) {
-         out[12 + i] = this.free[i].size;
-         System.arraycopy(this.free[i].data, 0, out, p, this.free[i].size);
-         p += this.free[i].size;
-      }
-
-      out[15] = this.centroids.size;
-
-      for (int i = 0; i < this.centroids.size; i++) {
-         out[p++] = Float.floatToRawIntBits(this.centroids.data[i]);
-      }
-
-      out[16] = this.paletteOut.size / 2;
-      System.arraycopy(this.paletteOut.data, 0, out, p, this.paletteOut.size);
-      p += this.paletteOut.size;
-      out[17] = this.mergeInput;
-      out[18] = this.mergeOutput;
-      out[19] = p;
-      return p;
+      this.touched[slot] = 0;
    }
 }

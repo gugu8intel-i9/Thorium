@@ -3,16 +3,21 @@ package dev.thorium.mesh;
 import dev.thorium.nativebridge.NativeCore;
 import java.util.Arrays;
 
+/** Works out which sides of a section can see each other through its open blocks. */
 public final class BitVisGraph {
-   public static final long ALL_CONNECTED = 68719476735L;
-   private static final int N = 16;
-   private static final int MASK = 65535;
+   static final int SIZE = 16;
+   static final int ROWS = SIZE * SIZE;
+   public static final long ALL_CONNECTED = 0xFFFFFFFFFL;
+   private static final int LAST = SIZE - 1;
+   private static final int SIDES = 6;
+   private static final int FULL_ROW = 0xFFFF;
+   private static final int ROW_ENDS = 0x8001;
 
    private BitVisGraph() {
    }
 
    private static int row(int y, int z) {
-      return y * 16 + z;
+      return y * SIZE + z;
    }
 
    public static long compute(int[] free) {
@@ -20,135 +25,94 @@ public final class BitVisGraph {
       return core != null ? core.visgraph(free) : computeJava(free);
    }
 
+   /** Fills every open space that touches the section's edge, one after the other, and notes which sides each reaches. */
    public static long computeJava(int[] free) {
-      int[] visited = new int[256];
-      int[] region = new int[256];
+      int[] visited = new int[ROWS];
+      int[] region = new int[ROWS];
       long result = 0L;
-
-      for (int y = 0; y < 16; y++) {
-         for (int z = 0; z < 16; z++) {
-            int r = row(y, z);
-            boolean borderRow = y == 0 || y == 15 || z == 0 || z == 15;
-
-            for (int candidates = free[r] & ~visited[r] & (borderRow ? '\uffff' : '老'); candidates != 0; candidates &= ~visited[r]) {
-               int bit = Integer.lowestOneBit(candidates);
-               Arrays.fill(region, 0);
-               region[r] = bit;
-               fill(free, region);
-               int faces = touchedFaces(region);
-               result |= connectAll(faces);
-
-               for (int i = 0; i < 256; i++) {
-                  visited[i] |= region[i];
-               }
+      for (int r = 0; r < ROWS; r++) {
+         int edge = isEdge(r / SIZE) || isEdge(r % SIZE) ? FULL_ROW : ROW_ENDS;
+         for (int left = free[r] & edge & ~visited[r]; left != 0; left &= ~visited[r]) {
+            Arrays.fill(region, 0);
+            region[r] = Integer.lowestOneBit(left);
+            fill(free, region);
+            result |= connectAll(touchedSides(region));
+            for (int i = 0; i < ROWS; i++) {
+               visited[i] |= region[i];
             }
          }
       }
-
       return result;
+   }
+
+   private static boolean isEdge(int position) {
+      return position == 0 || position == LAST;
    }
 
    private static void fill(int[] free, int[] region) {
       boolean changed = true;
-
       while (changed) {
          changed = false;
-
-         for (int pass = 0; pass < 2; pass++) {
-            for (int k = 0; k < 256; k++) {
-               int i = pass == 0 ? k : 255 - k;
-               int y = i / 16;
-               int z = i % 16;
-               int cur = region[i];
-               int grow = cur | cur << 1 | cur >>> 1;
-               if (y > 0) {
-                  grow |= region[i - 16];
-               }
-
-               if (y < 15) {
-                  grow |= region[i + 16];
-               }
-
-               if (z > 0) {
-                  grow |= region[i - 1];
-               }
-
-               if (z < 15) {
-                  grow |= region[i + 1];
-               }
-
-               grow &= free[i] & 65535;
-               int spread = grow;
-
-               int prev;
-               do {
-                  prev = spread;
-                  spread = (spread | spread << 1 | spread >>> 1) & free[i] & 65535;
-               } while (spread != prev);
-
-               if (spread != cur) {
-                  region[i] = spread;
-                  changed = true;
-               }
-            }
+         for (int i = 0; i < ROWS; i++) {
+            changed |= grow(free, region, i);
+         }
+         for (int i = ROWS - 1; i >= 0; i--) {
+            changed |= grow(free, region, i);
          }
       }
    }
 
-   private static int touchedFaces(int[] region) {
-      int faces = 0;
-
-      for (int y = 0; y < 16; y++) {
-         for (int z = 0; z < 16; z++) {
-            int bits = region[row(y, z)];
-            if (bits != 0) {
-               if (y == 0) {
-                  faces |= 1;
-               }
-
-               if (y == 15) {
-                  faces |= 2;
-               }
-
-               if (z == 0) {
-                  faces |= 4;
-               }
-
-               if (z == 15) {
-                  faces |= 8;
-               }
-
-               if ((bits & 1) != 0) {
-                  faces |= 16;
-               }
-
-               if ((bits & 32768) != 0) {
-                  faces |= 32;
-               }
-            }
-         }
-      }
-
-      return faces;
+   /** Lets a row take in the open blocks next to what its neighbours and it already hold. */
+   private static boolean grow(int[] free, int[] region, int i) {
+      int y = i / SIZE;
+      int z = i % SIZE;
+      int open = free[i] & FULL_ROW;
+      int spread = region[i];
+      spread |= y > 0 ? region[i - SIZE] : 0;
+      spread |= y < LAST ? region[i + SIZE] : 0;
+      spread |= z > 0 ? region[i - 1] : 0;
+      spread |= z < LAST ? region[i + 1] : 0;
+      spread &= open;
+      int before;
+      do {
+         before = spread;
+         spread = (spread | spread << 1 | spread >>> 1) & open;
+      } while (spread != before);
+      boolean grown = spread != region[i];
+      region[i] = spread;
+      return grown;
    }
 
-   private static long connectAll(int faces) {
+   private static int touchedSides(int[] region) {
+      int sides = 0;
+      for (int i = 0; i < ROWS; i++) {
+         if (region[i] != 0) {
+            sides |= touched(i / SIZE, Dir.DOWN) | touched(i % SIZE, Dir.NORTH);
+            sides |= (region[i] & 1) << Dir.WEST;
+            sides |= (region[i] >>> LAST & 1) << Dir.EAST;
+         }
+      }
+      return sides;
+   }
+
+   private static int touched(int position, int lowSide) {
+      if (position == 0) {
+         return 1 << lowSide;
+      }
+      return position == LAST ? 2 << lowSide : 0;
+   }
+
+   private static long connectAll(int sides) {
       long bits = 0L;
-
-      for (int a = 0; a < 6; a++) {
-         if ((faces & 1 << a) != 0) {
-            for (int b = 0; b < 6; b++) {
-               if ((faces & 1 << b) != 0) {
-                  bits |= 1L << a * 6 + b;
-               }
-            }
+      for (int a = 0; a < SIDES; a++) {
+         if ((sides & 1 << a) != 0) {
+            bits |= (long)sides << a * SIDES;
          }
       }
-
       return bits;
    }
 
    public static boolean connected(long graph, int a, int b) {
-      return (graph >>> a * 6 + b & 1L) != 0L;
+      return (graph >>> a * SIDES + b & 1L) != 0L;
    }
 }
