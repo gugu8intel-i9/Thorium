@@ -19,7 +19,6 @@ public final class NativeGraph {
    private static final ValueLayout INT = ValueLayout.JAVA_INT;
    private static final ValueLayout ADDR = ValueLayout.ADDRESS;
    private static final MethodHandle WALK = NativeLibrary.linkHeap("thorium_graph_walk", FunctionDescriptor.of( INT, ADDR, ADDR, INT, ADDR, INT, INT, ADDR, ADDR, INT, INT, ADDR, INT ));
-   private static final long ALL_VISIBLE = (1L << 36) - 1;
    private static final long NODE_BYTES = 48L;
    private static final long SCRATCH_BYTES = 8L;
    private Arena arena = Arena.ofConfined();
@@ -205,7 +204,7 @@ public final class NativeGraph {
 
    @Nullable
    public static String selfTest() {
-      SectionManager.Standalone sections = new SectionManager.Standalone();
+      SectionMap sections = new SectionMap();
       NativeGraph graph = new NativeGraph();
 
       try {
@@ -223,13 +222,13 @@ public final class NativeGraph {
       }
    }
 
-   private static void addTestSections(SectionManager.Standalone sections, NativeGraph graph) {
+   private static void addTestSections(SectionMap sections, NativeGraph graph) {
       Random random = new Random(7L);
       for (int x = -6; x <= 6; x++) {
          for (int y = -2; y <= 2; y++) {
             for (int z = -6; z <= 6; z++) {
                ThoriumSection s = sections.add(x, y, z);
-               s.visibility = random.nextInt(3) == 0 ? random.nextLong() & ALL_VISIBLE : ALL_VISIBLE;
+               s.visibility = random.nextInt(3) == 0 ? random.nextLong() & ThoriumSection.ALL_VISIBLE : ThoriumSection.ALL_VISIBLE;
                graph.add(s);
             }
          }

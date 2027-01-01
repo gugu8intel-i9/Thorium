@@ -1,12 +1,16 @@
 package dev.thorium.world;
 
 import dev.thorium.mesh.MeshBounds;
+import dev.thorium.mesh.ThoriumMesh;
 import java.nio.ByteBuffer;
 import java.util.List;
+import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 public final class ThoriumSection {
+   /** Every pair of its sides can see each other. */
+   public static final long ALL_VISIBLE = (1L << 36) - 1;
    public final long key;
    public final int x;
    public final int y;
@@ -14,7 +18,6 @@ public final class ThoriumSection {
    public final ThoriumSection[] neighbors = new ThoriumSection[6];
    public int version;
    public int appliedVersion = -1;
-   public int queuedVersion = -1;
    public boolean dirty = true;
    public boolean playerDirty;
    public boolean built;
@@ -24,7 +27,7 @@ public final class ThoriumSection {
    public boolean lodBuilt;
    public boolean lodWanted;
    public long lastBuildMs;
-   public long visibility = 68719476735L;
+   public long visibility = ALL_VISIBLE;
    public List<BlockEntity> blockEntities = List.of();
    public final long[] kindOffset = new long[]{-1L, -1L, -1L, -1L, -1L};
    public final long[] kindUnits = new long[5];
@@ -57,7 +60,7 @@ public final class ThoriumSection {
    public int[][] gridGroupCounts = new int[2][48];
    public byte[] groupBoxes = MeshBounds.FULL_BOXES;
    public float[] allBox = MeshBounds.FULL_UNION;
-   public net.minecraft.client.renderer.texture.SpriteContents[] animated = dev.thorium.mesh.ThoriumMesh.NO_SPRITES;
+   public SpriteContents[] animated = ThoriumMesh.NO_SPRITES;
    /** Solid faces (first word of each), drawn to find what is hidden behind them. */
    public int[] occluders = MeshBounds.NO_FACES;
    public int travelDirs;
@@ -68,6 +71,18 @@ public final class ThoriumSection {
       this.y = y;
       this.z = z;
       this.key = SectionPos.asLong(x, y, z);
+   }
+
+   void take(ThoriumMesh mesh) {
+      this.visibility = mesh.visibility;
+      this.gridGroupCounts = mesh.gridGroupCounts;
+      this.groupBoxes = mesh.groupBoxes;
+      this.allBox = mesh.allBox;
+      this.occluders = mesh.occluders;
+      this.blockEntities = mesh.blockEntities;
+      this.animated = mesh.animated;
+      this.flatTranslucent = mesh.flatTranslucent();
+      this.lodBuilt = mesh.lod;
    }
 
    public boolean hasGeometry() {

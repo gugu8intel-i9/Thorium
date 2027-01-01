@@ -47,9 +47,9 @@ public final class SectionGraph {
       int camX = SectionPos.blockToSectionCoord(camera.x);
       int camY = SectionPos.blockToSectionCoord(camera.y);
       int camZ = SectionPos.blockToSectionCoord(camera.z);
-      ThoriumSection start = manager.sections().get(SectionPos.asLong(camX, camY, camZ));
+      ThoriumSection start = manager.sections().get(camX, camY, camZ);
       if (start == null) {
-         for (ThoriumSection section : manager.sections().values()) {
+         for (ThoriumSection section : manager.sections().all()) {
             if (inRange(section, camX, camZ, renderDistance) && this.inFrustum(section, camera)) {
                this.visible.add(section);
             }

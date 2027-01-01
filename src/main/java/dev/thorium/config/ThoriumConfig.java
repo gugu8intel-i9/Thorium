@@ -47,10 +47,8 @@ public final class ThoriumConfig {
    public int ramCacheMB;
    public int vramBudgetMB;
    public boolean fastRedstone = true;
-   public boolean rustWorldgen = true;
    public boolean latencyControl = true;
    public boolean nativeCore = true;
-   public boolean textureCache = true;
    public boolean soundOptimiser = true;
    public int pingTargetMs = 40;
    public int unfocusedFps = 30;

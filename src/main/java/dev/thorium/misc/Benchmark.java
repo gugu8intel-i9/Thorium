@@ -167,9 +167,9 @@ public final class Benchmark {
             }
 
             SectionManager manager = ThoriumWorld.INSTANCE.manager();
-            if (manager != null && manager.statBuiltTotal > 0) {
+            if (manager != null && manager.stats().built() > 0) {
                AtomicLongArray stages = manager.mesher().stageNanos;
-               int n = manager.statBuiltTotal;
+               long n = manager.stats().built();
                Thorium.LOGGER
                   .info(
                      "[stats] mesh stages us/section: expand {} classify {} visgraph {} gather {} kernel {}",
@@ -281,9 +281,9 @@ public final class Benchmark {
       ThoriumWorld world = ThoriumWorld.INSTANCE;
       TerrainPipeline pipeline = world.pipeline();
       SectionManager manager = world.manager();
-      int built = manager == null ? 0 : manager.statBuiltTotal;
-      double meshMicros = built == 0 ? 0.0 : manager.statMeshNanosTotal / 1000.0 / built;
-      double quadsPerSection = built == 0 ? 0.0 : (double)manager.statQuadsTotal / built;
+      long built = manager == null ? 0 : manager.stats().built();
+      double meshMicros = built == 0 ? 0.0 : manager.stats().nanos() / 1000.0 / built;
+      double quadsPerSection = built == 0 ? 0.0 : (double)manager.stats().quads() / built;
       return String.format(
          Locale.ROOT,
          "%.1f fps | visible sections %d (%d not built yet), draws %d (%d before merging%s), quads %dk %s, face groups skipped %d, water gaps %d | builds pending %d, built %d (%d early), %.0f us/section, %.0f quads/section, greedy %d->%d faces | VRAM %d/%d MB, %d sections moved to RAM (%d MB), %d evictions, %d restores, RAM cache %d MB (%d reused, %d built) | culled entities %d, block entities %d, particles %d",
@@ -299,20 +299,20 @@ public final class Benchmark {
          pipeline == null ? 0L : pipeline.statTranslucentMissing,
          manager == null ? 0 : manager.pendingBuilds(),
          built,
-         manager == null ? 0 : manager.statBuiltEarly,
+         manager == null ? 0 : manager.stats().builtEarly(),
          meshMicros,
          quadsPerSection,
-         manager == null ? 0L : manager.statMergeInput,
-         manager == null ? 0L : manager.statMergeOutput,
+         manager == null ? 0L : manager.stats().mergeInput(),
+         manager == null ? 0L : manager.stats().mergeOutput(),
          world.storage() == null ? 0L : world.storage().usedBytes() / 1048576L,
          world.storage() == null ? 0L : world.storage().budgetBytes() / 1048576L,
          world.storage() == null ? 0 : world.storage().evictedCount(),
          world.storage() == null ? 0L : evictedRamMB(world.storage()),
          world.storage() == null ? 0L : world.storage().evictedTotal,
          world.storage() == null ? 0L : world.storage().restoredTotal,
-         manager == null ? 0L : manager.meshCache.usedBytes() / 1048576L,
-         manager == null ? 0L : manager.meshCache.hits,
-         manager == null ? 0L : manager.meshCache.misses,
+         manager == null ? 0L : manager.meshCache().usedBytes() / 1048576L,
+         manager == null ? 0L : manager.meshCache().hits,
+         manager == null ? 0L : manager.meshCache().misses,
          Culling.statEntitiesCulled,
          Culling.statBlockEntitiesCulled,
          Culling.statParticlesCulled

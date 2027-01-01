@@ -250,12 +250,7 @@ public final class ThoriumWorld {
          return false;
       }
 
-      ThoriumSection section = manager.sections()
-         .get(
-            SectionPos.asLong(
-               SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ())
-            )
-         );
+      ThoriumSection section = manager.sections().get(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ()));
       return section != null && section.built;
    }
 

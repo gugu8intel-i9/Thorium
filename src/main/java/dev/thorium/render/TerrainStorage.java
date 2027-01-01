@@ -6,7 +6,7 @@ import dev.thorium.gpu.Gpu;
 import dev.thorium.mesh.MaterialRegistry;
 import dev.thorium.mesh.SpriteRegistry;
 import dev.thorium.mesh.ThoriumMesh;
-import dev.thorium.world.SectionManager;
+import dev.thorium.world.TranslucentSorter;
 import dev.thorium.world.ThoriumSection;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
@@ -14,6 +14,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.List;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
@@ -213,12 +214,11 @@ public final class TerrainStorage {
       if (section.ramCopy != null && section.slot < 0) {
          int[] order = null;
          if (section.freeQuads[2] > 0) {
-            order = SectionManager.sortTranslucent(
+            order = TranslucentSorter.sort(
                section.translucentCentroids,
                section.freeQuads[2],
-               (float)(camX - section.minBlockX()),
-               (float)(camY - section.minBlockY()),
-               (float)(camZ - section.minBlockZ())
+               section,
+               new Vec3(camX, camY, camZ)
             );
          }
 
