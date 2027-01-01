@@ -10,6 +10,7 @@ import dev.thorium.misc.PartCosts;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.TextureFilteringMethod;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
@@ -87,6 +88,10 @@ final class FrameBlock {
     this.set(index + 2, (int) buffer.length());
   }
 
+  private void set(int index, float value) {
+    this.floats.setAtIndex(ValueLayout.JAVA_FLOAT, index, value);
+  }
+
   void target(DrawTarget target, GpuBufferSlice fog, GpuBufferSlice projection) {
     this.set(COLOR, target.color());
     this.set(DEPTH, target.depth());
@@ -115,24 +120,17 @@ final class FrameBlock {
     this.set(FADE, (float) (fadeSeconds * MILLIS));
   }
 
-  private void set(int index, float value) {
-    this.floats.setAtIndex(ValueLayout.JAVA_FLOAT, index, value);
-  }
-
   void textures(MaterialTable materials, int sampling) {
-    Minecraft minecraft = Minecraft.getInstance();
-    GpuTexture atlas =
-        minecraft
+    this.atlas(
+        Minecraft.getInstance()
             .getTextureManager()
             .getTexture(SpriteAnimation.BLOCK_ATLAS)
             .textureView()
-            .texture();
-    this.set(ATLAS, GlIds.texture(atlas));
-    this.set(ATLAS_WIDTH, atlas.getWidth(0));
-    this.set(ATLAS_HEIGHT, atlas.getHeight(0));
-    this.set(LIGHTMAP, GlIds.texture(minecraft.gameRenderer.lightmap().texture()));
+            .texture());
+    this.set(LIGHTMAP, GlIds.texture(Minecraft.getInstance().gameRenderer.lightmap().texture()));
+    Options options = Minecraft.getInstance().options;
     this.set(MATERIALS, materials.texture());
-    TextureFilteringMethod filtering = minecraft.options.textureFiltering().get();
+    TextureFilteringMethod filtering = options.textureFiltering().get();
     boolean smooth =
         filtering == TextureFilteringMethod.RGSS
             && !PartCosts.skips(PartCosts.Part.SMOOTH_TEXTURES);
@@ -143,8 +141,14 @@ final class FrameBlock {
     boolean anisotropic =
         filtering == TextureFilteringMethod.ANISOTROPIC
             && sampling == TerrainVariant.NORMAL_SAMPLING;
-    this.set(ANISOTROPY, anisotropic ? minecraft.options.maxAnisotropyValue() : 1);
+    this.set(ANISOTROPY, anisotropic ? options.maxAnisotropyValue() : 1);
     this.set(SIMPLE_MIP, sampling == TerrainVariant.SIMPLE_MIP);
+  }
+
+  private void atlas(GpuTexture texture) {
+    this.set(ATLAS, GlIds.texture(texture));
+    this.set(ATLAS_WIDTH, texture.getWidth(0));
+    this.set(ATLAS_HEIGHT, texture.getHeight(0));
   }
 
   /** How to draw; {@code inPieces} hands each kind to the driver bit by bit. */

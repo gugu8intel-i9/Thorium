@@ -39,34 +39,42 @@ public final class DepthPyramid {
       this.zeroToOne = zeroToOne;
     }
 
+    /** All the pictures, biggest first. */
     public float[] data() {
       return this.data;
     }
 
+    /** How wide each one is. */
     public int[] widths() {
       return this.sizes.widths;
     }
 
+    /** How high each one is. */
     public int[] heights() {
       return this.sizes.heights;
     }
 
+    /** Where each one begins in the data. */
     public int[] offsets() {
       return this.sizes.offsets;
     }
 
+    /** Turns places in the world into places in the picture. */
     public float[] matrix() {
       return this.matrix;
     }
 
+    /** Whether depth goes from 0 to 1 instead of from -1 to 1. */
     public boolean zeroToOne() {
       return this.zeroToOne;
     }
 
+    /** How much of the data is in use. */
     public int dataLength() {
       return this.count() == 0 ? 0 : this.data.length;
     }
 
+    /** How many pictures there are. */
     public int count() {
       return this.widths()[0] == 0 ? 0 : this.widths().length;
     }
@@ -153,6 +161,7 @@ public final class DepthPyramid {
         Math.min(data[row0 + x0], data[row0 + x1]), Math.min(data[row1 + x0], data[row1 + x1]));
   }
 
+  /** The pictures as they are now. */
   public Levels levels() {
     return this.levels;
   }

@@ -1,13 +1,14 @@
 package dev.thorium.mesh;
 
+import dev.thorium.render.SpriteAnimation;
 import java.util.List;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
-import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
+/** Everything drawn of one section, ready to hand to the graphics card. */
 public final class ThoriumMesh {
-  public static final int SOLID = 0;
-  public static final int CUTOUT = 1;
+  static final int SOLID = 0;
+  static final int CUTOUT = 1;
   public static final int TRANSLUCENT = 2;
   private static final int[] NO_INTS = new int[0];
 
@@ -24,7 +25,7 @@ public final class ThoriumMesh {
   static final int VERTEX_INTS = 4;
   public static final int FREE_INTS = 16;
   public final int[][] grid = {NO_INTS, NO_INTS};
-  public final int[][] gridDirCounts = new int[2][6];
+  final int[][] gridDirCounts = new int[2][6];
   public final int[][] free = {NO_INTS, NO_INTS, NO_INTS};
   public float[] translucentCentroids = new float[0];
   public final int[][] gridGroupCounts = new int[2][MeshBounds.GROUPS];
@@ -61,14 +62,16 @@ public final class ThoriumMesh {
   public List<BlockEntity> blockEntities = List.of();
 
   /** The animated textures this piece may show. */
-  public SpriteContents[] animated = NO_SPRITES;
+  public SpriteAnimation.Seen[] animated = NO_SPRITES;
 
-  public static final SpriteContents[] NO_SPRITES = new SpriteContents[0];
+  public static final SpriteAnimation.Seen[] NO_SPRITES = {};
 
+  /** How many whole-block faces a layer has. */
   public int gridQuads(int layer) {
     return this.grid[layer].length / 4;
   }
 
+  /** How many other faces a layer has. */
   public int freeQuads(int layer) {
     return this.free[layer].length / 16;
   }

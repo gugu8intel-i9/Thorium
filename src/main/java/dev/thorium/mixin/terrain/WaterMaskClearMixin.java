@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * (LevelRendererMixin), not every frame.
  */
 @Mixin(RenderTargetDescriptor.class)
-public class WaterMaskClearMixin {
+class WaterMaskClearMixin {
   @Shadow @Final private RenderTargetDescriptor.@Nullable TextureProperties color;
   @Shadow @Final private RenderTargetDescriptor.@Nullable TextureProperties depth;
 
@@ -23,7 +23,7 @@ public class WaterMaskClearMixin {
       method = "prepare(Lcom/mojang/blaze3d/pipeline/RenderTarget;)V",
       at = @At("HEAD"),
       cancellable = true)
-  private void thoriumSkipWaterMask(CallbackInfo ci) {
+  void thoriumSkipWaterMask(CallbackInfo ci) {
     if (this.depth == null
         && this.color != null
         && this.color.format() == GpuFormat.R32_FLOAT

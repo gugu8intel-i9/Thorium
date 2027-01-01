@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Style;
  */
 public final class Lettering {
   /** Anything after this in a text is drawn fainter: "60" + UNIT + "FPS". */
-  public static final char UNIT = '\t';
+  static final char UNIT = '\t';
 
   private static final int[] SHARPNESS = {1, 2, 3, 4, 5, 6, 8};
   private static final Style[] STYLES = new Style[SHARPNESS.length];
@@ -42,6 +42,7 @@ public final class Lettering {
     return STYLES[i];
   }
 
+  /** Text in Thorium's own typeface. */
   public static Component of(String text) {
     return of(text, 1.0F);
   }
@@ -57,10 +58,12 @@ public final class Lettering {
         Component.literal(text.substring(unit + 1)).setStyle(style.withColor(FAINT)));
   }
 
+  /** How wide text comes out. */
   public static int width(String text) {
     return font().width(of(text));
   }
 
+  /** Draws a line of text from its top left corner. */
   public static void draw(GuiGraphicsExtractor g, int x, int y, Line line) {
     g.text(font(), of(line.text, g.pose().m00()), x, y, line.colour, line.shadow);
   }

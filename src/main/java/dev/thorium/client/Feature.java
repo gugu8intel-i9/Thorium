@@ -9,6 +9,7 @@ import java.util.List;
 
 /** Something the player can switch on in the Thorium menu. */
 public class Feature {
+  /** The tabs of the menu. */
   public enum Category {
     HUD("HUD"),
     GAME("Game"),
@@ -33,6 +34,7 @@ public class Feature {
   private final List<Setting> settings;
   private boolean on;
 
+  /** A feature with its settings, in the order the menu shows them. */
   public Feature(Category category, About text, boolean initial, Setting... settings) {
     this.category = category;
     this.id = text.id;
@@ -43,19 +45,23 @@ public class Feature {
     this.settings = new ArrayList<>(List.of(settings));
   }
 
+  /** For settings a kind of feature always has. */
   protected final <T extends Setting> T add(T setting) {
     this.settings.add(setting);
     return setting;
   }
 
+  /** Its settings, in the order the menu shows them. */
   public final List<Setting> settings() {
     return Collections.unmodifiableList(this.settings);
   }
 
+  /** Whether it is switched on. */
   public final boolean on() {
     return this.on;
   }
 
+  /** Switches it on or off. */
   public final void set(boolean on) {
     if (this.on != on) {
       this.on = on;
@@ -63,11 +69,13 @@ public class Feature {
     }
   }
 
+  /** Puts it and its settings back to how they were at first. */
   public void reset() {
     this.on = this.initial;
     this.settings.forEach(Setting::reset);
   }
 
+  /** Everything about it, for the profile's file. */
   public JsonObject save() {
     JsonObject json = new JsonObject();
     json.addProperty("on", this.on);
@@ -77,6 +85,7 @@ public class Feature {
     return json;
   }
 
+  /** Takes it all from the file; bad values are left at their defaults. */
   public void load(JsonObject json) {
     if (json.get("on") instanceof JsonPrimitive saved && saved.isBoolean()) {
       this.on = saved.getAsBoolean();
@@ -88,7 +97,8 @@ public class Feature {
         } catch (UnsupportedOperationException
             | IllegalStateException
             | IllegalArgumentException e) {
-          Thorium.LOGGER.warn("Ignoring a bad value for {} / {}", this.name, setting.name(), e);
+          String bad = setting.name();
+          Thorium.LOGGER.warn("Ignoring a bad value for {} / {}", this.name, bad, e);
           setting.reset();
         }
       }

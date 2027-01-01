@@ -10,14 +10,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Keeps glass inside the same area as the rest of the interface, such as a scrolling list. */
 @Mixin(targets = "net.minecraft.client.gui.GuiGraphicsExtractor$ScissorStack")
-public abstract class ScissorMixin {
+abstract class ScissorMixin {
   @Shadow
   public abstract ScreenRectangle peek();
 
   @Inject(
       method = {"push", "pop"},
       at = @At("RETURN"))
-  private void thoriumClip(CallbackInfo unusedCi) {
+  void thoriumClip(CallbackInfo unusedCi) {
     Glass.clip(this.peek());
   }
 }

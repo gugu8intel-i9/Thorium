@@ -101,12 +101,12 @@ public final class MeshParity {
   private void fillQuad(int[] quads, int at) {
     int dir = this.random.nextInt(SIDES);
     boolean full = !this.oneIn(3);
-    boolean aligned = !this.oneIn(5);
+    final boolean aligned = !this.oneIn(5);
     float plane = this.oneIn(3) ? this.random.nextFloat() : 0.5F;
     if (full) {
       plane = dir % 2;
     }
-    int styles = this.random.nextInt(8) * MeshInput.SMOOTH;
+    final int styles = this.random.nextInt(8) * MeshInput.SMOOTH;
     quads[at] = this.oneIn(3) ? MeshInput.NO_CULL : dir;
     quads[at + MeshInput.QUAD_DIR] = dir;
     quads[at + MeshInput.QUAD_LAYER] = this.random.nextInt(3);

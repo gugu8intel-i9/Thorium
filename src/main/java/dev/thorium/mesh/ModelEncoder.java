@@ -1,5 +1,6 @@
 package dev.thorium.mesh;
 
+import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
@@ -29,8 +30,7 @@ final class ModelEncoder {
   private static final int ALL_CORNERS = 0b1111;
   private final SpriteRegistry sprites;
   private final boolean ambientOcclusion;
-  private final Reference2IntOpenHashMap<TextureAtlasSprite> spriteIds =
-      new Reference2IntOpenHashMap<>();
+  private final Reference2IntMap<TextureAtlasSprite> spriteIds = new Reference2IntOpenHashMap<>();
   private final Map<BlockStateModelPart, Variant> single = new Reference2ObjectOpenHashMap<>();
   private final Map<BlockStateModelPart, Variant> singleEmissive =
       new Reference2ObjectOpenHashMap<>();
@@ -149,7 +149,7 @@ final class ModelEncoder {
     int dir = quad.direction().get3DDataValue();
     boolean tinted = material.isTinted() && material.tintIndex() >= 0;
     IntBuilder out = variant.quads;
-    int end = out.size + MeshInput.QUAD_INTS;
+    final int end = out.size + MeshInput.QUAD_INTS;
     out.add(cull);
     out.add(dir);
     out.add(ThoriumMesh.layer(material.layer()));
@@ -232,8 +232,8 @@ final class ModelEncoder {
     float t = QuadFormat.canonicalT(dir, at.x(), at.y(), at.z());
     int found = 0;
     for (int i = 0; i < TRANSFORMS; i++) {
-      if (!(Math.abs(QuadFormat.transformU(i, s, t) - u) > UV_EPS)
-          && !(Math.abs(QuadFormat.transformV(i, s, t) - v) > UV_EPS)) {
+      if (Math.abs(QuadFormat.transformU(i, s, t) - u) <= UV_EPS
+          && Math.abs(QuadFormat.transformV(i, s, t) - v) <= UV_EPS) {
         found |= 1 << i;
       }
     }

@@ -3,6 +3,7 @@ package dev.thorium.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
+import com.google.gson.annotations.SerializedName;
 import com.sun.management.OperatingSystemMXBean;
 import dev.thorium.Thorium;
 import java.io.IOException;
@@ -13,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
 
+/** The settings, kept in {@code config/thorium.json}. */
 public final class ThoriumConfig {
   private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
   private static final Path PATH =
@@ -53,7 +55,7 @@ public final class ThoriumConfig {
   public boolean animateVisibleOnly = true;
 
   public int entityLodPixels = 2;
-  public int configVersion;
+  int configVersion;
   static final int CURRENT_VERSION = 10;
   public boolean fastTextureFiltering = true;
 
@@ -66,8 +68,12 @@ public final class ThoriumConfig {
   /** Which set of checks the last tuning ran; an older one is repeated once. */
   public int tunedChecks;
 
-  public int ramCacheMB;
-  public int vramBudgetMB;
+  @SerializedName("ramCacheMB")
+  int ramCacheMegabytes;
+
+  @SerializedName("vramBudgetMB")
+  public int vramBudgetMegabytes;
+
   public boolean fastRedstone = true;
   public boolean latencyControl = true;
   public boolean nativeCore = true;
@@ -77,9 +83,10 @@ public final class ThoriumConfig {
   public String terrainVariant = "";
   public String tunedRenderer = "";
   public boolean autoTune = true;
-  public boolean noErrorContext = true;
+  boolean noErrorContext = true;
   private static boolean loaded;
 
+  /** The settings in use, read from disk the first time. */
   public static ThoriumConfig get() {
     if (!loaded) {
       load();
@@ -88,6 +95,7 @@ public final class ThoriumConfig {
     return instance;
   }
 
+  /** Reads the file again; what can't be read falls back to defaults. */
   public static synchronized void load() {
     loaded = true;
     if (Files.exists(PATH)) {
@@ -105,6 +113,7 @@ public final class ThoriumConfig {
     save();
   }
 
+  /** Writes the settings to disk. */
   public static void save() {
     try {
       Files.createDirectories(PATH.getParent());
@@ -117,9 +126,10 @@ public final class ThoriumConfig {
     }
   }
 
+  /** How much memory finished meshes may take; an eighth of it all unless chosen. */
   public long ramCacheBytes() {
-    if (this.ramCacheMB != 0) {
-      return Math.max(0, this.ramCacheMB) * 1024L * 1024L;
+    if (this.ramCacheMegabytes != 0) {
+      return Math.max(0, this.ramCacheMegabytes) * 1024L * 1024L;
     }
 
     long total = 8589934592L;
@@ -131,8 +141,8 @@ public final class ThoriumConfig {
   }
 
   void migrate() {
-    if (this.configVersion < 5 && this.ramCacheMB == 1024) {
-      this.ramCacheMB = 0;
+    if (this.configVersion < 5 && this.ramCacheMegabytes == 1024) {
+      this.ramCacheMegabytes = 0;
     }
 
     // 6.1: merged faces on the macOS path change what the tune should pick.

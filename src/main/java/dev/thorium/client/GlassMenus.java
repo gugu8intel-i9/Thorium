@@ -19,13 +19,14 @@ public final class GlassMenus {
 
   private GlassMenus() {}
 
+  /** Messages in the corner are about to be drawn, or done. */
   public static void drawingToasts(boolean now) {
     toasts = now;
   }
 
   /** Draws glass in place of this picture; false when it isn't one that turns to glass. */
   public static boolean sprite(GuiGraphicsExtractor g, Identifier id, Box box, int colour) {
-    if (!Features.GLASS_MENUS.on() || !id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)) {
+    if (!Features.GLASS_MENUS.on() || !Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace())) {
       return false;
     }
     Consumer<GlassLooks.Spot> look = GlassLooks.of(id.getPath());

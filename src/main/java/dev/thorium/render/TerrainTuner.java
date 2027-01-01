@@ -47,14 +47,17 @@ public final class TerrainTuner {
 
   private TerrainTuner() {}
 
+  /** Whether it is measuring. */
   public boolean running() {
     return this.search != null;
   }
 
+  /** What the last tuning measured, line by line. */
   public List<String> lastTable() {
     return this.lastTable;
   }
 
+  /** Uses what an earlier tuning found, if it was for this graphics card. */
   public void applySaved(TerrainPipeline pipeline) {
     ThoriumConfig config = ThoriumConfig.get();
     if (!config.terrainVariant.isBlank() && renderer().equals(config.tunedRenderer)) {
@@ -81,12 +84,12 @@ public final class TerrainTuner {
     return true;
   }
 
+  /** Called after every frame. */
   public void onFrame(long now) {
-    long interval = this.lastFrame == 0L ? 0L : now - this.lastFrame;
+    final long interval = this.lastFrame == 0L ? 0L : now - this.lastFrame;
     this.lastFrame = now;
-    Minecraft minecraft = Minecraft.getInstance();
     TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
-    if (minecraft.level == null || pipeline == null) {
+    if (Minecraft.getInstance().level == null || pipeline == null) {
       this.leave();
       return;
     }
@@ -95,7 +98,7 @@ public final class TerrainTuner {
     }
     if (this.search == null) {
       this.maybeAutoStart(now, pipeline);
-    } else if (minecraft.isPaused() || !minecraft.isWindowActive()) {
+    } else if (Minecraft.getInstance().isPaused() || !Minecraft.getInstance().isWindowActive()) {
       this.nextPhase(now);
     } else if (this.rebuilding) {
       this.awaitRebuild(now);
@@ -161,7 +164,8 @@ public final class TerrainTuner {
       sample = Math.max(GpuTimes.terrainMs(), processor);
     }
     if (this.sampleCount < MOST_SAMPLES) {
-      this.samples[this.sampleCount++] = sample;
+      this.samples[this.sampleCount] = sample;
+      this.sampleCount++;
     }
     if (now - this.phaseStart >= (this.shortPhases() ? MEASURE_PAIR : MEASURE)) {
       this.nextPhase(now);
@@ -212,14 +216,13 @@ public final class TerrainTuner {
 
   private void apply(TerrainPipeline pipeline, TerrainVariant variant) {
     if (pipeline.setVariant(variant)) {
-      Minecraft minecraft = Minecraft.getInstance();
-      ThoriumWorld.INSTANCE.reset(minecraft.level, minecraft.options);
+      ThoriumWorld.INSTANCE.reset(Minecraft.getInstance().level, Minecraft.getInstance().options);
       this.rebuilding = true;
     }
   }
 
   private void finish(TerrainPipeline pipeline) {
-    TerrainVariant best = this.search.best();
+    final TerrainVariant best = this.search.best();
     this.lastTable = this.search.table();
     this.lastTable.forEach(this::say);
     if (this.occlusion != null) {

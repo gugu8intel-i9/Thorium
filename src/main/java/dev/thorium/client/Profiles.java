@@ -50,14 +50,17 @@ public final class Profiles {
     return read;
   }
 
+  /** The profile in use. */
   public static String current() {
     return shared.profile;
   }
 
+  /** The colour of whatever is switched on. */
   public static int accent() {
     return shared.accent;
   }
 
+  /** Whether the menu is light instead of dark. */
   public static boolean light() {
     return shared.light;
   }
@@ -71,6 +74,7 @@ public final class Profiles {
     shared.blur = blur;
   }
 
+  /** Changes the menu's colours. */
   public static void setTheme(int accent, boolean light) {
     shared.accent = accent;
     shared.light = light;
@@ -86,6 +90,7 @@ public final class Profiles {
     return true;
   }
 
+  /** Every profile there is. */
   public static List<String> names() {
     try (Stream<Path> files = Files.list(PROFILES)) {
       return files
@@ -138,6 +143,7 @@ public final class Profiles {
     }
   }
 
+  /** Writes the profile in use to disk. */
   public static void save() {
     JsonObject json = new JsonObject();
     for (Feature feature : ThoriumClient.features()) {
@@ -152,6 +158,7 @@ public final class Profiles {
     }
   }
 
+  /** Changes to another profile, or starts a new one. */
   public static void use(String name) {
     save();
     shared.profile = name;

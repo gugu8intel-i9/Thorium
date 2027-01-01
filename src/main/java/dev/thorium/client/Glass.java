@@ -47,7 +47,7 @@ public final class Glass {
   @Nullable private static ScreenRectangle clip;
 
   /** The corners and colour of a pane that fades. */
-  public record Tint(int radius, int colour) {}
+  record Tint(int radius, int colour) {}
 
   /** How a shape looks: one of the kinds above, how round its corners are, and its colour. */
   private record Look(int kind, int radius, int colour) {
@@ -92,23 +92,23 @@ public final class Glass {
 
   /** A pane of glass; the tint's opacity says how much of the world it hides. */
   public static void pane(GuiGraphicsExtractor g, Box box, int radius, int tint) {
-    pane(g, box, new Look(GLASS, radius, tint));
+    glass(g, box, new Look(GLASS, radius, tint));
   }
 
   /** A pane that is fading: 1 shows all of it, 0 nothing. */
-  public static void fadingPane(GuiGraphicsExtractor g, Box box, Tint tint, float shown) {
+  static void fadingPane(GuiGraphicsExtractor g, Box box, Tint tint, float shown) {
     int hidden = Math.round(MOST_HIDDEN * (1.0F - Math.clamp(shown, 0.0F, 1.0F)));
     if (hidden < MOST_HIDDEN) {
-      pane(g, box, new Look(GLASS | hidden << KIND_BITS, tint.radius, tint.colour));
+      glass(g, box, new Look(GLASS | hidden << KIND_BITS, tint.radius, tint.colour));
     }
   }
 
   /** Glass with a stronger blur, for something as big as the menu. */
   public static void thickPane(GuiGraphicsExtractor g, Box box, int radius, int tint) {
-    pane(g, box, new Look(THICK_GLASS, radius, tint));
+    glass(g, box, new Look(THICK_GLASS, radius, tint));
   }
 
-  private static void pane(GuiGraphicsExtractor g, Box box, Look look) {
+  private static void glass(GuiGraphicsExtractor g, Box box, Look look) {
     if (!Profiles.blur()) {
       add(g, box, look.withoutBlur());
       return;
@@ -124,6 +124,7 @@ public final class Glass {
     add(g, box, new Look(CARD, radius, colour));
   }
 
+  /** A plain shape of one colour. */
   public static void flat(GuiGraphicsExtractor g, Box box, int radius, int colour) {
     add(g, box, new Look(FLAT, radius, colour));
   }

@@ -1,15 +1,15 @@
 package dev.thorium.mesh;
 
-public final class VoxelLighting {
+final class VoxelLighting {
   static final float[] AO_BRIGHTNESS = new float[] {0.45F, 0.6F, 0.8F, 1.0F};
 
   private VoxelLighting() {}
 
-  public static int aoLevel(boolean side1, boolean side2, boolean corner) {
+  static int aoLevel(boolean side1, boolean side2, boolean corner) {
     return side1 && side2 ? 0 : 3 - ((side1 ? 1 : 0) + (side2 ? 1 : 0) + (corner ? 1 : 0));
   }
 
-  public static boolean flipDiagonal(int ao0, int ao1, int ao2, int ao3) {
+  static boolean flipDiagonal(int ao0, int ao1, int ao2, int ao3) {
     return ao0 + ao2 < ao1 + ao3;
   }
 
@@ -34,11 +34,11 @@ public final class VoxelLighting {
     return Math.min(blockScaled, 240) | Math.min(skyScaled, 240) << 8;
   }
 
-  public static int flatLight(int cell) {
+  static int flatLight(int cell) {
     return (cell & 15) * 16 | ((cell >> 4 & 15) * 16) << 8;
   }
 
-  public static int withEmission(int scaledLight, int emission) {
+  static int withEmission(int scaledLight, int emission) {
     if (emission <= 0) {
       return scaledLight;
     }
@@ -48,7 +48,7 @@ public final class VoxelLighting {
     return Math.min(block, 240) | sky << 8;
   }
 
-  public static int shadeColor(int argb, float factor) {
+  static int shadeColor(int argb, float factor) {
     int a = argb >>> 24;
     int r = Math.min(255, Math.round((argb >> 16 & 0xFF) * factor));
     int g = Math.min(255, Math.round((argb >> 8 & 0xFF) * factor));

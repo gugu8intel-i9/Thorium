@@ -26,7 +26,7 @@ record ScreenBox(int x0, int y0, int x1, int y1, float nearest) {
   }
 
   private static final class Bounds {
-    private final float[] m;
+    private final float[] transform;
     private final boolean zeroToOne;
     private float minX = Float.POSITIVE_INFINITY;
     private float minY = Float.POSITIVE_INFINITY;
@@ -35,12 +35,15 @@ record ScreenBox(int x0, int y0, int x1, int y1, float nearest) {
     private float nearest = Float.NEGATIVE_INFINITY;
 
     Bounds(float[] matrix, boolean zeroToOne) {
-      this.m = matrix;
+      this.transform = matrix;
       this.zeroToOne = zeroToOne;
     }
 
     private float row(int row, float x, float y, float z) {
-      return this.m[row] * x + this.m[4 + row] * y + this.m[8 + row] * z + this.m[12 + row];
+      return this.transform[row] * x
+          + this.transform[4 + row] * y
+          + this.transform[8 + row] * z
+          + this.transform[12 + row];
     }
 
     boolean add(float x, float y, float z) {
@@ -50,11 +53,11 @@ record ScreenBox(int x0, int y0, int x1, int y1, float nearest) {
       }
       float screenX = this.row(0, x, y, z) / w;
       float screenY = this.row(1, x, y, z) / w;
-      float depth = this.row(2, x, y, z) / w;
       this.minX = Math.min(this.minX, screenX);
       this.maxX = Math.max(this.maxX, screenX);
       this.minY = Math.min(this.minY, screenY);
       this.maxY = Math.max(this.maxY, screenY);
+      float depth = this.row(2, x, y, z) / w;
       this.nearest = Math.max(this.nearest, this.zeroToOne ? depth : half(depth));
       return true;
     }

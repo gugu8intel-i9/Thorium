@@ -18,6 +18,7 @@ public final class ChatExtras {
   @Nullable private static Component lastShown;
   private static int repeats;
 
+  /** The message to show, and whether it takes the place of the one before. */
   public record Result(Component message, boolean replacesLast) {}
 
   private ChatExtras() {}

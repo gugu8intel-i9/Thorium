@@ -31,7 +31,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({LevelRenderer.class})
-public abstract class LevelRendererMixin {
+abstract class LevelRendererMixin {
   @Shadow @Final private LevelRenderState levelRenderState;
   @Shadow @Final private OptionsRenderState optionsRenderState;
 
@@ -43,7 +43,7 @@ public abstract class LevelRendererMixin {
   @Inject(
       method = {"render"},
       at = {@At("HEAD")})
-  private void thoriumBeginFrame(
+  void thoriumBeginFrame(
       CallbackInfo unusedCi, @Local(argsOnly = true) CameraRenderState cameraState) {
     HiZ.INSTANCE.beginFrame(cameraState);
     if (!ThoriumWorld.INSTANCE.isActive()) {
@@ -65,13 +65,13 @@ public abstract class LevelRendererMixin {
   @Inject(
       method = {"render"},
       at = {@At("RETURN")})
-  private void thoriumEndFrame(CallbackInfo unusedCi) {
+  void thoriumEndFrame(CallbackInfo unusedCi) {
     ThoriumWorld.INSTANCE.endFrame();
   }
 
   /** The clear that WaterMaskClearMixin leaves out, for the frames that need it. */
   @Inject(method = "executeWaterMask", at = @At("HEAD"), require = 1)
-  private void thoriumClearWaterMask(CallbackInfo unusedCi) {
+  void thoriumClearWaterMask(CallbackInfo unusedCi) {
     RenderSystem.getDevice()
         .createCommandEncoder()
         .clearColorTexture(this.targets.waterMask.get().getColorTexture(), new Vector4f(-1.0F));
@@ -81,7 +81,7 @@ public abstract class LevelRendererMixin {
       method = {"invalidateCompiledGeometry"},
       at = {@At("HEAD")},
       cancellable = true)
-  private void thoriumReset(
+  void thoriumReset(
       CallbackInfo ci,
       @Local(argsOnly = true) ClientLevel level,
       @Local(argsOnly = true) Options options) {
@@ -95,7 +95,7 @@ public abstract class LevelRendererMixin {
   @Inject(
       method = {"resetLevelRenderData"},
       at = {@At("HEAD")})
-  private void thoriumCloseLevel(CallbackInfo unusedCi) {
+  void thoriumCloseLevel(CallbackInfo unusedCi) {
     HiZ.INSTANCE.reset();
     if (ThoriumWorld.INSTANCE.isActive()) {
       ThoriumWorld.INSTANCE.closeLevel();
@@ -106,7 +106,7 @@ public abstract class LevelRendererMixin {
       method = {"repositionCamera"},
       at = {@At("HEAD")},
       cancellable = true)
-  private void thoriumNoViewArea(CallbackInfo ci) {
+  void thoriumNoViewArea(CallbackInfo ci) {
     if (ThoriumWorld.INSTANCE.isActive()) {
       ci.cancel();
     }
@@ -116,7 +116,7 @@ public abstract class LevelRendererMixin {
       method = {"compileSections"},
       at = {@At("HEAD")},
       cancellable = true)
-  private void thoriumNoVanillaCompile(CallbackInfo ci) {
+  void thoriumNoVanillaCompile(CallbackInfo ci) {
     if (ThoriumWorld.INSTANCE.isActive()) {
       ci.cancel();
     }
@@ -126,7 +126,7 @@ public abstract class LevelRendererMixin {
       method = {"prepareChunkRenders", "prepareChunkRendersIndirect"},
       at = {@At("HEAD")},
       cancellable = true)
-  private void thoriumNoVanillaDraws(CallbackInfoReturnable<ChunkSectionsToRender> cir) {
+  void thoriumNoVanillaDraws(CallbackInfoReturnable<ChunkSectionsToRender> cir) {
     if (ThoriumWorld.INSTANCE.isActive()) {
       Map<ChunkSectionLayer, List<ChunkSectionsToRender.DrawSeparateDrawGroup>> empty =
           new EnumMap<>(ChunkSectionLayer.class);
@@ -145,8 +145,7 @@ public abstract class LevelRendererMixin {
       method = {"isSectionCompiledAndVisible"},
       at = {@At("HEAD")},
       cancellable = true)
-  private void thoriumSectionReady(
-      BlockPos pos, long unusedGameTime, CallbackInfoReturnable<Boolean> cir) {
+  void thoriumSectionReady(BlockPos pos, long unusedGameTime, CallbackInfoReturnable<Boolean> cir) {
     if (ThoriumWorld.INSTANCE.isActive()) {
       cir.setReturnValue(ThoriumWorld.INSTANCE.isSectionReady(pos));
     }
@@ -156,7 +155,7 @@ public abstract class LevelRendererMixin {
       method = {"hasRenderedAllSections"},
       at = {@At("HEAD")},
       cancellable = true)
-  private void thoriumAllBuilt(CallbackInfoReturnable<Boolean> cir) {
+  void thoriumAllBuilt(CallbackInfoReturnable<Boolean> cir) {
     if (ThoriumWorld.INSTANCE.isActive()) {
       cir.setReturnValue(ThoriumWorld.INSTANCE.allBuilt());
     }

@@ -11,11 +11,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({Minecraft.class})
-public abstract class MinecraftProfilerMixin {
+abstract class MinecraftProfilerMixin {
   @Inject(
       method = {"runTick"},
       at = {@At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;tick()V")})
-  private void thoriumTickStart(CallbackInfo unusedCi) {
+  void thoriumTickStart(CallbackInfo unusedCi) {
     FrameProfiler.begin(FrameProfiler.Phase.TICK);
   }
 
@@ -27,7 +27,7 @@ public abstract class MinecraftProfilerMixin {
             target = "Lnet/minecraft/client/Minecraft;tick()V",
             shift = Shift.AFTER)
       })
-  private void thoriumTickEnd(CallbackInfo unusedCi) {
+  void thoriumTickEnd(CallbackInfo unusedCi) {
     FrameProfiler.end(FrameProfiler.Phase.TICK);
   }
 
@@ -37,9 +37,10 @@ public abstract class MinecraftProfilerMixin {
         @At(
             value = "INVOKE",
             target =
-                "Lnet/minecraft/client/renderer/GameRenderer;extract(Lnet/minecraft/client/DeltaTracker;Z)V")
+                "Lnet/minecraft/client/renderer/GameRenderer;extract(Lnet/minecraft/"
+                    + "client/DeltaTracker;Z)V")
       })
-  private void thoriumExtractStart(CallbackInfo unusedCi) {
+  void thoriumExtractStart(CallbackInfo unusedCi) {
     FrameProfiler.begin(FrameProfiler.Phase.PREPARE);
   }
 
@@ -49,10 +50,11 @@ public abstract class MinecraftProfilerMixin {
         @At(
             value = "INVOKE",
             target =
-                "Lnet/minecraft/client/renderer/GameRenderer;extract(Lnet/minecraft/client/DeltaTracker;Z)V",
+                "Lnet/minecraft/client/renderer/GameRenderer;extract(Lnet/minecraft/"
+                    + "client/DeltaTracker;Z)V",
             shift = Shift.AFTER)
       })
-  private void thoriumExtractEnd(CallbackInfo unusedCi) {
+  void thoriumExtractEnd(CallbackInfo unusedCi) {
     FrameProfiler.end(FrameProfiler.Phase.PREPARE);
   }
 
@@ -61,7 +63,7 @@ public abstract class MinecraftProfilerMixin {
       at = {
         @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render()V")
       })
-  private void thoriumRenderStart(CallbackInfo unusedCi) {
+  void thoriumRenderStart(CallbackInfo unusedCi) {
     FrameProfiler.begin(FrameProfiler.Phase.RENDER);
   }
 
@@ -73,7 +75,7 @@ public abstract class MinecraftProfilerMixin {
             target = "Lnet/minecraft/client/renderer/GameRenderer;render()V",
             shift = Shift.AFTER)
       })
-  private void thoriumRenderEnd(CallbackInfo unusedCi) {
+  void thoriumRenderEnd(CallbackInfo unusedCi) {
     FrameProfiler.end(FrameProfiler.Phase.RENDER);
     FrameProfiler.begin(FrameProfiler.Phase.PRESENT);
   }
@@ -86,7 +88,7 @@ public abstract class MinecraftProfilerMixin {
             target = "Lcom/mojang/renderpearl/api/device/GpuSurface;present()V",
             shift = Shift.AFTER)
       })
-  private void thoriumPresentEnd(CallbackInfo unusedCi) {
+  void thoriumPresentEnd(CallbackInfo unusedCi) {
     FrameProfiler.end(FrameProfiler.Phase.PRESENT);
     long now = System.nanoTime();
     FrameProfiler.endFrame(now);

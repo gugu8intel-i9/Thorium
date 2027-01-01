@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(SpriteContents.AnimationState.class)
-public abstract class AnimationStateMixin implements SpriteAnimation.Owned {
+abstract class AnimationStateMixin implements SpriteAnimation.Owned {
   @Shadow private boolean isDirty;
   @Unique private SpriteContents thoriumSprite;
 
@@ -30,7 +30,7 @@ public abstract class AnimationStateMixin implements SpriteAnimation.Owned {
   public abstract boolean needsToDraw();
 
   @Inject(method = "tick", at = @At("RETURN"))
-  private void thoriumPace(CallbackInfo unusedCi) {
+  void thoriumPace(CallbackInfo unusedCi) {
     this.thoriumHold = false;
     if (!SpriteAnimation.active() || this.thoriumSprite == null) {
       return;
@@ -50,7 +50,7 @@ public abstract class AnimationStateMixin implements SpriteAnimation.Owned {
   }
 
   @Inject(method = "needsToDraw", at = @At("HEAD"), cancellable = true)
-  private void thoriumHold(CallbackInfoReturnable<Boolean> cir) {
+  void thoriumHold(CallbackInfoReturnable<Boolean> cir) {
     if (this.thoriumHold) {
       cir.setReturnValue(false);
     }

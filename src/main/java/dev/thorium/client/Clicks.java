@@ -12,10 +12,13 @@ public final class Clicks {
 
   private Clicks() {}
 
+  /** The button went down. */
   public void press() {
-    this.times[this.next++ & this.times.length - 1] = Util.getMillis();
+    this.times[this.next] = Util.getMillis();
+    this.next = (this.next + 1) % this.times.length;
   }
 
+  /** How often it did in the last second. */
   public int perSecond() {
     long since = Util.getMillis() - WINDOW_MS;
     int count = 0;

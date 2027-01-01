@@ -61,7 +61,8 @@ final class DrawCommands {
     if (this.rangeCount == this.ranges.length) {
       this.ranges = Arrays.copyOf(this.ranges, this.ranges.length * 2);
     }
-    this.ranges[this.rangeCount++] = from << Integer.SIZE | to;
+    this.ranges[this.rangeCount] = from << Integer.SIZE | to;
+    this.rangeCount++;
   }
 
   /** Draws a run of the index buffer, at once and in the order added. */
@@ -82,7 +83,8 @@ final class DrawCommands {
     if (this.segmentCount == this.segmentEnds.length) {
       this.segmentEnds = Arrays.copyOf(this.segmentEnds, this.segmentCount * 2);
     }
-    this.segmentEnds[this.segmentCount++] = this.size();
+    this.segmentEnds[this.segmentCount] = this.size();
+    this.segmentCount++;
     this.segments[this.kind]++;
   }
 
@@ -115,7 +117,8 @@ final class DrawCommands {
         long last = ranges[joined - 1];
         ranges[joined - 1] = (last & ~LOW) | Math.max(last & LOW, to);
       } else {
-        ranges[joined++] = ranges[i];
+        ranges[joined] = ranges[i];
+        joined++;
       }
     }
     return joined;

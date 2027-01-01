@@ -18,9 +18,9 @@ record View(Vec3 camera, int x, int y, int z, int distance) {
   }
 
   int distanceSqr(ThoriumSection section) {
-    int dx = section.x - this.x;
-    int dy = section.y - this.y;
-    int dz = section.z - this.z;
+    int dx = section.chunkX - this.x;
+    int dy = section.sectionY - this.y;
+    int dz = section.chunkZ - this.z;
     return dx * dx + dy * dy + dz * dz;
   }
 
@@ -29,8 +29,8 @@ record View(Vec3 camera, int x, int y, int z, int distance) {
    * built.
    */
   boolean inRange(ThoriumSection section) {
-    return Math.abs(section.x - this.x) <= this.distance + 1
-        && Math.abs(section.z - this.z) <= this.distance + 1;
+    return Math.abs(section.chunkX - this.x) <= this.distance + 1
+        && Math.abs(section.chunkZ - this.z) <= this.distance + 1;
   }
 
   /** Whether any of it is near enough to show through the fog at the edge of the view. */

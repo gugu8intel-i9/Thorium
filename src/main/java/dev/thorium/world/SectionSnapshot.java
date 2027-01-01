@@ -50,7 +50,7 @@ public final class SectionSnapshot implements BlockAndTintGetter {
     this.tints = new BiomeTints(level, this.originX() - 1, this.originY() - 1, this.originZ() - 1);
   }
 
-  public static SectionSnapshot capture(
+  static SectionSnapshot capture(
       ClientLevel level, SectionPos pos, ConcurrentMap<SectionPos, SectionSource> cache) {
     SectionSource[] sources = new SectionSource[SIDE * SIDE * SIDE];
     for (int i = 0; i < sources.length; i++) {
@@ -107,14 +107,17 @@ public final class SectionSnapshot implements BlockAndTintGetter {
     this.light[index] = (byte) source.light(x, fromY, fromZ);
   }
 
+  /** The lowest x it covers. */
   public int originX() {
     return this.pos.minBlockX();
   }
 
+  /** The lowest y it covers. */
   public int originY() {
     return this.pos.minBlockY();
   }
 
+  /** The lowest z it covers. */
   public int originZ() {
     return this.pos.minBlockZ();
   }

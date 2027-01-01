@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /** Glass in place of the hotbar's own pictures; the items on top stay Minecraft's. */
 @Mixin(Hud.class)
-public class HotbarGlassMixin {
+class HotbarGlassMixin {
   private static final int RADIUS = 6;
   private static final int CHOSEN = 0x48FFFFFF;
   private static final int CHOSEN_EDGE = 0xB0FFFFFF;
@@ -26,8 +26,10 @@ public class HotbarGlassMixin {
           @At(
               value = "INVOKE",
               target =
-                  "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
-  private void thoriumGlass(
+                  "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/"
+                      + "minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;"
+                      + "IIII)V"))
+  void thoriumGlass(
       GuiGraphicsExtractor g,
       GuiPipeline pipeline,
       Identifier sprite,

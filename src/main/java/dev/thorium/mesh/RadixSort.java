@@ -44,7 +44,9 @@ public final class RadixSort {
     }
     int[] sorted = new int[order.length];
     for (int index : order) {
-      sorted[next[(bits[index] >>> shift) & 0xFF]++] = index;
+      int key = (bits[index] >>> shift) & 0xFF;
+      sorted[next[key]] = index;
+      next[key]++;
     }
     return sorted;
   }

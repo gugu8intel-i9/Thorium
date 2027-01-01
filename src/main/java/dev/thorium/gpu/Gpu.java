@@ -6,16 +6,21 @@ import dev.thorium.nativebridge.NativeLibrary;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.FunctionProvider;
 
+/** The native core's side of the graphics card. Only for the thread that draws. */
 public final class Gpu {
   private static final int NAMES_BYTES = 16384;
   private static final int PROFILER_DOUBLES = 160;
+  private static final int DOUBLES_PER_PART = 20;
   private static final int TIMINGS = 5;
+  private static final int ERROR_BYTES = 65_536;
+  private static final int RENDERER_BYTES = 512;
   @Nullable private static Gpu instance;
   private static boolean tried;
   private final MemorySegment timingsOut =
@@ -23,10 +28,13 @@ public final class Gpu {
   private final MemorySegment profilerOut =
       Arena.global().allocate(ValueLayout.JAVA_DOUBLE, PROFILER_DOUBLES);
 
-  private Gpu() throws Throwable {
+  private Gpu() {
     byte[] buffer = new byte[NAMES_BYTES];
     int length =
-        (int) GpuFunctions.FUNCTION_NAMES.invokeExact(MemorySegment.ofArray(buffer), buffer.length);
+        NativeLibrary.call(() ->
+            (int)
+                GpuFunctions.FUNCTION_NAMES.invokeExact(
+                    MemorySegment.ofArray(buffer), buffer.length));
     String[] functions = new String(buffer, 0, length, StandardCharsets.UTF_8).split("\n");
     FunctionProvider provider = GL.getFunctionProvider();
     long[] addresses =
@@ -34,27 +42,31 @@ public final class Gpu {
             .mapToLong(name -> provider == null ? 0L : provider.getFunctionAddress(name))
             .toArray();
     int result =
-        (int) GpuFunctions.INIT.invokeExact(MemorySegment.ofArray(addresses), addresses.length);
+        NativeLibrary.call(() ->
+            (int)
+                GpuFunctions.INIT.invokeExact(MemorySegment.ofArray(addresses), addresses.length));
     if (result != 0) {
       throw new IllegalStateException(
           result > 0 ? "OpenGL function missing: " + functions[result - 1] : "GL table mismatch");
     }
   }
 
+  /** Null if drawing with Thorium isn't possible. */
   @Nullable
   public static Gpu get() {
     if (!tried) {
       tried = true;
       if (NativeCore.get() == null) {
         Thorium.LOGGER.warn(
-            "Thorium's GPU code is in the native core, which isn't available; Thorium rendering stays off");
+            "Thorium's GPU code is in the native core, which isn't available;"
+                + " Thorium rendering stays off");
         return null;
       }
 
       try {
         instance = new Gpu();
         Thorium.LOGGER.info("Thorium GPU backend ready (native core)");
-      } catch (Throwable e) {
+      } catch (IllegalStateException | LinkageError e) {
         Thorium.LOGGER.error("Thorium GPU backend failed to start; Thorium rendering stays off", e);
       }
     }
@@ -62,6 +74,7 @@ public final class Gpu {
     return instance;
   }
 
+  /** For places only reached once drawing works. */
   public static Gpu require() {
     Gpu gpu = get();
     if (gpu == null) {
@@ -71,97 +84,83 @@ public final class Gpu {
     return gpu;
   }
 
+  /** What went wrong last, in the driver's words. */
   public String lastError() {
-    try {
-      byte[] buffer = new byte[65536];
-      int n =
-          (int) GpuFunctions.LAST_ERROR.invokeExact(MemorySegment.ofArray(buffer), buffer.length);
-      return new String(buffer, 0, Math.min(n, buffer.length), StandardCharsets.UTF_8);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return text(GpuFunctions.LAST_ERROR, ERROR_BYTES);
   }
 
+  private static String text(MethodHandle function, int most) {
+    byte[] buffer = new byte[most];
+    int length =
+        NativeLibrary.call(
+            () -> (int) function.invokeExact(MemorySegment.ofArray(buffer), buffer.length));
+    return new String(buffer, 0, Math.min(length, most), StandardCharsets.UTF_8);
+  }
+
+  /** Starts timing a frame; fills in the last times and returns how many parts they have. */
   public int profilerBeginFrame(double[] out) {
-    try {
-      int n = (int) GpuFunctions.PROFILER_BEGIN.invokeExact(this.profilerOut);
-      MemorySegment.copy(this.profilerOut, ValueLayout.JAVA_DOUBLE, 0L, out, 0, Math.abs(n) * 20);
-      return n;
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    int parts =
+        NativeLibrary.call(() -> (int) GpuFunctions.PROFILER_BEGIN.invokeExact(this.profilerOut));
+    int numbers = Math.abs(parts) * DOUBLES_PER_PART;
+    MemorySegment.copy(this.profilerOut, ValueLayout.JAVA_DOUBLE, 0L, out, 0, numbers);
+    return parts;
   }
 
+  /** How long the processor took for each step of the drawing. */
   public void cpuTimings(double[] out) {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.CPU_TIMINGS.invokeExact(this.timingsOut);
-      MemorySegment.copy(this.timingsOut, ValueLayout.JAVA_DOUBLE, 0L, out, 0, 5);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
+    MemorySegment.copy(this.timingsOut, ValueLayout.JAVA_DOUBLE, 0L, out, 0, TIMINGS);
   }
 
+  /** Has the driver start on what it was given. */
   public void flush() {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.FLUSH.invokeExact();
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
+  /** What is drawn from now on counts towards this part. */
   public void profilerMark(int point) {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.PROFILER_MARK.invokeExact(point);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
+  /** Asks the driver for some numbers. */
   public int[] getIntegers(int pname, int count) {
     int[] out = new int[count];
-
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.GET_INTEGERS.invokeExact(pname, MemorySegment.ofArray(out), count);
-      return out;
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
+    return out;
   }
 
+  /** The graphics card's name. */
   public String renderer() {
-    try {
-      byte[] buffer = new byte[512];
-      int n = (int) GpuFunctions.RENDERER.invokeExact(MemorySegment.ofArray(buffer), buffer.length);
-      return new String(buffer, 0, Math.min(n, buffer.length), StandardCharsets.UTF_8);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return text(GpuFunctions.RENDERER, RENDERER_BYTES);
   }
 
+  /** Starts reading back how far away everything is; returns which reading it is, or below 0. */
   public int hizCapture(int depthTexture, int width, int height) {
-    try {
-      return (int) GpuFunctions.HIZ_CAPTURE.invokeExact(depthTexture, width, height);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return NativeLibrary.call(
+        () -> (int) GpuFunctions.HIZ_CAPTURE.invokeExact(depthTexture, width, height));
   }
 
+  /** Takes a finished reading, if there is one. */
   public boolean hizPoll(float[] out, int[] info) {
-    try {
-      return (int)
-              GpuFunctions.HIZ_POLL.invokeExact(
-                  MemorySegment.ofArray(out), out.length, MemorySegment.ofArray(info))
-          != 0;
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return NativeLibrary.call(() ->
+        (int)
+            GpuFunctions.HIZ_POLL.invokeExact(
+                MemorySegment.ofArray(out), out.length, MemorySegment.ofArray(info)))
+        != 0;
   }
 
+  /** Forgets every reading under way. */
   public void hizReset() {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.HIZ_RESET.invokeExact();
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 }

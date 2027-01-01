@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -44,6 +45,7 @@ public final class ThoriumClient {
     return Identifier.fromNamespaceAndPath(Thorium.MOD_ID, path);
   }
 
+  /** Adds the keys and everything drawn on top of the game. */
   public static void init() {
     FEATURES.addAll(Huds.ALL);
     FEATURES.addAll(Features.ALL);
@@ -92,10 +94,12 @@ public final class ThoriumClient {
     }
   }
 
+  /** Everything that can be switched on, except what is on the screen. */
   public static List<Feature> features() {
     return FEATURES;
   }
 
+  /** Everything that can be put on the screen. */
   public static List<HudItem> huds() {
     return Huds.ALL;
   }
@@ -120,23 +124,26 @@ public final class ThoriumClient {
   }
 
   private static void drawHud(GuiGraphicsExtractor g) {
-    Minecraft mc = Minecraft.getInstance();
-    if (shown.length == 0
-        || mc.gui.hud.isHidden()
-        || mc.gui.hud.getDebugOverlay().showDebugScreen()
-        || mc.gui.screen() instanceof HudEditorScreen) {
+    if (shown.length == 0 || hudCovered(Minecraft.getInstance().gui)) {
       return;
     }
     for (HudItem item : shown) {
-      item.show(g, mc, false);
+      item.show(g, Minecraft.getInstance(), false);
     }
   }
 
+  private static boolean hudCovered(Gui gui) {
+    return gui.hud.isHidden()
+        || gui.hud.getDebugOverlay().showDebugScreen()
+        || gui.screen() instanceof HudEditorScreen;
+  }
+
+  /** Whether this key opens the menu. */
   public static boolean isMenuKey(KeyEvent event) {
     return MENU.matches(event);
   }
 
-  public static boolean zoomHeld() {
+  static boolean zoomHeld() {
     return Features.ZOOM.on() && ZOOM.isDown();
   }
 }

@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({VideoSettingsScreen.class})
-public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
+abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
   protected VideoSettingsScreenMixin(Screen lastScreen, Options options, Component title) {
     super(lastScreen, options, title);
   }
@@ -21,7 +21,7 @@ public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
   @Inject(
       method = {"addOptions"},
       at = {@At("TAIL")})
-  private void thoriumAddButton(CallbackInfo unusedCi) {
+  void thoriumAddButton(CallbackInfo unusedCi) {
     this.list.addBig(
         Button.builder(
                 Component.translatable("thorium.options.button"),

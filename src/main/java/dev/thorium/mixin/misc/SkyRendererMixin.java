@@ -25,9 +25,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * them down there it changes nothing.
  */
 @Mixin(SkyRenderer.class)
-public class SkyRendererMixin {
+class SkyRendererMixin {
   /** Half the diagonal of the sun and moon as seen from the camera, in degrees, rounded up. */
-  @Unique private static final float THORIUM_SUN_RADIUS = 24.0F, THORIUM_MOON_RADIUS = 16.0F;
+  @Unique private static final float THORIUM_SUN_RADIUS = 24.0F;
+
+  @Unique private static final float THORIUM_MOON_RADIUS = 16.0F;
 
   /** The sky disc's lowest edge is 1.8 degrees up; a layer reaching higher covers part of it. */
   @Unique private static final float THORIUM_DISC_EDGE = 1.5F;
@@ -39,7 +41,7 @@ public class SkyRendererMixin {
   @Unique private int thoriumRows = -1;
 
   @Inject(method = "render", at = @At("HEAD"), require = 0)
-  private void thoriumPlan(
+  void thoriumPlan(
       SkyRenderState state, RenderPass unusedPass, Vector4f unusedFogColor, CallbackInfo unusedCi) {
     float sun = thoriumElevation(state.sunAngle);
     float moon = thoriumElevation(state.moonAngle);
@@ -67,14 +69,14 @@ public class SkyRendererMixin {
   }
 
   @Inject(method = "renderSun", at = @At("HEAD"), cancellable = true, require = 0)
-  private void thoriumSun(CallbackInfo ci) {
+  void thoriumSun(CallbackInfo ci) {
     if (this.thoriumSkipSun) {
       ci.cancel();
     }
   }
 
   @Inject(method = "renderMoon", at = @At("HEAD"), cancellable = true, require = 0)
-  private void thoriumMoon(CallbackInfo ci) {
+  void thoriumMoon(CallbackInfo ci) {
     if (this.thoriumSkipMoon) {
       ci.cancel();
     }
@@ -85,7 +87,7 @@ public class SkyRendererMixin {
    * drawn.
    */
   @Inject(method = "renderSkyOccluder", at = @At("HEAD"), cancellable = true, require = 0)
-  private void thoriumOccluder(CallbackInfo ci) {
+  void thoriumOccluder(CallbackInfo ci) {
     this.thoriumRows = -1;
     if (this.thoriumSkipOccluder) {
       ci.cancel();
@@ -113,7 +115,7 @@ public class SkyRendererMixin {
               value = "INVOKE",
               target = "Lcom/mojang/renderpearl/api/commands/RenderPass;draw(IIII)V"),
       require = 0)
-  private void thoriumDrawRows(
+  void thoriumDrawRows(
       RenderPass pass,
       int vertices,
       int instances,

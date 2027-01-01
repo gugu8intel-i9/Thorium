@@ -15,7 +15,7 @@ import net.minecraft.world.level.lighting.LayerLightEventListener;
 import org.jspecify.annotations.Nullable;
 
 /** The blocks and light of one section, copied so that another thread can read them. */
-public final class SectionSource {
+final class SectionSource {
   private static final int SIZE = 16;
   private static final int FULL = 15;
   private static final Light DARK = new Light(null, null, 0);

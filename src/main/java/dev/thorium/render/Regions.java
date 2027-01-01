@@ -2,6 +2,7 @@ package dev.thorium.render;
 
 import dev.thorium.world.ThoriumSection;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -16,8 +17,7 @@ final class Regions {
   private Regions() {}
 
   static Collection<List<ThoriumSection>> group(List<ThoriumSection> sections) {
-    Long2ObjectLinkedOpenHashMap<List<ThoriumSection>> regions =
-        new Long2ObjectLinkedOpenHashMap<>();
+    Long2ObjectMap<List<ThoriumSection>> regions = new Long2ObjectLinkedOpenHashMap<>();
     for (ThoriumSection section : sections) {
       regions.computeIfAbsent(key(section), key -> new ArrayList<>()).add(section);
     }
@@ -25,8 +25,8 @@ final class Regions {
   }
 
   private static long key(ThoriumSection section) {
-    return (section.x >> XZ_SHIFT & MASK) << (2 * BITS)
-        | (section.y >> Y_SHIFT & MASK) << BITS
-        | (section.z >> XZ_SHIFT & MASK);
+    return (section.chunkX >> XZ_SHIFT & MASK) << (2 * BITS)
+        | (section.sectionY >> Y_SHIFT & MASK) << BITS
+        | (section.chunkZ >> XZ_SHIFT & MASK);
   }
 }

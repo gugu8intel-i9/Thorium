@@ -23,12 +23,13 @@ final class VideoMemory {
   static long budget() {
     Budget budget = detect();
     long bytes = Math.max(budget.bytes, LEAST);
-    Thorium.LOGGER.info("Thorium terrain VRAM budget: {} MB ({})", bytes / MEGABYTE, budget.source);
+    long megabytes = bytes / MEGABYTE;
+    Thorium.LOGGER.info("Thorium terrain VRAM budget: {} MB ({})", megabytes, budget.source);
     return bytes;
   }
 
   private static Budget detect() {
-    int configured = ThoriumConfig.get().vramBudgetMB;
+    int configured = ThoriumConfig.get().vramBudgetMegabytes;
     if (configured > 0) {
       return new Budget(configured * MEGABYTE, "config");
     }

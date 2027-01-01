@@ -18,6 +18,7 @@ import dev.thorium.render.TerrainPipeline;
 import dev.thorium.render.TerrainStorage;
 import dev.thorium.render.TerrainTuner;
 import it.unimi.dsi.fastutil.longs.LongIterator;
+import java.time.Duration;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -34,6 +35,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
+/** Thorium's side of the world being played: its sections and what draws them. */
 public final class ThoriumWorld {
   public static final ThoriumWorld INSTANCE = new ThoriumWorld();
   @Nullable private Boolean active;
@@ -46,6 +48,7 @@ public final class ThoriumWorld {
 
   private ThoriumWorld() {}
 
+  /** Whether Thorium, not Minecraft, draws the terrain. */
   public boolean isActive() {
     if (this.active == null) {
       this.active = decide();
@@ -80,25 +83,28 @@ public final class ThoriumWorld {
     return true;
   }
 
+  /** Null outside a world. */
   @Nullable
   public SectionManager manager() {
     return this.manager;
   }
 
-  @Nullable
-  public TerrainPipeline pipeline() {
+  /** Null until the first world. */
+  public @Nullable TerrainPipeline pipeline() {
     return this.pipeline;
   }
 
-  @Nullable
-  public TerrainStorage storage() {
+  /** Null until the first world. */
+  @Nullable TerrainStorage storage() {
     return this.storage;
   }
 
+  /** The sections in view this frame, nearest first. */
   public List<ThoriumSection> visibleSections() {
     return this.graph.visible();
   }
 
+  /** Starts from nothing, for a new world or settings. */
   public void reset(ClientLevel level, Options options) {
     this.closeLevel();
     if (this.storage == null) {
@@ -108,22 +114,22 @@ public final class ThoriumWorld {
     }
 
     LeavesBlock.setCutoutLeaves(options.cutoutLeaves().get());
-    long start = System.nanoTime();
+    final long start = System.nanoTime();
     this.manager = new SectionManager(level, mesher(options, this.storage), this.storage);
     this.manager.scanLoadedChunks(
         Minecraft.getInstance().gameRenderer.mainCamera().position(),
         options.getEffectiveRenderDistance());
     HiZ.INSTANCE.reset();
-    Thorium.LOGGER.info("Thorium terrain reset in {} ms", (System.nanoTime() - start) / 1000000L);
+    long took = Duration.ofNanos(System.nanoTime() - start).toMillis();
+    Thorium.LOGGER.info("Thorium terrain reset in {} ms", took);
   }
 
   private static ThoriumMesher mesher(Options options, TerrainStorage storage) {
-    Minecraft minecraft = Minecraft.getInstance();
-    ModelManager models = minecraft.getModelManager();
+    ModelManager models = Minecraft.getInstance().getModelManager();
     ThoriumMesher.Looks looks =
         new ThoriumMesher.Looks(
             new BlockStateTable(models.getBlockStateModelSet(), options.cutoutLeaves().get()),
-            minecraft.getBlockColors(),
+            Minecraft.getInstance().getBlockColors(),
             models.getFluidStateModelSet(),
             options.ambientOcclusion().get());
     SpriteRegistry sprites = new SpriteRegistry();
@@ -132,6 +138,7 @@ public final class ThoriumWorld {
     return new ThoriumMesher(looks, new ThoriumMesher.Registries(sprites, materials));
   }
 
+  /** Drops the world that was left. */
   public void closeLevel() {
     if (this.manager != null) {
       this.manager.close();
@@ -141,6 +148,7 @@ public final class ThoriumWorld {
     this.graph.visible().clear();
   }
 
+  /** Has a section built again because something in it changed. */
   public void markDirty(int sx, int sy, int sz, boolean playerChanged) {
     if (this.manager != null) {
       this.manager.markDirty(sx, sy, sz, playerChanged);
@@ -165,20 +173,21 @@ public final class ThoriumWorld {
     }
   }
 
+  /** Finds out what to draw this frame and hands over what was built. */
   public void beginFrame(CameraRenderState camera, ChunkLoadingRenderState chunks) {
     if (this.manager == null || this.pipeline == null) {
       return;
     }
     applyChunkChanges(this.manager, chunks);
-    Minecraft minecraft = Minecraft.getInstance();
-    View view = View.of(camera.pos, minecraft.options.getEffectiveRenderDistance());
+    View view = View.of(camera.pos, Minecraft.getInstance().options.getEffectiveRenderDistance());
     List<ThoriumSection> visible = this.graph.visible();
     ProfilerFiller profiler = Profiler.get();
     profiler.push("thorium_chunk_updates");
     this.manager.update(view, visible);
     profiler.popPush("thorium_visibility");
     ProjectionCapture.viewProjection(camera, this.viewProjection);
-    this.graph.update(this.manager, new Look(view, this.viewProjection, minecraft.smartCull));
+    this.graph.update(
+        this.manager, new Look(view, this.viewProjection, Minecraft.getInstance().smartCull));
     profiler.popPush("thorium_residency");
     this.pipeline.storage().beginFrame(visible, camera.pos);
     profiler.popPush("thorium_draw_lists");
@@ -187,6 +196,7 @@ public final class ThoriumWorld {
     profiler.pop();
   }
 
+  /** Called when the frame is done. */
   public void endFrame() {
     if (this.pipeline != null) {
       this.pipeline.endFrame();
@@ -214,6 +224,7 @@ public final class ThoriumWorld {
     profiler.pop();
   }
 
+  /** Whether the section around a block has been drawn yet. */
   public boolean isSectionReady(BlockPos pos) {
     SectionManager manager = this.manager;
     if (manager == null) {
@@ -230,6 +241,7 @@ public final class ThoriumWorld {
     return section != null && section.built;
   }
 
+  /** Whether nothing is left to build. */
   public boolean allBuilt() {
     return this.manager == null || this.manager.pendingBuilds() == 0;
   }

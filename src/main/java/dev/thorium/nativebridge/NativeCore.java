@@ -16,6 +16,7 @@ public final class NativeCore {
 
   private NativeCore() {}
 
+  /** The core, or null where it can't run. */
   @Nullable
   public static NativeCore get() {
     if (!tried) {
@@ -32,7 +33,7 @@ public final class NativeCore {
       return null;
     }
     try {
-      int version = (int) CoreFunctions.ABI_VERSION.invokeExact();
+      int version = NativeLibrary.call(() -> (int) CoreFunctions.ABI_VERSION.invokeExact());
       if (version != ABI_VERSION) {
         throw new IllegalStateException("native core ABI " + version + ", expected " + ABI_VERSION);
       }
@@ -43,14 +44,15 @@ public final class NativeCore {
             "Thorium native core gave different results than Java ({}), using Java code", problem);
         return null;
       }
-      Thorium.LOGGER.info("Thorium native core loaded ({})", NativeLibrary.platform());
+      Thorium.LOGGER.info("Thorium native core loaded ({})", NativeLibrary.PLATFORM);
       return core;
-    } catch (Throwable e) {
+    } catch (IllegalStateException | LinkageError e) {
       Thorium.LOGGER.warn("Thorium native core could not be loaded, using Java code", e);
       return null;
     }
   }
 
+  /** Its search for what is hidden. */
   public NativeCulling culling() {
     return this.culling;
   }
@@ -60,93 +62,78 @@ public final class NativeCore {
    * priorities do nothing on macOS and Linux).
    */
   public void backgroundThread() {
-    try {
+    NativeLibrary.run(() -> {
       CoreFunctions.BACKGROUND_THREAD.invokeExact();
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
+  /** Which sides of a section can see each other; {@code free} has a bit for each open block. */
   public long visgraph(int[] free) {
-    try {
-      return (long) CoreFunctions.VISGRAPH.invokeExact(MemorySegment.ofArray(free));
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return NativeLibrary.call(
+        () -> (long) CoreFunctions.VISGRAPH.invokeExact(MemorySegment.ofArray(free)));
   }
 
+  /** Joins faces; returns how many are left in {@code out}. */
   public int greedyMerge(long[] keys, int[] out) {
-    try {
-      return (int)
-          CoreFunctions.GREEDY_MERGE.invokeExact(
-              MemorySegment.ofArray(keys), MemorySegment.ofArray(out));
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return NativeLibrary.call(() ->
+        (int)
+            CoreFunctions.GREEDY_MERGE.invokeExact(
+                MemorySegment.ofArray(keys), MemorySegment.ofArray(out)));
   }
 
+  /** Whether the joining does anything. */
   public void setMergeFaces(boolean merge) {
-    try {
-      CoreFunctions.SET_MERGE_FACES.invokeExact((merge ? 1 : 0));
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    NativeLibrary.run(() -> {
+      CoreFunctions.SET_MERGE_FACES.invokeExact(merge ? 1 : 0);
+    });
   }
 
+  /** Writes the order of the first {@code n} keys, biggest first. */
   public void radixSortDescending(float[] keys, int n, int[] out) {
-    try {
+    NativeLibrary.run(() -> {
       CoreFunctions.RADIX_SORT.invokeExact(
           MemorySegment.ofArray(keys), n, MemorySegment.ofArray(out));
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
   /** Returns how much of {@code out} it filled, or less than 0 if it can't do this section. */
   public int meshBlocks(MeshInput in, int[] out, boolean lod) {
-    try {
-      return (int)
-          CoreFunctions.MESH_BLOCKS.invokeExact(
-              MemorySegment.ofArray(in.cells()),
-              in.cellCount(),
-              MemorySegment.ofArray(in.quads()),
-              in.quadCount(),
-              MemorySegment.ofArray(in.flags()),
-              MemorySegment.ofArray(in.light()),
-              MemorySegment.ofArray(in.shade()),
-              MemorySegment.ofArray(in.fluids()),
-              in.fluidCount(),
-              MemorySegment.ofArray(in.fluidGroup()),
-              MemorySegment.ofArray(in.fluidHeight()),
-              MemorySegment.ofArray(out),
-              out.length,
-              (lod ? 1 : 0));
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return NativeLibrary.call(() ->
+        (int)
+            CoreFunctions.MESH_BLOCKS.invokeExact(
+                MemorySegment.ofArray(in.cells()),
+                in.cellCount(),
+                MemorySegment.ofArray(in.quads()),
+                in.quadCount(),
+                MemorySegment.ofArray(in.flags()),
+                MemorySegment.ofArray(in.light()),
+                MemorySegment.ofArray(in.shade()),
+                MemorySegment.ofArray(in.fluids()),
+                in.fluidCount(),
+                MemorySegment.ofArray(in.fluidGroup()),
+                MemorySegment.ofArray(in.fluidHeight()),
+                MemorySegment.ofArray(out),
+                out.length,
+                lod ? 1 : 0));
   }
 
-  public byte @Nullable [] lz4Compress(byte[] data, int length) {
-    try {
-      int bound = (int) CoreFunctions.LZ4_BOUND.invokeExact(length);
-      byte[] out = new byte[bound];
-      int n =
-          (int)
-              CoreFunctions.LZ4_COMPRESS.invokeExact(
-                  MemorySegment.ofArray(data), length, MemorySegment.ofArray(out), bound);
-      return n < 0 ? null : Arrays.copyOf(out, n);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+  /** Packs the first {@code length} bytes; the result is empty if that isn't possible. */
+  public byte[] lz4Compress(byte[] data, int length) {
+    int bound = NativeLibrary.call(() -> (int) CoreFunctions.LZ4_BOUND.invokeExact(length));
+    byte[] out = new byte[bound];
+    int packed =
+        NativeLibrary.call(() ->
+            (int)
+                CoreFunctions.LZ4_COMPRESS.invokeExact(
+                    MemorySegment.ofArray(data), length, MemorySegment.ofArray(out), bound));
+    return Arrays.copyOf(out, Math.max(0, packed));
   }
 
+  /** Returns how many bytes came out, or less than 0 if the data is damaged. */
   public int lz4Decompress(byte[] packed, int length, byte[] out) {
-    try {
-      return (int)
-          CoreFunctions.LZ4_DECOMPRESS.invokeExact(
-              MemorySegment.ofArray(packed), length, MemorySegment.ofArray(out), out.length);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return NativeLibrary.call(() ->
+        (int)
+            CoreFunctions.LZ4_DECOMPRESS.invokeExact(
+                MemorySegment.ofArray(packed), length, MemorySegment.ofArray(out), out.length));
   }
 }

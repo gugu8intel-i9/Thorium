@@ -18,12 +18,14 @@ public final class OcclusionCapture {
   private double averageMs;
   private int frame;
 
+  /** Called once the solid terrain has been drawn. */
   public void afterTerrain() {
-    if (this.frame++ % this.interval() != 0 || PartCosts.skips(PartCosts.Part.HIDDEN)) {
+    this.frame++;
+    if (this.frame % this.interval() != 0 || PartCosts.skips(PartCosts.Part.HIDDEN)) {
       return;
     }
     Profiler.get().push("thorium_occlusion_capture");
-    long start = System.nanoTime();
+    final long start = System.nanoTime();
     GpuProfiler.SECTIONS.begin(FramePart.DEPTH_COPY);
     HiZ.INSTANCE.capture(Minecraft.getInstance().gameRenderer.mainRenderTarget());
     GpuProfiler.SECTIONS.end();

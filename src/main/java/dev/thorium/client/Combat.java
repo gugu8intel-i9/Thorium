@@ -7,7 +7,7 @@ import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 
 /** Remembers recent hits for the combo and reach displays. */
-public final class Combat {
+final class Combat {
   private static final long COMBO_MS = 2000;
   private static final long REACH_MS = 3000;
   private static int combo;

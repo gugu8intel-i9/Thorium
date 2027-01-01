@@ -1,5 +1,6 @@
 package dev.thorium.misc;
 
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap.Entry;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.Arrays;
@@ -26,7 +27,7 @@ public final class SectionProfiler implements ProfilerFiller {
   private final String[] names = new String[DEEPEST];
   private final long[] starts = new long[DEEPEST];
   private final long[] childNanos = new long[DEEPEST];
-  private final Object2LongOpenHashMap<String> totals = new Object2LongOpenHashMap<>();
+  private final Object2LongMap<String> totals = new Object2LongOpenHashMap<>();
   private int depth;
   private int frames;
   private long sampleStart;
@@ -114,7 +115,7 @@ public final class SectionProfiler implements ProfilerFiller {
         this.childNanos[this.depth - 1] += elapsed;
       }
       String path = String.join(SEPARATOR, Arrays.asList(this.names).subList(0, this.depth + 1));
-      this.totals.addTo(path, elapsed - this.childNanos[this.depth]);
+      this.totals.mergeLong(path, elapsed - this.childNanos[this.depth], Long::sum);
     }
   }
 
@@ -130,11 +131,17 @@ public final class SectionProfiler implements ProfilerFiller {
   }
 
   @Override
-  public void markForCharting(MetricCategory category) {}
+  public void markForCharting(MetricCategory category) {
+    // Only time matters here.
+  }
 
   @Override
-  public void incrementCounter(String name, int amount) {}
+  public void incrementCounter(String name, int amount) {
+    // Only time matters here.
+  }
 
   @Override
-  public void incrementCounter(Supplier<String> name, int amount) {}
+  public void incrementCounter(Supplier<String> name, int amount) {
+    // Only time matters here.
+  }
 }

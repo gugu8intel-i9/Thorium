@@ -23,7 +23,8 @@ final class IntBuilder {
       this.data = Arrays.copyOf(this.data, this.size * 2);
     }
 
-    this.data[this.size++] = value;
+    this.data[this.size] = value;
+    this.size++;
   }
 
   void addAll(int[] values, int from, int count) {

@@ -1,6 +1,5 @@
 package dev.thorium.client.hud;
 
-import dev.thorium.client.Feature.About;
 import dev.thorium.client.Lettering;
 import dev.thorium.client.Setting;
 import java.util.ArrayList;
@@ -31,6 +30,7 @@ public final class EffectsHud extends HudItem {
   private List<MobEffectInstance> effects = List.of();
   private int width;
 
+  /** Near the top left corner. */
   public EffectsHud() {
     super(
         new About("effects", "Potion effects", "Active effects with the time left"),

@@ -9,11 +9,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(SpriteContents.class)
-public class SpriteContentsMixin implements SpriteAnimation.Seen {
+class SpriteContentsMixin implements SpriteAnimation.Seen {
   @Unique private int thoriumSeen;
 
   @Inject(method = "createAnimationState", at = @At("RETURN"))
-  private void thoriumOwn(CallbackInfoReturnable<SpriteContents.AnimationState> cir) {
+  void thoriumOwn(CallbackInfoReturnable<SpriteContents.AnimationState> cir) {
     if (cir.getReturnValue() != null) {
       ((SpriteAnimation.Owned) cir.getReturnValue())
           .thoriumSetSprite((SpriteContents) (Object) this);

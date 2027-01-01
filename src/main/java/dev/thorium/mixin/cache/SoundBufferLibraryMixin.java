@@ -22,14 +22,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({SoundBufferLibrary.class})
-public abstract class SoundBufferLibraryMixin {
+abstract class SoundBufferLibraryMixin {
   @Shadow @Final private ResourceProvider resourceManager;
 
   @Inject(
       method = {"lambda$getCompleteBuffer$1"},
       at = {@At("HEAD")},
       cancellable = true)
-  private void thoriumCachedSound(Identifier location, CallbackInfoReturnable<SoundBuffer> cir) {
+  void thoriumCachedSound(Identifier location, CallbackInfoReturnable<SoundBuffer> cir) {
     if (!AssetCaches.soundsEnabled()) {
       return;
     }

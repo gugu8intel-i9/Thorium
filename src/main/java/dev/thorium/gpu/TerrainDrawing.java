@@ -20,93 +20,86 @@ public final class TerrainDrawing {
     private final int count;
     private final int slotCapacity;
 
+    /** Shares the array with the caller. */
     public Candidates(int[] slots, int count, int slotCapacity) {
       this.slots = slots;
       this.count = count;
       this.slotCapacity = slotCapacity;
     }
 
-    public int[] slots() {
+    int[] slots() {
       return this.slots;
     }
 
-    public int count() {
+    int count() {
       return this.count;
     }
 
-    public int slotCapacity() {
+    int slotCapacity() {
       return this.slotCapacity;
     }
   }
 
+  /** Needs the graphics card to be ready. */
   public TerrainDrawing() {
     int result;
-    try {
-      result = (int) GpuFunctions.TERRAIN_CREATE.invokeExact();
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    result = NativeLibrary.call(() -> (int) GpuFunctions.TERRAIN_CREATE.invokeExact());
     if (result != 0) {
       throw new IllegalStateException(this.gpu.lastError());
     }
   }
 
+  /** Memory for numbers the native core reads, kept for good. */
   public static MemorySegment ints(int count) {
     return Arena.global().allocate(ValueLayout.JAVA_INT, count);
   }
 
+  /** Memory for numbers the native core reads, kept for good. */
   public static MemorySegment floats(int count) {
     return Arena.global().allocate(ValueLayout.JAVA_FLOAT, count);
   }
 
   /** Returns whether the graphics card can do the culling. */
   public boolean startCulling() {
-    try {
-      return (int) GpuFunctions.TERRAIN_CREATE_CULLING.invokeExact() == 0;
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return NativeLibrary.call(() -> (int) GpuFunctions.TERRAIN_CREATE_CULLING.invokeExact()) == 0;
   }
 
+  /** Hands over this frame's draws, which start at {@code address}. */
   public void uploadCommands(long address, int ints) {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.TERRAIN_UPLOAD_COMMANDS.invokeExact(MemorySegment.ofAddress(address), ints);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
+  /** Has the graphics card work out which of these show. */
   public void prepareCulling(Candidates candidates, float[] viewProjection, double[] camera) {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.TERRAIN_CULLING_PREPARE.invokeExact(
           MemorySegment.ofArray(candidates.slots),
           candidates.count,
           candidates.slotCapacity,
           MemorySegment.ofArray(viewProjection),
           MemorySegment.ofArray(camera));
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
+  /** Draws everything in the list. */
   public void draw(MemorySegment ints, MemorySegment floats, DrawList list) {
     int result;
-    try {
-      result =
-          (int)
-              GpuFunctions.TERRAIN_RENDER.invokeExact(
-                  ints,
-                  floats,
-                  MemorySegment.ofAddress(list.address),
-                  list.ints,
-                  list.segmentEnds,
-                  list.segments);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    result =
+        NativeLibrary.call(() ->
+            (int)
+                GpuFunctions.TERRAIN_RENDER.invokeExact(
+                    ints,
+                    floats,
+                    MemorySegment.ofAddress(list.address),
+                    list.ints,
+                    list.segmentEnds,
+                    list.segments));
     if (result < 0 && !this.failureLogged) {
       this.failureLogged = true;
-      Thorium.LOGGER.error("Couldn't draw the terrain: {}", this.gpu.lastError());
+      String cause = this.gpu.lastError();
+      Thorium.LOGGER.error("Couldn't draw the terrain: {}", cause);
     }
   }
 }

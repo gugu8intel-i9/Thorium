@@ -35,46 +35,57 @@ public final class MeshInput {
     this.shade = shade;
   }
 
+  /** The whole blocks, {@code CELL_INTS} each. */
   public int[] cells() {
     return this.items.cells.data;
   }
 
+  /** How many whole blocks there are. */
   public int cellCount() {
     return this.items.cells.size / CELL_INTS;
   }
 
+  /** The faces of the models used. */
   public int[] quads() {
     return this.items.quads.data;
   }
 
+  /** How many faces those models have. */
   public int quadCount() {
     return this.items.quads.size / QUAD_INTS;
   }
 
+  /** The water and lava, {@code FLUID_INTS} each. */
   public int[] fluids() {
     return this.items.fluids.data;
   }
 
+  /** How many blocks have water or lava. */
   public int fluidCount() {
     return this.items.fluids.size / FLUID_INTS;
   }
 
+  /** What {@link BlockStateTable} knows of each block. */
   public int[] flags() {
     return this.around.flags;
   }
 
+  /** Each block's light: from the sky in the upper half, from blocks in the lower. */
   public byte[] light() {
     return this.around.light;
   }
 
+  /** How bright each of the six directions is. */
   public float[] shade() {
     return this.shade;
   }
 
+  /** Which kind of fluid each block has; 0 for none. */
   public int[] fluidGroup() {
     return this.around.fluidGroup;
   }
 
+  /** How high the fluid in each block stands. */
   public float[] fluidHeight() {
     return this.around.fluidHeight;
   }

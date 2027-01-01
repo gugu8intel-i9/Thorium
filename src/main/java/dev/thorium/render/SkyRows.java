@@ -37,8 +37,9 @@ public final class SkyRows {
         float dy = a.y / a.w - b.y / b.w;
         float dz = a.z / a.w - b.z / b.w;
         double up = view.m10() * dx + view.m11() * dy + view.m12() * dz;
-        // Written so that anything that isn't a number counts as "can't leave it out".
-        if (!(up > limit * Math.sqrt((double) dx * dx + dy * dy + dz * dz))) {
+        double least = limit * Math.sqrt((double) dx * dx + dy * dy + dz * dz);
+        // What isn't a number can't be left out.
+        if (up <= least || Double.isNaN(up - least)) {
           return rowsLeft(clear, height);
         }
       }

@@ -1,6 +1,5 @@
 package dev.thorium.client.hud;
 
-import dev.thorium.client.Feature.About;
 import dev.thorium.client.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,6 +17,7 @@ public final class FrameGraphHud extends HudItem {
   private int next;
   private long last;
 
+  /** In the lower right corner. */
   public FrameGraphHud() {
     super(
         new About("framegraph", "Frame graph", "How long each frame takes; spikes are stutters"),

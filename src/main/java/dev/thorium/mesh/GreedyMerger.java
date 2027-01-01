@@ -2,28 +2,33 @@ package dev.thorium.mesh;
 
 import dev.thorium.nativebridge.NativeCore;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+/** Joins equal faces that lie next to each other into bigger ones. */
 public final class GreedyMerger {
   private static final int SIZE = 16;
   private static final int CELLS = SIZE * SIZE;
   private static final int RECTANGLE_INTS = 5;
   private final int[] rows = new int[SIZE];
   private final int[] nativeRects = new int[CELLS * RECTANGLE_INTS];
-  private static volatile boolean mergeFaces = true;
+  private static final AtomicBoolean MERGE_FACES = new AtomicBoolean(true);
 
+  /** Switches the joining on or off, for the tuner. */
   public static void setMergeFaces(boolean merge) {
-    mergeFaces = merge;
+    MERGE_FACES.set(merge);
     NativeCore core = NativeCore.get();
     if (core != null) {
       core.setMergeFaces(merge);
     }
   }
 
+  /** Whether faces are joined at all. */
   public static boolean mergeFaces() {
-    return mergeFaces;
+    return MERGE_FACES.get();
   }
 
-  public void merge(long[] keys, GreedyMerger.Sink sink) {
+  void merge(long[] keys, Sink sink) {
     NativeCore core = NativeCore.get();
     if (core == null) {
       this.mergeInJava(keys, sink);
@@ -42,8 +47,9 @@ public final class GreedyMerger {
     }
   }
 
+  /** The Java version, for when the native core is missing and for checking it. */
   public static int[] mergeJava(long[] keys) {
-    IntArrayList out = new IntArrayList();
+    IntList out = new IntArrayList();
     new GreedyMerger()
         .mergeInJava(
             keys,
@@ -57,8 +63,8 @@ public final class GreedyMerger {
     return out.toIntArray();
   }
 
-  private void mergeInJava(long[] keys, GreedyMerger.Sink sink) {
-    if (!mergeFaces) {
+  private void mergeInJava(long[] keys, Sink sink) {
+    if (!mergeFaces()) {
       for (int cell = 0; cell < CELLS; cell++) {
         if (keys[cell] != 0L) {
           sink.quad(cell % SIZE, cell / SIZE, 1, 1, keys[cell]);
@@ -118,7 +124,7 @@ public final class GreedyMerger {
     return true;
   }
 
-  public interface Sink {
+  interface Sink {
     void quad(int u, int v, int width, int height, long key);
   }
 }

@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Glass behind the line you type in. */
 @Mixin(ChatScreen.class)
-public class ChatInputGlassMixin {
+class ChatInputGlassMixin {
   private static final int INSET = 4;
   private static final int RADIUS = 5;
 
@@ -24,7 +24,7 @@ public class ChatInputGlassMixin {
 
   /** Keeps what you type clear of the rounded edge. */
   @Inject(method = "init", at = @At("TAIL"))
-  private void thoriumInset(CallbackInfo unusedCi) {
+  void thoriumInset(CallbackInfo unusedCi) {
     if (Features.GLASS_BARS.chat()) {
       this.input.setX(this.input.getX() + INSET);
       this.input.setWidth(this.input.getWidth() - 2 * INSET);
@@ -37,7 +37,7 @@ public class ChatInputGlassMixin {
           @At(
               value = "INVOKE",
               target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"))
-  private void thoriumGlass(
+  void thoriumGlass(
       GuiGraphicsExtractor g,
       int left,
       int top,

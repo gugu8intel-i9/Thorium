@@ -1,63 +1,64 @@
 package dev.thorium.compat;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodHandles.Lookup;
-import java.lang.invoke.MethodType;
+import dev.thorium.Thorium;
+import java.lang.reflect.Method;
 import net.fabricmc.loader.api.FabricLoader;
+import org.jspecify.annotations.Nullable;
 
+/** What other mods that draw the world are doing. */
 public final class Shaders {
-  public static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
+  private static final String IRIS_API = "net.irisshaders.iris.api.v0.IrisApi";
+  static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
   public static final boolean SODIUM = FabricLoader.getInstance().isModLoaded("sodium");
-  private static final Object API;
-  private static final MethodHandle SHADOW_PASS;
-  private static final MethodHandle PACK_IN_USE;
+  private static final @Nullable Object API = api();
+  private static final @Nullable Method SHADOW_PASS = question("isRenderingShadowPass");
+  private static final @Nullable Method PACK_IN_USE = question("isShaderPackInUse");
 
   private Shaders() {}
 
+  /** Yes, too, when Iris can't be asked. */
   public static boolean inShadowPass() {
-    if (API == null) {
+    return ask(SHADOW_PASS);
+  }
+
+  /** Yes, too, when Iris can't be asked. */
+  static boolean packInUse() {
+    return ask(PACK_IN_USE);
+  }
+
+  private static boolean ask(@Nullable Method question) {
+    if (question == null) {
       return IRIS;
     }
-
     try {
-      return (boolean) SHADOW_PASS.invoke(API);
-    } catch (Throwable e) {
+      return (boolean) question.invoke(API);
+    } catch (ReflectiveOperationException e) {
+      Thorium.LOGGER.debug("Iris gave no answer", e);
       return true;
     }
   }
 
-  public static boolean packInUse() {
-    if (API == null) {
-      return IRIS;
+  private static @Nullable Object api() {
+    if (!IRIS) {
+      return null;
     }
-
     try {
-      return (boolean) PACK_IN_USE.invoke(API);
-    } catch (Throwable e) {
-      return true;
+      return Class.forName(IRIS_API).getMethod("getInstance").invoke(null);
+    } catch (ReflectiveOperationException | LinkageError e) {
+      Thorium.LOGGER.warn("This version of Iris is not known", e);
+      return null;
     }
   }
 
-  static {
-    Object api = null;
-    MethodHandle shadow = null;
-    MethodHandle inUse = null;
-    if (IRIS) {
-      try {
-        Class<?> type = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-        api = type.getMethod("getInstance").invoke(null);
-        Lookup lookup = MethodHandles.publicLookup();
-        shadow =
-            lookup.findVirtual(type, "isRenderingShadowPass", MethodType.methodType(boolean.class));
-        inUse = lookup.findVirtual(type, "isShaderPackInUse", MethodType.methodType(boolean.class));
-      } catch (Throwable e) {
-        api = null;
-      }
+  private static @Nullable Method question(String name) {
+    if (API == null) {
+      return null;
     }
-
-    API = api;
-    SHADOW_PASS = shadow;
-    PACK_IN_USE = inUse;
+    try {
+      return Class.forName(IRIS_API).getMethod(name);
+    } catch (ReflectiveOperationException | LinkageError e) {
+      Thorium.LOGGER.warn("This version of Iris is not known", e);
+      return null;
+    }
   }
 }

@@ -9,18 +9,24 @@ import java.util.function.IntSupplier;
 
 /** One value the player can change in the menu. */
 public sealed interface Setting {
+  /** The name it is saved under. */
   String name();
 
+  /** Its value, for the file. */
   JsonElement save();
 
+  /** Takes a value from the file. */
   void load(JsonElement json);
 
+  /** Back to how it was at first. */
   void reset();
 
+  /** Takes a yes or no. */
   interface BooleanSetter {
     void set(boolean value);
   }
 
+  /** On or off. */
   final class Toggle implements Setting {
     private final String name;
     private final boolean initial;
@@ -73,6 +79,7 @@ public sealed interface Setting {
     }
   }
 
+  /** A whole number within limits. */
   final class Slider implements Setting {
     private final String name;
     private final Range range;
@@ -81,11 +88,13 @@ public sealed interface Setting {
     private final IntConsumer setter;
     private int value;
 
+    /** The limits, and the value to begin with. */
     public record Range(int min, int max, int initial) {}
 
     /** What follows the number, and what it says at 0. */
     public record Words(String unit, String zero) {}
 
+    /** For a value that is kept somewhere else. */
     public record Link(IntSupplier getter, IntConsumer setter) {}
 
     public Slider(String name, Range range, String unit) {
@@ -148,6 +157,7 @@ public sealed interface Setting {
     }
   }
 
+  /** One of a few named options. */
   final class Choice implements Setting {
     private final String name;
     private final int initial;

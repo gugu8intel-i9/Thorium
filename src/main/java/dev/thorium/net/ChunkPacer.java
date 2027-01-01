@@ -50,9 +50,9 @@ public final class ChunkPacer {
   private int window;
   private double bytesPerChunk = Double.NaN;
   private double downloadRate;
-  private volatile double cap = START_CAP;
-  private volatile boolean enabled;
-  private volatile float lastVanilla = Float.NaN;
+  private double cap = START_CAP;
+  private boolean enabled;
+  private float lastVanilla = Float.NaN;
   private double ditherError;
   private int clearWindows;
   private double tps = FULL_TPS;
@@ -80,7 +80,7 @@ public final class ChunkPacer {
     Arrays.fill(this.recent, Totals.NONE);
   }
 
-  public void setEnabled(boolean enabled) {
+  public synchronized void setEnabled(boolean enabled) {
     this.enabled = enabled;
   }
 
@@ -102,7 +102,8 @@ public final class ChunkPacer {
     this.last = now;
     this.downloadRate = arrived.bytesPerSecond();
     this.noteChunkSize(arrived);
-    int slot = this.window++;
+    int slot = this.window;
+    this.window++;
     this.recent[slot % RECENT] = arrived;
     Totals sum = Totals.NONE;
     for (Totals part : this.recent) {
@@ -142,6 +143,7 @@ public final class ChunkPacer {
     return bytesPerSecond / this.bytesPerChunk / this.tps;
   }
 
+  /** Takes the server's clock, which shows whether it keeps up. */
   public synchronized void onServerTime(long gameTime, long now) {
     ServerTime newest = this.serverTimes.peekLast();
     if (newest != null && newest.gameTime == gameTime) {
@@ -159,14 +161,12 @@ public final class ChunkPacer {
   }
 
   /** The chunks per tick to ask for, given what Minecraft would ask for. */
-  public float apply(float vanilla) {
+  public synchronized float apply(float vanilla) {
     this.lastVanilla = vanilla;
     if (!this.enabled) {
       return vanilla;
     }
-    synchronized (this) {
-      return (float) this.dither(this.cap);
-    }
+    return (float) this.dither(this.cap);
   }
 
   /**
@@ -192,7 +192,8 @@ public final class ChunkPacer {
     return high * ROUND_UP;
   }
 
-  public synchronized void reset() {
+  /** Starts over, for a new server. */
+  synchronized void reset() {
     Arrays.fill(this.recent, Totals.NONE);
     Arrays.fill(this.lineSpeeds, 0.0);
     this.window = 0;

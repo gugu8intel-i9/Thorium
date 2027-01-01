@@ -37,6 +37,7 @@ public final class ZoomState {
     return current;
   }
 
+  /** How much slower the mouse turns while zoomed in. */
   public static double mouse() {
     return current == 1.0F || !Features.ZOOM.slowMouse.get() ? 1.0 : 1.0 / current;
   }

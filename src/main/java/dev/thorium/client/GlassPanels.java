@@ -42,6 +42,10 @@ public final class GlassPanels {
       @Nullable GpuTexture texture, @Nullable GpuTextureView view, List<Box> wells) {
     static final Panel NONE = new Panel(null, null, List.of());
 
+    static Panel of(GpuTexture texture, List<Box> wells) {
+      return new Panel(texture, RenderSystem.getDevice().createTextureView(texture), wells);
+    }
+
     void close() {
       if (this.view != null && this.texture != null) {
         this.view.close();
@@ -56,6 +60,7 @@ public final class GlassPanels {
     return Features.GLASS_MENUS.on() && Features.GLASS_MENUS.inventories.get();
   }
 
+  /** The pane behind a panel, if panels are glass. */
   public static void background(GuiGraphicsExtractor g, Box box) {
     if (on()) {
       Glass.thickPane(g, box, RADIUS, Features.GLASS_MENUS.tint.get());
@@ -64,7 +69,7 @@ public final class GlassPanels {
 
   /** Draws the glass version of part of a panel's picture; false when Minecraft should draw it. */
   public static boolean draw(GuiGraphicsExtractor g, Identifier id, Box box, Part part) {
-    boolean book = id.getPath().equals(BOOK);
+    boolean book = BOOK.equals(id.getPath());
     if ((!book && !id.getPath().startsWith(FOLDER)) || !on()) {
       return false;
     }
@@ -101,11 +106,11 @@ public final class GlassPanels {
   }
 
   private static Panel panel(Identifier id) {
-    Minecraft mc = Minecraft.getInstance();
-    Screen screen = mc.gui.screen();
+    Screen screen = Minecraft.getInstance().gui.screen();
     if (!Objects.equals(screen, lastScreen)) {
       lastScreen = screen;
-      List<String> packs = List.copyOf(mc.getResourcePackRepository().getSelectedIds());
+      List<String> packs =
+          List.copyOf(Minecraft.getInstance().getResourcePackRepository().getSelectedIds());
       if (!packs.equals(lastPacks)) {
         lastPacks = packs;
         PANELS.values().forEach(Panel::close);
@@ -122,8 +127,7 @@ public final class GlassPanels {
       if (wells.isEmpty()) {
         return Panel.NONE;
       }
-      GpuTexture texture = upload(image);
-      return new Panel(texture, RenderSystem.getDevice().createTextureView(texture), wells);
+      return Panel.of(upload(image), wells);
     } catch (IOException e) {
       Thorium.LOGGER.warn("Leaving {} as it is", id, e);
       return Panel.NONE;

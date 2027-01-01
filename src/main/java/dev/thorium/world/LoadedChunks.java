@@ -1,7 +1,9 @@
 package dev.thorium.world;
 
+import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.List;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
@@ -9,8 +11,8 @@ import net.minecraft.world.level.ChunkPos;
 /** Which chunks can be built, and which still wait for their light. */
 final class LoadedChunks {
   private static final long LIGHT_WAIT_MS = 1000L;
-  private final LongOpenHashSet ready = new LongOpenHashSet();
-  private final Long2LongOpenHashMap unlit = new Long2LongOpenHashMap();
+  private final LongSet ready = new LongOpenHashSet();
+  private final Long2LongMap unlit = new Long2LongOpenHashMap();
 
   boolean holds(int cx, int cz) {
     return this.ready.contains(ChunkPos.pack(cx, cz));

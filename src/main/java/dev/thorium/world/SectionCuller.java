@@ -37,9 +37,9 @@ final class SectionCuller {
     }
     for (int i = 0; i < count; i++) {
       ThoriumSection section = visible.get(i);
-      this.positions[i * AXES] = section.x;
-      this.positions[i * AXES + 1] = section.y;
-      this.positions[i * AXES + 2] = section.z;
+      this.positions[i * AXES] = section.chunkX;
+      this.positions[i * AXES + 1] = section.sectionY;
+      this.positions[i * AXES + 2] = section.chunkZ;
       System.arraycopy(section.allBox, 0, this.whole, i * BOX, BOX);
       System.arraycopy(
           section.groupBoxes, 0, this.groups, i * MeshBounds.BOX_BYTES, MeshBounds.BOX_BYTES);

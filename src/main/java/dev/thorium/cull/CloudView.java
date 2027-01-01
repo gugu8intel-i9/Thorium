@@ -31,11 +31,11 @@ public final class CloudView {
 
   /** Follows the camera; true when the clouds must be gathered again. */
   public boolean update(float relativeBottomY) {
-    Minecraft minecraft = Minecraft.getInstance();
-    Camera camera = minecraft.gameRenderer.mainCamera();
+    Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
+    float width = Minecraft.getInstance().getWindow().getWidth();
+    int height = Math.max(1, Minecraft.getInstance().getWindow().getHeight());
     double tan = Math.tan(Math.toRadians(camera.getFov()) * 0.5);
-    double aspect =
-        (double) minecraft.getWindow().getWidth() / Math.max(1, minecraft.getWindow().getHeight());
+    double aspect = width / height;
     double angle = Math.atan(tan * Math.sqrt(1.0 + aspect * aspect));
     boolean still =
         Math.abs(relativeBottomY - this.bottomY) <= RISE
@@ -55,6 +55,7 @@ public final class CloudView {
     return true;
   }
 
+  /** Whether a cell of cloud could be in view. */
   public boolean mayShow(int cellX, int cellZ) {
     if (this.all) {
       return true;

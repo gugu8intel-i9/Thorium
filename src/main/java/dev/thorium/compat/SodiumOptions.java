@@ -6,6 +6,7 @@ import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
+/** Thorium's page in Sodium's settings. */
 public final class SodiumOptions implements ConfigEntryPoint {
   @Override
   public void registerConfigLate(ConfigBuilder builder) {

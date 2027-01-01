@@ -14,11 +14,8 @@ public final class GpuBuffer {
   public GpuBuffer(long bytes, int textureFormat) {
     Gpu.require();
     this.readAsTexture = textureFormat != 0;
-    try {
-      this.handle = (int) GpuFunctions.ARENA_CREATE.invokeExact(bytes, textureFormat);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    this.handle =
+        NativeLibrary.call(() -> (int) GpuFunctions.ARENA_CREATE.invokeExact(bytes, textureFormat));
   }
 
   /** A section's quads in memory, and what is needed to make plain vertices of them. */
@@ -31,6 +28,7 @@ public final class GpuBuffer {
     /** What kind of quads, and how many units of them. */
     public record Shape(int kind, long units) {}
 
+    /** Shares everything with the caller. */
     public Quads(ByteBuffer data, Shape shape, int[] origin, float[] materials) {
       this.data = data;
       this.shape = shape;
@@ -38,107 +36,92 @@ public final class GpuBuffer {
       this.materials = materials;
     }
 
-    public ByteBuffer data() {
+    ByteBuffer data() {
       return this.data;
     }
 
-    public int kind() {
+    int kind() {
       return this.shape.kind;
     }
 
-    public long units() {
+    long units() {
       return this.shape.units;
     }
 
-    public int[] origin() {
+    int[] origin() {
       return this.origin;
     }
 
-    public float[] materials() {
+    float[] materials() {
       return this.materials;
     }
   }
 
+  /** Whether shaders read it as a texture. */
   public boolean readAsTexture() {
     return this.readAsTexture;
   }
 
   /** Its GL name. */
   public int name() {
-    try {
-      return (int) GpuFunctions.ARENA_BUFFER.invokeExact(this.handle);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return NativeLibrary.call(() -> (int) GpuFunctions.ARENA_BUFFER.invokeExact(this.handle));
   }
 
   /** GL name of the texture that reads it. */
   public int texture() {
-    try {
-      return (int) GpuFunctions.ARENA_TEXTURE.invokeExact(this.handle);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return NativeLibrary.call(() -> (int) GpuFunctions.ARENA_TEXTURE.invokeExact(this.handle));
   }
 
+  /** Makes it bigger at once and keeps what is in it. */
   public void grow(long oldBytes, long newBytes) {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.ARENA_GROW.invokeExact(this.handle, oldBytes, newBytes);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
+  /** Starts making it bigger; {@link #growStep} does the copying. */
   public void beginGrowing(long newBytes) {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.ARENA_GROW_BEGIN.invokeExact(this.handle, newBytes);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
   /** Copies up to {@code mostBytes} more into the bigger buffer; true once it has taken over. */
   public boolean growStep(long mostBytes) {
-    try {
-      return (int) GpuFunctions.ARENA_GROW_STEP.invokeExact(this.handle, mostBytes) != 0;
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    return NativeLibrary.call(
+            () -> (int) GpuFunctions.ARENA_GROW_STEP.invokeExact(this.handle, mostBytes))
+        != 0;
   }
 
   /** Writes {@code word} at the start of each unit. */
   public void fill(long firstUnit, long units, int unitBytes, int word) {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.ARENA_FILL.invokeExact(this.handle, firstUnit, units, unitBytes, word);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
+  /** Writes into the buffer. */
   public void upload(long byteOffset, int[] data) {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.ARENA_UPLOAD_HEAP.invokeExact(
           this.handle, byteOffset, MemorySegment.ofArray(data), (long) data.length * Integer.BYTES);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
+  /** Writes into the buffer. */
   public void upload(long byteOffset, ByteBuffer data) {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.ARENA_UPLOAD.invokeExact(
           this.handle,
           byteOffset,
           MemorySegment.ofAddress(MemoryUtil.memAddress(data)),
           (long) data.remaining());
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 
   /** Uploads quads as plain vertices. */
   public void uploadVertices(long byteOffset, Quads quads) {
-    try {
+    NativeLibrary.run(() -> {
       GpuFunctions.MIRROR_UPLOAD.invokeExact(
           this.handle,
           byteOffset,
@@ -148,8 +131,6 @@ public final class GpuBuffer {
           MemorySegment.ofArray(quads.origin),
           MemorySegment.ofArray(quads.materials),
           quads.materials.length);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    });
   }
 }

@@ -1,15 +1,15 @@
 package dev.thorium.mesh;
 
+import dev.thorium.render.SpriteAnimation;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
-import net.minecraft.client.renderer.texture.SpriteContents;
 import org.lwjgl.system.MemoryUtil;
 
 /** A mesh in one piece of memory outside Java's heap. */
 final class PackedMesh {
   private final ByteBuffer data;
-  private final SpriteContents[] animated;
+  private final SpriteAnimation.Seen[] animated;
 
   PackedMesh(ThoriumMesh mesh) {
     this.animated = mesh.animated;

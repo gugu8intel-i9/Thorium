@@ -29,6 +29,7 @@ public final class ThoriumMesher {
 
   private record Workspace(SectionGatherer gatherer, KernelRunner kernel) {}
 
+  /** One for each way the world can look; kept until the settings change. */
   public ThoriumMesher(Looks looks, Registries registries) {
     this.table = looks.table;
     this.workspace =
@@ -40,7 +41,7 @@ public final class ThoriumMesher {
         });
   }
 
-  public BlockStateTable table() {
+  BlockStateTable table() {
     return this.table;
   }
 

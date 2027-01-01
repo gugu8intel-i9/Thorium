@@ -12,16 +12,18 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Hud.class)
-public class HudCrosshairMixin {
+class HudCrosshairMixin {
   @WrapOperation(
       method = "extractCrosshair",
       at =
           @At(
               value = "INVOKE",
               target =
-                  "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+                  "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/"
+                      + "minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;"
+                      + "IIII)V",
               ordinal = 0))
-  private void thoriumCrosshair(
+  void thoriumCrosshair(
       GuiGraphicsExtractor g,
       GuiPipeline pipeline,
       Identifier sprite,

@@ -28,7 +28,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({LevelExtractor.class})
-public class LevelExtractorTerrainMixin {
+class LevelExtractorTerrainMixin {
   @Shadow @Nullable private ClientLevel level;
   @Shadow @Final private LevelRenderer levelRenderer;
 
@@ -36,7 +36,7 @@ public class LevelExtractorTerrainMixin {
       method = {"setSectionDirty(IIIZ)V"},
       at = {@At("HEAD")},
       cancellable = true)
-  private void thoriumMarkDirty(
+  void thoriumMarkDirty(
       int sectionX, int sectionY, int sectionZ, boolean playerChanged, CallbackInfo ci) {
     if (ThoriumWorld.INSTANCE.isActive()) {
       ThoriumWorld.INSTANCE.markDirty(sectionX, sectionY, sectionZ, playerChanged);
@@ -48,7 +48,7 @@ public class LevelExtractorTerrainMixin {
       method = {"countRenderedSections"},
       at = {@At("HEAD")},
       cancellable = true)
-  private void thoriumCountSections(CallbackInfoReturnable<Integer> cir) {
+  void thoriumCountSections(CallbackInfoReturnable<Integer> cir) {
     if (ThoriumWorld.INSTANCE.isActive()) {
       int count = 0;
 
@@ -65,7 +65,7 @@ public class LevelExtractorTerrainMixin {
   @Inject(
       method = {"extractVisibleBlockEntities"},
       at = {@At("TAIL")})
-  private void thoriumExtractBlockEntities(
+  void thoriumExtractBlockEntities(
       Camera camera, float partialTick, LevelRenderState levelRenderState, CallbackInfo unusedCi) {
     if (!ThoriumWorld.INSTANCE.isActive() || this.level == null) {
       return;

@@ -69,6 +69,7 @@ public final class HiZ {
         RenderSystem.getDevice().getDeviceInfo().isZZeroToOne());
   }
 
+  /** Takes this frame's view, and any picture that is ready. */
   public void beginFrame(CameraRenderState state) {
     ProjectionCapture.viewProjection(state, this.viewProjection);
     this.camera = state.pos;
@@ -90,7 +91,7 @@ public final class HiZ {
     }
   }
 
-  public boolean hasData() {
+  boolean hasData() {
     return this.pyramid.isValid() && enabled();
   }
 
@@ -129,6 +130,7 @@ public final class HiZ {
             new NativeCulling.Frustum(frustum, masks));
   }
 
+  /** Starts over, for a new world. */
   public void reset() {
     this.pyramid.invalidate();
     this.lastCamera = null;
@@ -154,8 +156,8 @@ public final class HiZ {
     }
     int slot = gpu.hizCapture(depth, target.width, target.height);
     if (slot < 0) {
-      Thorium.LOGGER.error(
-          "Occlusion capture failed, occlusion culling disabled: {}", gpu.lastError());
+      String cause = gpu.lastError();
+      Thorium.LOGGER.error("Occlusion capture failed, occlusion culling disabled: {}", cause);
       this.failed = true;
       this.pyramid.invalidate();
       return;

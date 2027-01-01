@@ -16,6 +16,7 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
   private static final int MOST_PIXELS = 8;
   private static final int MOST_FPS = 120;
 
+  /** Goes back to {@code lastScreen} when closed. */
   public ThoriumOptionsScreen(Screen lastScreen, Options options) {
     super(lastScreen, options, Component.translatable("thorium.options.title"));
   }

@@ -20,10 +20,12 @@ import net.fabricmc.loader.api.FabricLoader;
  * The Rust library. Keep linked functions in static final fields, so that calls to them are direct.
  */
 public final class NativeLibrary {
+  static final String PLATFORM = platform();
   private static final SymbolLookup SYMBOLS = open();
 
   private NativeLibrary() {}
 
+  /** Finds a function of the native library. */
   @SuppressWarnings("restricted") // calling native code is always a restricted method
   public static MethodHandle link(String name, FunctionDescriptor type) {
     return Linker.nativeLinker().downcallHandle(SYMBOLS.findOrThrow(name), type);
@@ -36,12 +38,37 @@ public final class NativeLibrary {
         .downcallHandle(SYMBOLS.findOrThrow(name), type, Linker.Option.critical(true));
   }
 
-  /** Native functions declare Throwable but only fail if linked wrongly. */
-  public static IllegalStateException failure(Throwable cause) {
-    return new IllegalStateException("native call failed", cause);
+  /** A call to a linked function. */
+  public interface NativeCall<T> {
+    /** Calls the function. */
+    T run() throws Throwable;
   }
 
-  static String platform() {
+  /** A call to a linked function that returns nothing. */
+  public interface NativeAction {
+    /** Calls the function. */
+    void run() throws Throwable;
+  }
+
+  /** Calls a linked function, which only fails if it was linked wrongly. */
+  @SuppressWarnings("PMD.AvoidCatchingGenericException") // invokeExact declares Throwable
+  public static <T> T call(NativeCall<T> call) {
+    try {
+      return call.run();
+    } catch (Throwable e) {
+      throw new IllegalStateException("native call failed", e);
+    }
+  }
+
+  /** The same for one that returns nothing. */
+  public static void run(NativeAction action) {
+    call(() -> {
+      action.run();
+      return true;
+    });
+  }
+
+  private static String platform() {
     String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
     String arch =
         switch (System.getProperty("os.arch", "").toLowerCase(Locale.ROOT)) {
@@ -59,7 +86,7 @@ public final class NativeLibrary {
 
   @SuppressWarnings("restricted") // loading native code is always a restricted method
   private static SymbolLookup open() {
-    String resource = "natives/" + platform();
+    String resource = "natives/" + PLATFORM;
     try (InputStream in = NativeLibrary.class.getClassLoader().getResourceAsStream(resource)) {
       if (in == null) {
         throw new FileNotFoundException("not built for this platform: " + resource);

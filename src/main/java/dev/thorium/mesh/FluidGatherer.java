@@ -1,6 +1,7 @@
 package dev.thorium.mesh;
 
 import dev.thorium.world.SectionSnapshot;
+import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Map;
@@ -26,7 +27,7 @@ final class FluidGatherer {
   private final FluidStateModelSet models;
   private final ModelEncoder sprites;
   private final Map<FluidState, Look> looks = new Reference2ObjectOpenHashMap<>();
-  private final Reference2IntOpenHashMap<Fluid> groupIds = new Reference2IntOpenHashMap<>();
+  private final Reference2IntMap<Fluid> groupIds = new Reference2IntOpenHashMap<>();
   private final IntBuilder records = new IntBuilder();
   private final int[] groups = new int[Grid.VOLUME];
   private final float[] heights = new float[Grid.VOLUME];
@@ -75,9 +76,9 @@ final class FluidGatherer {
     ModelEncoder.noteAnimated(look.still, animated);
     ModelEncoder.noteAnimated(look.flowing, animated);
     int above = Grid.index(place.x(), place.y() + 1, place.z());
-    boolean top =
+    final boolean top =
         this.groups[above] != look.group && (this.scan.flags[above] & BlockStateTable.OPAQUE) == 0;
-    int end = this.records.size + MeshInput.FLUID_INTS;
+    final int end = this.records.size + MeshInput.FLUID_INTS;
     this.records.add(place.index());
     this.records.add(look.layer);
     this.records.add(
@@ -105,7 +106,6 @@ final class FluidGatherer {
   /** The texture of the surface, turned to the way it flows. */
   private void top(Look look, Vec3 flow) {
     boolean still = flow.x == 0.0 && flow.z == 0.0;
-    TextureAtlasSprite sprite = still ? look.still : look.flowing;
     float angle = (float) Math.atan2(flow.z, flow.x) - (float) (Math.PI / 2);
     float sin = (float) Math.sin(angle) * QUARTER;
     float cos = (float) Math.cos(angle) * QUARTER;
@@ -118,8 +118,8 @@ final class FluidGatherer {
         u = 0.5F + fromMiddleU * cos - fromMiddleV * sin;
         v = 0.5F + fromMiddleU * sin + fromMiddleV * cos;
       }
-      this.records.add(Float.floatToRawIntBits(sprite.getU(u)));
-      this.records.add(Float.floatToRawIntBits(sprite.getV(v)));
+      this.records.add(Float.floatToRawIntBits((still ? look.still : look.flowing).getU(u)));
+      this.records.add(Float.floatToRawIntBits((still ? look.still : look.flowing).getV(v)));
     }
   }
 

@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /** Glass behind a command's help and error lines. */
 @Mixin(CommandSuggestions.class)
-public class CommandHelpGlassMixin {
+class CommandHelpGlassMixin {
   private static final int SIDE = 3;
   private static final int RADIUS = 5;
 
@@ -22,7 +22,7 @@ public class CommandHelpGlassMixin {
           @At(
               value = "INVOKE",
               target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"))
-  private void thoriumGlass(
+  void thoriumGlass(
       GuiGraphicsExtractor g,
       int left,
       int top,

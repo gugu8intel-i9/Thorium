@@ -20,19 +20,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** One pane of glass behind all the chat's lines, in place of a dark strip behind each. */
 @Mixin(ChatComponent.class)
-public abstract class ChatGlassMixin {
+abstract class ChatGlassMixin {
   private static final String PICTURE =
-      "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V";
+      "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/"
+          + "minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/"
+          + "ChatComponent$DisplayMode;Z)V";
   private static final String LINES =
-      "extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V";
+      "extractRenderState(Lnet/minecraft/client/gui/components/"
+          + "ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/"
+          + "ChatComponent$DisplayMode;)V";
   private static final String FOR_EACH =
-      "Lnet/minecraft/client/gui/components/ChatComponent;forEachLine(Lnet/minecraft/client/gui/components/ChatComponent$AlphaCalculator;Lnet/minecraft/client/gui/components/ChatComponent$LineConsumer;)I";
+      "Lnet/minecraft/client/gui/components/ChatComponent;forEachLine(Lnet/"
+          + "minecraft/client/gui/components/ChatComponent$AlphaCalculator;Lnet/"
+          + "minecraft/client/gui/components/ChatComponent$LineConsumer;)I";
 
   @Shadow
   public abstract boolean isChatFocused();
 
   @Inject(method = PICTURE, at = @At("HEAD"))
-  private void thoriumBegin(
+  void thoriumBegin(
       CallbackInfo unusedCi,
       @Local(argsOnly = true) GuiGraphicsExtractor g,
       @Local(argsOnly = true) Font font) {
@@ -40,7 +46,7 @@ public abstract class ChatGlassMixin {
   }
 
   @Inject(method = PICTURE, at = @At("RETURN"))
-  private void thoriumEnd(CallbackInfo unusedCi) {
+  void thoriumEnd(CallbackInfo unusedCi) {
     ChatGlass.end();
   }
 
@@ -50,7 +56,9 @@ public abstract class ChatGlassMixin {
           @At(
               value = "INVOKE",
               target =
-                  "Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;fill(IIIII)V"))
+                  "Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;"
+                      + "fill(IIIII)V"))
+  @SuppressWarnings("unused") // Mixin calls it, and wants it private.
   private static void thoriumLine(
       @Coerce Object access,
       int left,
@@ -71,7 +79,7 @@ public abstract class ChatGlassMixin {
   @Inject(
       method = LINES,
       at = @At(value = "INVOKE", target = FOR_EACH, ordinal = 0, shift = At.Shift.AFTER))
-  private void thoriumPane(CallbackInfo unusedCi) {
+  void thoriumPane(CallbackInfo unusedCi) {
     ChatGlass.draw();
   }
 
@@ -79,6 +87,7 @@ public abstract class ChatGlassMixin {
    * Room for the glass's rounded edge at the side of the screen; where you can click moves along.
    */
   @ModifyConstant(method = "lambda$extractRenderState$0", constant = @Constant(floatValue = 4.0F))
+  @SuppressWarnings("unused") // Mixin calls it, and wants it private.
   private static float thoriumLeft(float left) {
     return ChatGlass.left(left);
   }

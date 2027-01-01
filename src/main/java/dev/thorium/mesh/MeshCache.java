@@ -22,18 +22,22 @@ public final class MeshCache {
 
   private record Entry(long hash, PackedMesh mesh) {}
 
+  /** Keeps at most this many bytes. */
   public MeshCache(long budgetBytes) {
     this.budgetBytes = budgetBytes;
   }
 
+  /** How many bytes are in use. */
   public synchronized long usedBytes() {
     return this.usedBytes;
   }
 
+  /** How often a finished mesh could be used again. */
   public synchronized long hits() {
     return this.hits;
   }
 
+  /** How often there was none to use again. */
   public synchronized long misses() {
     return this.misses;
   }
@@ -84,6 +88,7 @@ public final class MeshCache {
     }
   }
 
+  /** Drops every mesh. */
   public synchronized void clear() {
     this.entries.values().forEach(this::forget);
     this.entries.clear();

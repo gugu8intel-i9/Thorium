@@ -29,6 +29,7 @@ public final class ChatGlass {
 
   private ChatGlass() {}
 
+  /** The chat is about to be drawn. */
   public static void begin(GuiGraphicsExtractor g, Font chatFont, boolean chatOpen) {
     if (Features.GLASS_BARS.chat()) {
       graphics = g;
@@ -41,10 +42,12 @@ public final class ChatGlass {
     }
   }
 
+  /** The chat is done. */
   public static void end() {
     graphics = null;
   }
 
+  /** Where the chat's lines start, given where Minecraft puts them. */
   public static float left(float normal) {
     return Features.GLASS_BARS.chat() ? LEFT : normal;
   }
@@ -68,6 +71,7 @@ public final class ChatGlass {
     }
   }
 
+  /** Draws the pane behind all lines found so far. */
   public static void draw() {
     if (graphics != null && shown > 0.0F) {
       int tall = Math.round(height) + 2 * PADDING - 1;

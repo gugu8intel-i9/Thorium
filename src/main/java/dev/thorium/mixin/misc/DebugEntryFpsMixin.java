@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({DebugEntryFps.class})
-public class DebugEntryFpsMixin {
+class DebugEntryFpsMixin {
   @Unique private static final int THORIUM_PARTS = 5;
 
   @Unique
@@ -28,7 +28,7 @@ public class DebugEntryFpsMixin {
   @Inject(
       method = {"display"},
       at = {@At("TAIL")})
-  private void thoriumRenderer(
+  void thoriumRenderer(
       CallbackInfo unusedCi, @Local(argsOnly = true) DebugScreenDisplayer displayer) {
     displayer.addPriorityLine(thoriumLine());
     displayer.addPriorityLine(FrameReport.limitLine());

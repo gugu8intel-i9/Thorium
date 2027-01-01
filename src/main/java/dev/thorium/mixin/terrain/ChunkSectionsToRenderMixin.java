@@ -15,14 +15,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({ChunkSectionsToRender.class})
-public class ChunkSectionsToRenderMixin {
+class ChunkSectionsToRenderMixin {
   @Unique private static final OcclusionCapture THORIUM_CAPTURE = new OcclusionCapture();
 
   @Inject(
       method = {"renderGroup"},
       at = {@At("HEAD")},
       cancellable = true)
-  private void thoriumRenderGroup(
+  void thoriumRenderGroup(
       CallbackInfo ci,
       @Local(argsOnly = true) ChunkSectionLayerGroup group,
       @Local(argsOnly = true) ChunkSectionsToRender.ImprovedFogTextures fog,
@@ -52,7 +52,7 @@ public class ChunkSectionsToRenderMixin {
   @Inject(
       method = {"renderGroup"},
       at = {@At("TAIL")})
-  private void thoriumAfterVanillaGroup(
+  void thoriumAfterVanillaGroup(
       CallbackInfo unusedCi, @Local(argsOnly = true) ChunkSectionLayerGroup group) {
     thoriumAfterGroup(group);
   }

@@ -62,7 +62,10 @@ final class LauncherProfiles {
         i = stringEnd(json, i);
       } else if (c == '{') {
         level++;
-      } else if (c == '}' && --level == 0) {
+      } else if (c == '}') {
+        level--;
+      }
+      if (level == 0) {
         return i;
       }
     }

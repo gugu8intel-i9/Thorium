@@ -80,7 +80,7 @@ final class PanelCarver {
     if (!carver.isPanel()) {
       return List.of();
     }
-    carver.clearBorder(path.equals(BOOK) ? BOOK_BORDER : BORDER);
+    carver.clearBorder(BOOK.equals(path) ? BOOK_BORDER : BORDER);
     carver.findWells();
     for (Box well : carver.wells) {
       carver.clear(well, image.getPixel(well.x() + 2, well.y() + 2) & RGB);

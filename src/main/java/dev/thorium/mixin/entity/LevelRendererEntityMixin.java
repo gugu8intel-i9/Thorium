@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelRenderer.class)
-public class LevelRendererEntityMixin {
+class LevelRendererEntityMixin {
   @Inject(method = "render", at = @At("RETURN"))
-  private void thoriumEndFrame(CallbackInfo unusedCi) {
+  void thoriumEndFrame(CallbackInfo unusedCi) {
     Culling.endFrame();
     Benchmark.onFrame();
   }

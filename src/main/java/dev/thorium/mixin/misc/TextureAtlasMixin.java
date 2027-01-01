@@ -11,16 +11,16 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(TextureAtlas.class)
-public class TextureAtlasMixin {
+class TextureAtlasMixin {
   @Shadow @Final private Identifier location;
 
   @Inject(method = "cycleAnimationFrames", at = @At("HEAD"))
-  private void thoriumBegin(CallbackInfo unusedCi) {
+  void thoriumBegin(CallbackInfo unusedCi) {
     SpriteAnimation.beginTick(SpriteAnimation.BLOCK_ATLAS.equals(this.location));
   }
 
   @Inject(method = "cycleAnimationFrames", at = @At("RETURN"))
-  private void thoriumEnd(CallbackInfo unusedCi) {
+  void thoriumEnd(CallbackInfo unusedCi) {
     SpriteAnimation.endTick();
   }
 }

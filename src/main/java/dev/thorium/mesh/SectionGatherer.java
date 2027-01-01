@@ -1,5 +1,6 @@
 package dev.thorium.mesh;
 
+import dev.thorium.render.SpriteAnimation;
 import dev.thorium.world.SectionSnapshot;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
@@ -86,10 +87,10 @@ final class SectionGatherer {
         + this.fluids.records().size / MeshInput.FLUID_INTS * MeshInput.FLUID_QUADS;
   }
 
-  SpriteContents[] animatedSprites() {
+  SpriteAnimation.Seen[] animatedSprites() {
     return this.animated.isEmpty()
         ? ThoriumMesh.NO_SPRITES
-        : this.animated.toArray(SpriteContents[]::new);
+        : this.animated.toArray(SpriteAnimation.Seen[]::new);
   }
 
   private void block(SectionScan.BlockPlace place, int visible) {
@@ -111,7 +112,7 @@ final class SectionGatherer {
     if (model == null) {
       return;
     }
-    BlockState state = this.snapshot.states[index];
+    final BlockState state = this.snapshot.states[index];
     this.random.setSeed(mixSeed(this.pos.getX(), this.pos.getY(), this.pos.getZ()));
     this.parts.clear();
     model.collectParts(this.random, this.parts);
@@ -129,7 +130,7 @@ final class SectionGatherer {
   }
 
   private void cell(int index, int visible, ModelEncoder.Variant variant) {
-    BlockState state = this.snapshot.states[index];
+    final BlockState state = this.snapshot.states[index];
     boolean solid =
         (this.scan.flags[index] & BlockStateTable.FORCE_OPAQUE) != 0
             || (this.solidLeaves && state.getBlock() instanceof LeavesBlock);

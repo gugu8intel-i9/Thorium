@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Leaves out Minecraft's own draws of the part "/thorium cost" is pricing. */
 @Mixin(FrontendRenderPass.class)
-public class PartCostsPassMixin {
+class PartCostsPassMixin {
   @Shadow private FrontendRenderPipeline boundPipeline;
 
   @Inject(
@@ -26,7 +26,7 @@ public class PartCostsPassMixin {
       },
       at = @At("HEAD"),
       cancellable = true)
-  private void thoriumLeaveOut(CallbackInfo ci) {
+  void thoriumLeaveOut(CallbackInfo ci) {
     if (PartCosts.INSTANCE.running()
         && this.boundPipeline != null
         && PartCosts.skipsPipeline(this.boundPipeline.name())) {

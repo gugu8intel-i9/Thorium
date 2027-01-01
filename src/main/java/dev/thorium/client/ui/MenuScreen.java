@@ -65,13 +65,14 @@ public final class MenuScreen extends PageScreen {
   private int contentHeight;
   private Box panel = new Box(0, 0, 0, 0);
 
+  /** Goes back to {@code parent} when closed, or to the game if that is null. */
   public MenuScreen(@Nullable Screen parent) {
     super(Component.translatable("thorium.menu.title"));
     this.parent = parent;
   }
 
   /** Straight to one feature's settings. */
-  MenuScreen(@Nullable Screen parent, Feature feature) {
+  public MenuScreen(@Nullable Screen parent, Feature feature) {
     this(parent);
     this.opened = feature;
   }

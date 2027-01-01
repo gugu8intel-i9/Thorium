@@ -26,6 +26,7 @@ public final class PartCosts {
 
   private static final int ROUNDS = 4;
 
+  /** What can be left out of the picture to see what it costs. */
   public enum Part {
     LAND("land"),
     WATER("water and glass"),
@@ -65,6 +66,7 @@ public final class PartCosts {
     }
   }
 
+  /** Whether this part is being left out right now. */
   public static boolean skips(Part part) {
     return skipped == part;
   }
@@ -99,11 +101,12 @@ public final class PartCosts {
     }
   }
 
+  /** Whether it is measuring. */
   public boolean running() {
     return this.output != null;
   }
 
-  public boolean start(Consumer<String> output) {
+  boolean start(Consumer<String> output) {
     if (this.running() || Minecraft.getInstance().level == null) {
       return false;
     }
@@ -125,14 +128,14 @@ public final class PartCosts {
     skipped = phase % 2 == 1 ? Part.values()[phase / 2 % Part.values().length] : null;
   }
 
+  /** Called after every frame. */
   public void onFrame(long now) {
     long interval = now - this.lastFrame;
     this.lastFrame = now;
     if (this.output != null) {
-      Minecraft minecraft = Minecraft.getInstance();
-      if (minecraft.level == null) {
+      if (Minecraft.getInstance().level == null) {
         this.stop();
-      } else if (minecraft.isPaused() || !minecraft.isWindowActive()) {
+      } else if (Minecraft.getInstance().isPaused() || !Minecraft.getInstance().isWindowActive()) {
         this.begin(this.phase, now);
       } else if (now - this.phaseStart >= SETTLE_NANOS && interval < PHASE_NANOS) {
         this.sum += interval / 1.0E6;
@@ -173,7 +176,6 @@ public final class PartCosts {
 
   private void report() {
     double all = this.whole.stream().mapToDouble(d -> d).average().orElse(0.0);
-    Minecraft minecraft = Minecraft.getInstance();
     Gpu gpu = Gpu.get();
     this.say(
         String.format(
@@ -181,8 +183,8 @@ public final class PartCosts {
             "Thorium: a whole frame takes %.1f ms (%.0f FPS) at %dx%d, %s",
             all,
             1000.0 / all,
-            minecraft.getWindow().getWidth(),
-            minecraft.getWindow().getHeight(),
+            Minecraft.getInstance().getWindow().getWidth(),
+            Minecraft.getInstance().getWindow().getHeight(),
             gpu == null ? "unknown card" : gpu.renderer()));
     Part[] order = Part.values();
     Arrays.sort(order, (a, b) -> Double.compare(this.mean(b), this.mean(a)));
@@ -195,7 +197,7 @@ public final class PartCosts {
           String.format(Locale.ROOT, "%6.1f ms  %s (+-%.1f)", this.mean(part), part.label, spread));
     }
 
-    if (minecraft.options.enableVsync().get()) {
+    if (Minecraft.getInstance().options.enableVsync().get()) {
       this.say("VSync is on, which hides most of this: turn it off and run it again.");
     }
   }

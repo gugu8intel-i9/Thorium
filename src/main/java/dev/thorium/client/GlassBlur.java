@@ -3,7 +3,6 @@ package dev.thorium.client;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -64,23 +63,22 @@ public final class GlassBlur {
 
   /** The blurred picture, as big as an eighth of the window. */
   static GpuTextureView behind() {
-    Window window = Minecraft.getInstance().getWindow();
-    int width = Math.max(1, window.getWidth() / 4);
-    int height = Math.max(1, window.getHeight() / 4);
-    if (quarter == null) {
-      quarter = new TextureTarget("Thorium glass 1/4", width, height, GpuFormat.RGBA8_UNORM, null);
-      eighth =
-          new TextureTarget(
-              "Thorium glass 1/8",
-              Math.max(1, width / 2),
-              Math.max(1, height / 2),
-              GpuFormat.RGBA8_UNORM,
-              null);
-    } else if (quarter.width != width || quarter.height != height) {
-      quarter.resize(width, height);
-      eighth.resize(Math.max(1, width / 2), Math.max(1, height / 2));
-    }
+    int width = Math.max(1, Minecraft.getInstance().getWindow().getWidth() / 4);
+    int height = Math.max(1, Minecraft.getInstance().getWindow().getHeight() / 4);
+    quarter = sized(quarter, "Thorium glass 1/4", width, height);
+    eighth = sized(eighth, "Thorium glass 1/8", Math.max(1, width / 2), Math.max(1, height / 2));
     return eighth.getColorTextureView();
+  }
+
+  private static RenderTarget sized(
+      @Nullable RenderTarget target, String name, int width, int height) {
+    if (target == null) {
+      return new TextureTarget(name, width, height, GpuFormat.RGBA8_UNORM, null);
+    }
+    if (target.width != width || target.height != height) {
+      target.resize(width, height);
+    }
+    return target;
   }
 
   /**
@@ -90,9 +88,8 @@ public final class GlassBlur {
     if (PANES.isEmpty() || quarter == null || eighth == null) {
       return;
     }
-    Minecraft mc = Minecraft.getInstance();
-    shrink(mc.gameRenderer.mainRenderTarget(), quarter, mc);
-    shrink(quarter, eighth, mc);
+    shrink(Minecraft.getInstance().gameRenderer.mainRenderTarget(), quarter);
+    shrink(quarter, eighth);
     PANES.clear();
   }
 
@@ -100,9 +97,9 @@ public final class GlassBlur {
     return Math.clamp((int) (at * part), 0, size);
   }
 
-  private static void shrink(RenderTarget from, RenderTarget to, Minecraft mc) {
-    int guiScale = mc.getWindow().getGuiScale();
-    float part = to.width / (float) mc.getWindow().getWidth();
+  private static void shrink(RenderTarget from, RenderTarget to) {
+    int guiScale = Minecraft.getInstance().getWindow().getGuiScale();
+    float part = to.width / (float) Minecraft.getInstance().getWindow().getWidth();
     try (RenderPass pass =
         RenderSystem.getDevice()
             .createCommandEncoder()

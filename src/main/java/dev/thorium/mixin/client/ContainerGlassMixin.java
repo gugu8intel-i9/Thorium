@@ -15,9 +15,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * or more parts.
  */
 @Mixin(Screen.class)
-public class ContainerGlassMixin {
+class ContainerGlassMixin {
   @Inject(method = "extractBackground", at = @At("TAIL"))
-  private void thoriumPane(GuiGraphicsExtractor g, CallbackInfo unusedCi) {
+  void thoriumPane(GuiGraphicsExtractor g, CallbackInfo unusedCi) {
     if ((Object) this instanceof AbstractContainerScreen<?> screen) {
       ContainerAccess at = (ContainerAccess) screen;
       GlassPanels.background(

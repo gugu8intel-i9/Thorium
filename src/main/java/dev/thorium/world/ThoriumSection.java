@@ -2,26 +2,27 @@ package dev.thorium.world;
 
 import dev.thorium.mesh.MeshBounds;
 import dev.thorium.mesh.ThoriumMesh;
+import dev.thorium.render.SpriteAnimation;
 import java.nio.ByteBuffer;
 import java.util.List;
-import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
+/** One 16 by 16 by 16 piece of the world, and where its mesh is. */
 public final class ThoriumSection {
   /** Every pair of its sides can see each other. */
-  public static final long ALL_VISIBLE = (1L << 36) - 1;
+  static final long ALL_VISIBLE = (1L << 36) - 1;
 
   private static final ThoriumMesh UNBUILT = new ThoriumMesh();
   public final long key;
-  public final int x;
-  public final int y;
-  public final int z;
-  public final ThoriumSection[] neighbors = new ThoriumSection[6];
+  public final int chunkX;
+  public final int sectionY;
+  public final int chunkZ;
+  final ThoriumSection[] neighbors = new ThoriumSection[6];
   public int version;
-  public int appliedVersion = -1;
-  public boolean dirty = true;
-  public boolean playerDirty;
+  int appliedVersion = -1;
+  boolean dirty = true;
+  boolean playerDirty;
   public boolean built;
 
   /** Built while a chunk next to it was missing: its edge changes when that chunk arrives. */
@@ -31,10 +32,10 @@ public final class ThoriumSection {
    * Whether the uploaded mesh is the simple far version, and whether the camera's distance now asks
    * for it.
    */
-  public boolean lodBuilt;
+  boolean lodBuilt;
 
-  public boolean lodWanted;
-  public long lastBuildMs;
+  boolean lodWanted;
+  long lastBuildMs;
   public long visibility = ALL_VISIBLE;
   public List<BlockEntity> blockEntities = List.of();
   public final long[] kindOffset = new long[] {-1L, -1L, -1L, -1L, -1L};
@@ -42,7 +43,7 @@ public final class ThoriumSection {
   public final long[] kindDataUnits = new long[5];
   public final int[] freeQuads = new int[3];
   public int slot = -1;
-  public int nativeSlot = -1;
+  int nativeSlot = -1;
   public ByteBuffer ramCopy;
   public final long[] ramOffset = new long[5];
   public long ramBytes;
@@ -54,31 +55,31 @@ public final class ThoriumSection {
   public double sortX = Double.NaN;
   public double sortY;
   public double sortZ;
-  public boolean sortQueued;
+  boolean sortQueued;
 
   /** Its see-through faces all lie in one level sheet (still water), so their order never shows. */
   public boolean flatTranslucent;
 
-  public int visitedFrame = -1;
-  public int seenStamp = -1;
+  int visitedFrame = -1;
+  int seenStamp = -1;
   public long cullMask = 281474976710655L;
   public static final long ALL_GROUPS = 281474976710655L;
   public static final long HIDDEN = Long.MIN_VALUE;
   public int[][] gridGroupCounts = new int[2][48];
   public byte[] groupBoxes = MeshBounds.FULL_BOXES;
   public float[] allBox = UNBUILT.allBox;
-  public SpriteContents[] animated = ThoriumMesh.NO_SPRITES;
+  public SpriteAnimation.Seen[] animated = ThoriumMesh.NO_SPRITES;
 
   /** Solid faces (first word of each), drawn to find what is hidden behind them. */
   public int[] occluders = MeshBounds.NO_FACES;
 
-  public int travelDirs;
-  public int entryFace = -1;
+  int travelDirs;
+  int entryFace = -1;
 
-  public ThoriumSection(int x, int y, int z) {
-    this.x = x;
-    this.y = y;
-    this.z = z;
+  ThoriumSection(int x, int y, int z) {
+    this.chunkX = x;
+    this.sectionY = y;
+    this.chunkZ = z;
     this.key = SectionPos.asLong(x, y, z);
   }
 
@@ -94,19 +95,23 @@ public final class ThoriumSection {
     this.lodBuilt = mesh.lod;
   }
 
+  /** Whether anything of it can be drawn. */
   public boolean hasGeometry() {
     return this.slot >= 0;
   }
 
+  /** Its lowest block's x. */
   public int minBlockX() {
-    return this.x << 4;
+    return this.chunkX << 4;
   }
 
+  /** Its lowest block's y. */
   public int minBlockY() {
-    return this.y << 4;
+    return this.sectionY << 4;
   }
 
+  /** Its lowest block's z. */
   public int minBlockZ() {
-    return this.z << 4;
+    return this.chunkZ << 4;
   }
 }

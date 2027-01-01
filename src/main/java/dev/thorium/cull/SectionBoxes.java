@@ -10,6 +10,7 @@ public final class SectionBoxes {
   private final byte[] groups;
   private final int count;
 
+  /** Shares the arrays with the caller. */
   public SectionBoxes(int[] positions, float[] whole, byte[] groups, int count) {
     this.positions = positions;
     this.whole = whole;
@@ -17,18 +18,22 @@ public final class SectionBoxes {
     this.count = count;
   }
 
+  /** Three coordinates for each section. */
   public int[] positions() {
     return this.positions;
   }
 
+  /** The box round everything in each section. */
   public float[] whole() {
     return this.whole;
   }
 
+  /** The boxes round each part of a section. */
   public byte[] groups() {
     return this.groups;
   }
 
+  /** How many sections there are. */
   public int count() {
     return this.count;
   }

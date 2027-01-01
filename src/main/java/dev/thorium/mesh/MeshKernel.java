@@ -8,7 +8,7 @@ import java.util.Arrays;
  * Turns blocks into quads. The Rust core does this much faster; this one is the fallback, and what
  * Rust is checked against.
  */
-public final class MeshKernel {
+final class MeshKernel {
   private static final float EPS = 1.0E-4F;
   private static final int SLICE = 256;
   private static final int SIZE = 16;

@@ -15,15 +15,16 @@ import org.spongepowered.asm.mixin.injection.At;
  * screen.
  */
 @Mixin(Hud.class)
-public class HudVignetteMixin {
+class HudVignetteMixin {
   @WrapOperation(
       method = "extractVignette",
       at =
           @At(
               value = "INVOKE",
               target =
-                  "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V"))
-  private void thoriumSkipInvisible(
+                  "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lnet/minecraft/"
+                      + "client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V"))
+  void thoriumSkipInvisible(
       GuiGraphicsExtractor graphics,
       GuiPipeline pipeline,
       Identifier texture,

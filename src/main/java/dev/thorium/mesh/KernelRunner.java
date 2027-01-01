@@ -1,6 +1,7 @@
 package dev.thorium.mesh;
 
 import dev.thorium.nativebridge.NativeCore;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Arrays;
 
@@ -14,7 +15,7 @@ final class KernelRunner {
   private static final int MATERIAL_MASK = 0xFFFFFF;
   private static final int FIRST_BOUND = 4096;
   private final MaterialRegistry materials;
-  private final Long2IntOpenHashMap knownMaterials = new Long2IntOpenHashMap();
+  private final Long2IntMap knownMaterials = new Long2IntOpenHashMap();
   private final MeshKernel fallback = new MeshKernel();
   private int[] out = new int[MeshOutput.bound(FIRST_BOUND)];
   private int[] palette = new int[FIRST_BOUND];

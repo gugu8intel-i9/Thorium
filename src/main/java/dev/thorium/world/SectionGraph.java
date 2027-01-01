@@ -66,8 +66,10 @@ final class SectionGraph {
     start.travelDirs = 0;
     start.entryFace = -1;
     this.visible.add(start);
-    for (int i = 0; i < this.visible.size(); i++) {
-      this.visitNeighbors(this.visible.get(i), look);
+    int next = 0;
+    while (next < this.visible.size()) {
+      this.visitNeighbors(this.visible.get(next), look);
+      next++;
     }
   }
 
@@ -95,8 +97,8 @@ final class SectionGraph {
   }
 
   private boolean inView(ThoriumSection section, View view) {
-    int dx = section.x - view.x();
-    int dz = section.z - view.z();
+    int dx = section.chunkX - view.x();
+    int dz = section.chunkZ - view.z();
     int reach = view.distance() + 1;
     if (dx * dx + dz * dz > reach * reach) {
       return false;

@@ -7,9 +7,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(LevelRenderer.class)
-public class BlockOutlineMixin {
+class BlockOutlineMixin {
   @ModifyVariable(method = "submitHitOutline", at = @At("HEAD"), argsOnly = true, ordinal = 0)
-  private int thoriumColour(int colour) {
+  int thoriumColour(int colour) {
     return Features.OUTLINE.on() ? Features.OUTLINE.colour.get() : colour;
   }
 }

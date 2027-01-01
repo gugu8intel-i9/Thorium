@@ -13,10 +13,12 @@ import org.jspecify.annotations.Nullable;
 public final class GlIds {
   private GlIds() {}
 
+  /** The OpenGL name, or 0 for none. */
   public static int texture(@Nullable GpuTexture texture) {
     return (Object) texture instanceof GlTextureAccessor gl ? gl.thoriumId() : -1;
   }
 
+  /** The OpenGL name, or 0 for none. */
   public static int buffer(@Nullable GpuBuffer buffer) {
     return (Object) buffer instanceof GlBufferAccessor gl ? gl.thoriumHandle() : -1;
   }

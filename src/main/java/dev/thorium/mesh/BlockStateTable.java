@@ -21,17 +21,18 @@ import org.jspecify.annotations.Nullable;
 public final class BlockStateTable {
   public static final int AIR = 1;
   public static final int OPAQUE = 2;
-  public static final int HAS_MODEL = 4;
-  public static final int HAS_FLUID = 8;
-  public static final int CULL_ONLY = 16;
-  public static final int FORCE_OPAQUE = 32;
-  public static final int AO_OCCLUDER = 64;
+  static final int HAS_MODEL = 4;
+  static final int HAS_FLUID = 8;
+  static final int CULL_ONLY = 16;
+  static final int FORCE_OPAQUE = 32;
+  static final int AO_OCCLUDER = 64;
   private final BlockStateModelSet models;
   private final boolean cutoutLeaves;
   private final int[] flags;
   private final byte[] fullFaces;
   private final BlockStateModel[] modelCache;
 
+  /** Looks up every block state there is. */
   public BlockStateTable(BlockStateModelSet models, boolean cutoutLeaves) {
     this.models = models;
     this.cutoutLeaves = cutoutLeaves;
@@ -48,20 +49,30 @@ public final class BlockStateTable {
     }
   }
 
-  public static int id(BlockState state) {
+  static int id(BlockState state) {
     return Block.BLOCK_STATE_REGISTRY.getId(state);
   }
 
-  public int flags(int id) {
+  int flags(int id) {
     return this.flags[id];
   }
 
-  public int fullFaces(int id) {
+  int fullFaces(int id) {
     return this.fullFaces[id];
   }
 
-  @Nullable
-  public BlockStateModel model(int id) {
+  private static byte fullFaces(BlockState state) {
+    int faces = 0;
+    for (Direction direction : Direction.values()) {
+      VoxelShape shape = state.getFaceOcclusionShape(direction);
+      if (shape.equals(Shapes.block()) || Block.isFaceFull(shape, direction)) {
+        faces |= 1 << direction.get3DDataValue();
+      }
+    }
+    return (byte) faces;
+  }
+
+  @Nullable BlockStateModel model(int id) {
     return this.modelCache[id];
   }
 
@@ -86,17 +97,6 @@ public final class BlockStateTable {
 
   private static int flag(boolean set, int flag) {
     return set ? flag : 0;
-  }
-
-  private static byte fullFaces(BlockState state) {
-    int faces = 0;
-    for (Direction direction : Direction.values()) {
-      VoxelShape shape = state.getFaceOcclusionShape(direction);
-      if (shape.equals(Shapes.block()) || Block.isFaceFull(shape, direction)) {
-        faces |= 1 << direction.get3DDataValue();
-      }
-    }
-    return (byte) faces;
   }
 
   private static boolean isCullOnly(BlockStateModel model) {

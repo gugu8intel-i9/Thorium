@@ -87,6 +87,7 @@ public final class GpuTimes {
     return PART_MS[part.label()];
   }
 
+  /** How long the graphics card takes for the terrain. */
   public static double terrainMs() {
     return of(FramePart.TERRAIN) + of(FramePart.WATER);
   }

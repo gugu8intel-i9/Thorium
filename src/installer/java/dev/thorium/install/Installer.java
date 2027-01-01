@@ -51,7 +51,8 @@ public final class Installer {
           "Add Thorium "
               + installer.versions.getProperty("version")
               + " to the Minecraft launcher?\n\n"
-              + "It gets its own entry and folder. Your other versions and worlds stay as they are.\n"
+              + "It gets its own entry and folder. "
+              + "Your other versions and worlds stay as they are.\n"
               + "Close the Minecraft launcher first.";
       if (JOptionPane.showConfirmDialog(null, question, TITLE, JOptionPane.OK_CANCEL_OPTION)
           == JOptionPane.OK_OPTION) {
@@ -144,7 +145,8 @@ public final class Installer {
     String after =
         LauncherProfiles.with(
             before,
-            "{\n      \"name\": \"Thorium\",\n      \"type\": \"custom\",\n      \"icon\": \"Diamond_Block\",\n"
+            "{\n      \"name\": \"Thorium\",\n      \"type\": \"custom\",\n"
+                + "      \"icon\": \"Diamond_Block\",\n"
                 + "      \"created\": "
                 + quote(now)
                 + ",\n      \"lastUsed\": "

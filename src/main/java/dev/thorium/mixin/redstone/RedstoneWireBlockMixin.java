@@ -8,11 +8,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({RedstoneWireBlock.class})
-public abstract class RedstoneWireBlockMixin {
+abstract class RedstoneWireBlockMixin {
   @Inject(
       method = {"useExperimentalEvaluator"},
       at = {@At("HEAD")},
       cancellable = true)
+  @SuppressWarnings("unused") // Mixin calls it, and wants it private.
   private static void thoriumFastRedstone(CallbackInfoReturnable<Boolean> cir) {
     if (ThoriumConfig.get().fastRedstone) {
       cir.setReturnValue(true);

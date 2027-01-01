@@ -2,19 +2,20 @@ package dev.thorium.render;
 
 import java.util.Comparator;
 import java.util.Map.Entry;
+import java.util.NavigableMap;
+import java.util.NavigableSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-public final class RangeAllocator {
-  private final TreeMap<Long, Long> byOffset = new TreeMap<>();
-  private final TreeSet<RangeAllocator.Block> bySize =
-      new TreeSet<>(
-          Comparator.comparingLong(RangeAllocator.Block::size)
-              .thenComparingLong(RangeAllocator.Block::offset));
+/** Hands out pieces of a long row of units, from the smallest gap that is big enough. */
+final class RangeAllocator {
+  private final NavigableMap<Long, Long> byOffset = new TreeMap<>();
+  private final NavigableSet<Block> bySize =
+      new TreeSet<>(Comparator.comparingLong(Block::size).thenComparingLong(Block::offset));
   private long capacity;
   private long used;
 
-  public RangeAllocator(long capacity) {
+  RangeAllocator(long capacity) {
     this.capacity = capacity;
     this.addFree(0L, capacity);
   }
@@ -32,7 +33,7 @@ public final class RangeAllocator {
       throw new IllegalArgumentException("size " + size);
     }
 
-    RangeAllocator.Block fit = this.bySize.ceiling(new RangeAllocator.Block(-1L, size));
+    Block fit = this.bySize.ceiling(new Block(-1L, size));
     if (fit == null) {
       return -1L;
     }
@@ -74,12 +75,12 @@ public final class RangeAllocator {
 
   private void addFree(long offset, long size) {
     this.byOffset.put(offset, size);
-    this.bySize.add(new RangeAllocator.Block(offset, size));
+    this.bySize.add(new Block(offset, size));
   }
 
   private void removeFree(long offset, long size) {
     this.byOffset.remove(offset);
-    this.bySize.remove(new RangeAllocator.Block(offset, size));
+    this.bySize.remove(new Block(offset, size));
   }
 
   private record Block(long offset, long size) {}

@@ -1,6 +1,5 @@
 package dev.thorium.client.hud;
 
-import dev.thorium.client.Feature.About;
 import dev.thorium.client.Lettering;
 import java.util.List;
 import java.util.function.Function;

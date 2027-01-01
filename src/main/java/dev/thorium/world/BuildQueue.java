@@ -2,6 +2,7 @@ package dev.thorium.world;
 
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -20,8 +21,8 @@ final class BuildQueue {
   private final SectionMap sections;
   private final Predicate<ThoriumSection> chunkLoaded;
   private final Predicate<ThoriumSection> neighborsLoaded;
-  private final LongOpenHashSet dirty = new LongOpenHashSet();
-  private final LongOpenHashSet waiting = new LongOpenHashSet();
+  private final LongSet dirty = new LongOpenHashSet();
+  private final LongSet waiting = new LongOpenHashSet();
   private int lastX = Integer.MIN_VALUE;
   private int lastZ = Integer.MIN_VALUE;
   private long lastBatch;

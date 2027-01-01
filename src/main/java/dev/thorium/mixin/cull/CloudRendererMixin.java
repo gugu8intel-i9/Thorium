@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * required.
  */
 @Mixin(CloudRenderer.class)
-public class CloudRendererMixin {
+class CloudRendererMixin {
   @Shadow private boolean needsRebuild;
   @Shadow private CloudRenderer.TextureData texture;
   @Unique private final CloudView thoriumView = new CloudView();
@@ -33,7 +33,7 @@ public class CloudRendererMixin {
       method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
       at = @At("HEAD"),
       require = 1)
-  private void thoriumLook(
+  void thoriumLook(
       CallbackInfo unusedCi,
       @Local(argsOnly = true, ordinal = 0) float bottomY,
       @Local(argsOnly = true) Vec3 camera) {
@@ -44,6 +44,7 @@ public class CloudRendererMixin {
       method = "getSizeForCloudDistance",
       constant = @Constant(intValue = 3),
       require = 1)
+  @SuppressWarnings("unused") // Mixin calls it, and wants it private.
   private static int thoriumRoomForFaces(int unusedBytes) {
     return CloudMesher.FACE_BYTES;
   }
@@ -52,17 +53,17 @@ public class CloudRendererMixin {
       method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
       constant = @Constant(intValue = 3),
       require = 1)
-  private int thoriumCountFaces(int unusedBytes) {
+  int thoriumCountFaces(int unusedBytes) {
     return CloudMesher.FACE_BYTES;
   }
 
   @Inject(method = "encodeFace", at = @At("TAIL"), require = 1)
-  private void thoriumOneCell(CallbackInfo unusedCi, @Local(argsOnly = true) ByteBuffer faces) {
+  void thoriumOneCell(CallbackInfo unusedCi, @Local(argsOnly = true) ByteBuffer faces) {
     faces.put((byte) 1).put((byte) 1);
   }
 
   @Inject(method = "buildMesh", at = @At("HEAD"), cancellable = true, require = 1)
-  private void thoriumLargerFaces(
+  void thoriumLargerFaces(
       @Coerce Object position,
       ByteBuffer faces,
       int centerX,
@@ -90,7 +91,7 @@ public class CloudRendererMixin {
   }
 
   @Inject(method = "tryBuildCell", at = @At("HEAD"), cancellable = true, require = 1)
-  private void thoriumSkipUnseen(
+  void thoriumSkipUnseen(
       CallbackInfo ci,
       @Local(argsOnly = true, ordinal = 2) int x,
       @Local(argsOnly = true, ordinal = 4) int z) {

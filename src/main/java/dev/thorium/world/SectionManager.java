@@ -41,8 +41,8 @@ public final class SectionManager {
   private final BuildQueue queue =
       new BuildQueue(
           this.sections,
-          section -> this.chunks.holds(section.x, section.z),
-          section -> this.chunks.withNeighbors(section.x, section.z));
+          section -> this.chunks.holds(section.chunkX, section.chunkZ),
+          section -> this.chunks.withNeighbors(section.chunkX, section.chunkZ));
   private final BuilderThreads threads = new BuilderThreads();
   private final FarDetail farDetail = new FarDetail();
   private final MeshCache meshCache = new MeshCache(ThoriumConfig.get().ramCacheBytes());
@@ -52,7 +52,7 @@ public final class SectionManager {
   @Nullable
   private final NativeGraph nativeGraph = NativeCore.get() == null ? null : new NativeGraph();
 
-  public SectionManager(ClientLevel level, ThoriumMesher mesher, TerrainStorage storage) {
+  SectionManager(ClientLevel level, ThoriumMesher mesher, TerrainStorage storage) {
     this.level = level;
     this.mesher = mesher;
     this.storage = storage;
@@ -60,23 +60,24 @@ public final class SectionManager {
     this.sorter = new TranslucentSorter(this.sections, storage, this.threads);
   }
 
-  @Nullable
-  public NativeGraph nativeGraph() {
+  @Nullable NativeGraph nativeGraph() {
     return this.nativeGraph;
   }
 
-  public SectionMap sections() {
+  SectionMap sections() {
     return this.sections;
   }
 
-  public ThoriumMesher mesher() {
+  ThoriumMesher mesher() {
     return this.mesher;
   }
 
+  /** The finished meshes kept for reuse. */
   public MeshCache meshCache() {
     return this.meshCache;
   }
 
+  /** What was built so far. */
   public BuildStats stats() {
     return this.builder.stats();
   }
@@ -86,11 +87,12 @@ public final class SectionManager {
     return this.queue.ready() + this.builder.inFlight();
   }
 
+  /** How many sections still wait to be built. */
   public int pendingBuilds() {
     return this.activeBuilds() + this.queue.waiting();
   }
 
-  public void scanLoadedChunks(Vec3 camera, int radius) {
+  void scanLoadedChunks(Vec3 camera, int radius) {
     ChunkPos center = ChunkPos.containing(BlockPos.containing(camera));
     ChunkPos.rangeClosed(center, radius + 1)
         .filter(at ->
@@ -102,7 +104,7 @@ public final class SectionManager {
    * Chunks come first and their light a moment later: building waits for the light, or it would all
    * be done twice.
    */
-  public void onChunkLoaded(int cx, int cz) {
+  void onChunkLoaded(int cx, int cz) {
     if (this.level.getLightEngine().lightOnInColumn(SectionPos.getZeroNode(cx, cz))) {
       this.addChunk(cx, cz);
     } else {
@@ -110,7 +112,7 @@ public final class SectionManager {
     }
   }
 
-  public void onChunkLit(int cx, int cz) {
+  void onChunkLit(int cx, int cz) {
     boolean waited = this.chunks.lit(cx, cz);
     if (this.chunks.holds(cx, cz)) {
       // A chunk already drawn was replaced: everything it touches may have changed.
@@ -137,16 +139,16 @@ public final class SectionManager {
         cz,
         section -> {
           // Rebuild once, when the last neighbour is there, and only what was built without it.
-          boolean own = section.x == cx && section.z == cz;
+          boolean own = section.chunkX == cx && section.chunkZ == cz;
           if (own
               || ((!section.built || section.builtEarly)
-                  && this.chunks.withNeighbors(section.x, section.z))) {
+                  && this.chunks.withNeighbors(section.chunkX, section.chunkZ))) {
             this.markDirty(section, false);
           }
         });
   }
 
-  public void onChunkUnloaded(int cx, int cz) {
+  void onChunkUnloaded(int cx, int cz) {
     if (!this.chunks.remove(cx, cz)) {
       return;
     }
@@ -176,7 +178,7 @@ public final class SectionManager {
     }
   }
 
-  public void markDirty(int sx, int sy, int sz, boolean playerChanged) {
+  void markDirty(int sx, int sy, int sz, boolean playerChanged) {
     ThoriumSection section = this.sections.get(sx, sy, sz);
     if (section != null) {
       this.markDirty(section, playerChanged);
@@ -191,7 +193,7 @@ public final class SectionManager {
   }
 
   void update(View view, Collection<ThoriumSection> visible) {
-    Vec3 camera = view.camera();
+    final Vec3 camera = view.camera();
     this.chunks.overdue().forEach(chunk -> this.addChunk(chunk.x(), chunk.z()));
     ProfilerFiller profiler = Profiler.get();
     profiler.push("upload_built");
@@ -254,7 +256,7 @@ public final class SectionManager {
         this.finish(section, section.version);
       } else if (section.playerDirty || (left > 0 && System.nanoTime() < deadline)) {
         left--;
-        boolean edited = section.playerDirty;
+        final boolean edited = section.playerDirty;
         this.markClean(section);
         section.lastBuildMs = Util.getMillis();
         section.lodWanted = FarDetail.wanted(section, view.camera());
@@ -270,21 +272,23 @@ public final class SectionManager {
     this.queue.remove(section.key);
     section.dirty = false;
     section.playerDirty = false;
-    section.builtEarly = !this.chunks.withNeighbors(section.x, section.z);
+    section.builtEarly = !this.chunks.withNeighbors(section.chunkX, section.chunkZ);
   }
 
   private boolean isAirOnly(ThoriumSection section) {
     LevelChunk chunk =
-        this.level.getChunkSource().getChunk(section.x, section.z, ChunkStatus.FULL, false);
+        this.level
+            .getChunkSource()
+            .getChunk(section.chunkX, section.chunkZ, ChunkStatus.FULL, false);
     if (chunk == null) {
       return false;
     }
     LevelChunkSection[] chunkSections = chunk.getSections();
-    int index = this.level.getSectionIndexFromSectionY(section.y);
+    int index = this.level.getSectionIndexFromSectionY(section.sectionY);
     return index >= 0 && index < chunkSections.length && chunkSections[index].hasOnlyAir();
   }
 
-  public void close() {
+  void close() {
     this.builder.close();
     this.threads.close();
     this.meshCache.clear();

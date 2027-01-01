@@ -1,6 +1,6 @@
 package dev.thorium.mesh;
 
-public final class Dir {
+final class Dir {
   public static final int DOWN = 0;
   public static final int UP = 1;
   public static final int NORTH = 2;
@@ -16,11 +16,11 @@ public final class Dir {
   static final int[][] V =
       new int[][] {{0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 1, 0}, {0, 0, 1}};
 
-  public static int axis(int dir) {
+  static int axis(int dir) {
     return dir < 2 ? 1 : (dir < 4 ? 2 : 0);
   }
 
-  public static boolean positive(int dir) {
+  static boolean positive(int dir) {
     return (dir & 1) == 1;
   }
 

@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Glass behind the list of commands, in place of its dark rows. */
 @Mixin(targets = "net.minecraft.client.gui.components.CommandSuggestions$SuggestionsList")
-public class SuggestionsGlassMixin {
+class SuggestionsGlassMixin {
   private static final int WHITE = 0xFFFFFFFF;
   private static final int SIDE = 3;
   private static final int RADIUS = 5;
@@ -25,7 +25,7 @@ public class SuggestionsGlassMixin {
   @Shadow @Final private Rect2i rect;
 
   @Inject(method = "extractRenderState", at = @At("HEAD"))
-  private void thoriumPane(CallbackInfo unusedCi, @Local(argsOnly = true) GuiGraphicsExtractor g) {
+  void thoriumPane(CallbackInfo unusedCi, @Local(argsOnly = true) GuiGraphicsExtractor g) {
     if (Features.GLASS_BARS.chat()) {
       Box list =
           new Box(
@@ -44,7 +44,7 @@ public class SuggestionsGlassMixin {
           @At(
               value = "INVOKE",
               target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"))
-  private void thoriumRows(
+  void thoriumRows(
       GuiGraphicsExtractor g,
       int left,
       int top,

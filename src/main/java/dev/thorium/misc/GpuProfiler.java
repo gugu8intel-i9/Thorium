@@ -34,7 +34,7 @@ public final class GpuProfiler implements ProfilerFiller {
   }
 
   /** Times frames from now on, for that long. */
-  public void timeFor(double seconds) {
+  void timeFor(double seconds) {
     this.timeUntil =
         Math.max(this.timeUntil, System.nanoTime() + (long) (seconds * NANOS_PER_SECOND));
   }
@@ -55,6 +55,7 @@ public final class GpuProfiler implements ProfilerFiller {
     this.handOver = value;
   }
 
+  /** Starts timing a frame. */
   public void beginFrame() {
     this.gpu = Gpu.get();
     this.depth = 0;
@@ -67,6 +68,7 @@ public final class GpuProfiler implements ProfilerFiller {
     }
   }
 
+  /** Ends the frame and takes in the times that are ready. */
   public void endFrame() {
     this.mark(FRAME_END);
   }
@@ -77,6 +79,7 @@ public final class GpuProfiler implements ProfilerFiller {
     }
   }
 
+  /** What is drawn from now on belongs to this part. */
   public void begin(FramePart part) {
     this.mark(part.label());
   }
@@ -92,7 +95,9 @@ public final class GpuProfiler implements ProfilerFiller {
   }
 
   @Override
-  public void endTick() {}
+  public void endTick() {
+    // Only time matters here.
+  }
 
   @Override
   public void push(String name) {
@@ -139,11 +144,17 @@ public final class GpuProfiler implements ProfilerFiller {
   }
 
   @Override
-  public void markForCharting(MetricCategory category) {}
+  public void markForCharting(MetricCategory category) {
+    // Only time matters here.
+  }
 
   @Override
-  public void incrementCounter(String name, int amount) {}
+  public void incrementCounter(String name, int amount) {
+    // Only time matters here.
+  }
 
   @Override
-  public void incrementCounter(Supplier<String> name, int amount) {}
+  public void incrementCounter(Supplier<String> name, int amount) {
+    // Only time matters here.
+  }
 }

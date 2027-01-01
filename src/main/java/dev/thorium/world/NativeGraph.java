@@ -2,6 +2,7 @@ package dev.thorium.world;
 
 import dev.thorium.nativebridge.NativeLibrary;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -35,7 +36,7 @@ final class NativeGraph {
   private static final long USED = 12L;
   private static final long VISIBILITY = 16L;
   private static final long NEIGHBORS = 24L;
-  private final IntArrayList freeSlots = new IntArrayList();
+  private final IntList freeSlots = new IntArrayList();
   private Memory memory = new Memory(FIRST_SECTIONS);
   private ThoriumSection[] bySlot = new ThoriumSection[FIRST_SECTIONS];
   private int used;
@@ -63,17 +64,25 @@ final class NativeGraph {
     this.bySlot = Arrays.copyOf(this.bySlot, this.bySlot.length * 2);
   }
 
-  void add(ThoriumSection section) {
-    int slot = this.freeSlots.isEmpty() ? this.used++ : this.freeSlots.popInt();
-    if (slot == this.bySlot.length) {
+  private int freeSlot() {
+    if (!this.freeSlots.isEmpty()) {
+      return this.freeSlots.removeLast();
+    }
+    if (this.used == this.bySlot.length) {
       this.grow();
     }
+    this.used++;
+    return this.used - 1;
+  }
+
+  void add(ThoriumSection section) {
+    int slot = this.freeSlot();
     section.nativeSlot = slot;
     this.bySlot[slot] = section;
     long node = slot * NODE_BYTES;
-    this.memory.nodes.set(INT, node, section.x);
-    this.memory.nodes.set(INT, node + Integer.BYTES, section.y);
-    this.memory.nodes.set(INT, node + 2L * Integer.BYTES, section.z);
+    this.memory.nodes.set(INT, node, section.chunkX);
+    this.memory.nodes.set(INT, node + Integer.BYTES, section.sectionY);
+    this.memory.nodes.set(INT, node + 2L * Integer.BYTES, section.chunkZ);
     this.memory.nodes.set(INT, node + USED, 1);
     this.memory.scratch.setAtIndex(LONG, slot, 0L);
     this.setVisibility(section);
@@ -134,25 +143,22 @@ final class NativeGraph {
     View view = look.view();
     Vec3 camera = view.camera();
     int count;
-    try {
-      count =
-          (int)
-              WALK.invokeExact(
-                  this.memory.nodes,
-                  this.memory.scratch,
-                  this.used,
-                  MemorySegment.ofArray(planes(look.viewProjection())),
-                  start.nativeSlot,
-                  this.frame,
-                  MemorySegment.ofArray(new int[] {view.x(), view.y(), view.z()}),
-                  MemorySegment.ofArray(new double[] {camera.x, camera.y, camera.z}),
-                  view.distance(),
-                  look.caveCulling() ? 1 : 0,
-                  this.memory.out,
-                  this.bySlot.length);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    count =
+        NativeLibrary.call(() ->
+            (int)
+                WALK.invokeExact(
+                    this.memory.nodes,
+                    this.memory.scratch,
+                    this.used,
+                    MemorySegment.ofArray(planes(look.viewProjection())),
+                    start.nativeSlot,
+                    this.frame,
+                    MemorySegment.ofArray(new int[] {view.x(), view.y(), view.z()}),
+                    MemorySegment.ofArray(new double[] {camera.x, camera.y, camera.z}),
+                    view.distance(),
+                    look.caveCulling() ? 1 : 0,
+                    this.memory.out,
+                    this.bySlot.length));
     for (int i = 0; i < count; i++) {
       visible.add(this.bySlot[this.memory.out.getAtIndex(INT, i)]);
     }

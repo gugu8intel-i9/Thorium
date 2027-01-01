@@ -35,10 +35,12 @@ public final class FrameProfiler {
 
   private FrameProfiler() {}
 
+  /** A part of the frame starts. */
   public static void begin(Phase phase) {
     TIMERS.get(phase).started = System.nanoTime();
   }
 
+  /** A part of the frame is over. */
   public static void end(Phase phase) {
     Timer timer = TIMERS.get(phase);
     if (timer.started != 0L) {
@@ -47,6 +49,7 @@ public final class FrameProfiler {
     }
   }
 
+  /** The frame is over; {@code now} is when. */
   public static void endFrame(long now) {
     if (lastFrame != 0L) {
       averageFrame = GpuTimes.smooth(averageFrame, (double) (now - lastFrame), SMOOTHING);
@@ -62,6 +65,7 @@ public final class FrameProfiler {
     return TIMERS.get(phase).average / NANOS_PER_MS;
   }
 
+  /** How long a frame takes lately. */
   public static double frameMs() {
     return averageFrame / NANOS_PER_MS;
   }

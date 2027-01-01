@@ -11,18 +11,18 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({GameRenderer.class})
-public class GameRendererProfileMixin {
+class GameRendererProfileMixin {
   @Inject(
       method = {"render"},
       at = {@At("HEAD")})
-  private void thoriumProfileStart(CallbackInfo unusedCi) {
+  void thoriumProfileStart(CallbackInfo unusedCi) {
     GpuProfiler.SECTIONS.beginFrame();
   }
 
   @Inject(
       method = {"render"},
       at = {@At("RETURN")})
-  private void thoriumProfileEnd(CallbackInfo unusedCi) {
+  void thoriumProfileEnd(CallbackInfo unusedCi) {
     GpuProfiler.SECTIONS.endFrame();
   }
 
@@ -31,7 +31,7 @@ public class GameRendererProfileMixin {
       at = {
         @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V")
       })
-  private void thoriumRenderLevel(GameRenderer instance, Operation<Void> original) {
+  void thoriumRenderLevel(GameRenderer instance, Operation<Void> original) {
     FrameProfiler.begin(FrameProfiler.Phase.WORLD);
     original.call(new Object[] {instance});
     FrameProfiler.end(FrameProfiler.Phase.WORLD);

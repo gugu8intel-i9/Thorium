@@ -43,20 +43,23 @@ public final class Benchmark {
     return current != null;
   }
 
+  /** Called after every frame. */
   public static void onFrame() {
     long now = System.nanoTime();
     long interval = now - lastFrame;
     lastFrame = now;
-    if (current != null && current.frame(now, interval)) {
-      current.report();
+    Benchmark running = current;
+    if (running != null && running.frame(now, interval)) {
       current = null;
+      running.report();
     }
   }
 
   /** Returns whether that was the last frame. */
   private boolean frame(long now, long interval) {
     if (this.count < this.samples.length) {
-      this.samples[this.count++] = interval;
+      this.samples[this.count] = interval;
+      this.count++;
     }
     double done = (now - this.start) / this.duration;
     LocalPlayer player = Minecraft.getInstance().player;

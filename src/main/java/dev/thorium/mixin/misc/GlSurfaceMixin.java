@@ -10,11 +10,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({GlSurface.class})
-public class GlSurfaceMixin {
+class GlSurfaceMixin {
   @Inject(
       method = {"configure"},
       at = {@At("TAIL")})
-  private void thoriumSwapInterval(Configuration config, CallbackInfo unusedCi) {
+  void thoriumSwapInterval(Configuration config, CallbackInfo unusedCi) {
     MacCheck.afterSwapInterval(config.presentMode() == PresentMode.FIFO);
   }
 }

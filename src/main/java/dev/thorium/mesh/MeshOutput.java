@@ -1,5 +1,6 @@
 package dev.thorium.mesh;
 
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Arrays;
 
@@ -23,7 +24,7 @@ final class MeshOutput {
   final IntBuilder[] grids = new IntBuilder[GRIDS];
   final IntBuilder[] frees = new IntBuilder[FREES];
   final FloatBuilder centroids = new FloatBuilder();
-  private final Long2IntOpenHashMap palette = new Long2IntOpenHashMap();
+  private final Long2IntMap palette = new Long2IntOpenHashMap();
   private final IntBuilder paletteOut = new IntBuilder();
   int mergeInput;
   int mergeOutput;
@@ -77,8 +78,9 @@ final class MeshOutput {
     }
     out[CENTROIDS] = this.centroids.size;
     for (int i = 0; i < this.centroids.size; i++) {
-      out[at++] = Float.floatToRawIntBits(this.centroids.data[i]);
+      out[at + i] = Float.floatToRawIntBits(this.centroids.data[i]);
     }
+    at += this.centroids.size;
     out[PALETTE] = this.paletteOut.size / 2;
     at = copy(this.paletteOut, out, at);
     out[MERGE_INPUT] = this.mergeInput;

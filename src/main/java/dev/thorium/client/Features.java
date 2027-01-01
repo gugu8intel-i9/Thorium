@@ -10,7 +10,7 @@ import java.util.List;
  * mixins.
  */
 public final class Features {
-  public static final Zoom ZOOM = new Zoom();
+  static final Zoom ZOOM = new Zoom();
   public static final Feature SPRINT =
       new Feature(
           Category.GAME,
@@ -33,7 +33,7 @@ public final class Features {
           new About("ownname", "Your own name", "See your name above you in third person"),
           false);
   public static final GlassBars GLASS_BARS = new GlassBars();
-  public static final GlassMenus GLASS_MENUS = new GlassMenus();
+  static final GlassMenus GLASS_MENUS = new GlassMenus();
   public static final Chat CHAT = new Chat();
 
   static final List<Feature> ALL =
@@ -54,12 +54,12 @@ public final class Features {
 
   private Features() {}
 
-  public static final class Zoom extends Feature {
+  static final class Zoom extends Feature {
     public final Setting.Slider amount =
         this.add(new Setting.Slider("Zoom", new Range(2, 10, 4), "x"));
     public final Setting.Toggle smooth = this.add(new Setting.Toggle("Smooth", true));
     public final Setting.Toggle scroll = this.add(new Setting.Toggle("Scroll to change", true));
-    public final Setting.Toggle slowMouse =
+    final Setting.Toggle slowMouse =
         this.add(new Setting.Toggle("Slower mouse while zoomed", true));
 
     Zoom() {
@@ -70,9 +70,9 @@ public final class Features {
     }
   }
 
+  /** Shows another time of day. */
   public static final class Time extends Feature {
-    public final Setting.Slider hour =
-        this.add(new Setting.Slider("Hour", new Range(0, 23, 12), ":00"));
+    final Setting.Slider hour = this.add(new Setting.Slider("Hour", new Range(0, 23, 12), ":00"));
 
     Time() {
       super(
@@ -88,6 +88,7 @@ public final class Features {
     }
   }
 
+  /** Shows other weather. */
   public static final class Weather extends Feature {
     public final Setting.Choice kind =
         this.add(new Setting.Choice("Weather", 0, "Clear", "Rain", "Thunder"));
@@ -100,13 +101,14 @@ public final class Features {
     }
   }
 
+  /** A crosshair of the player's own making. */
   public static final class Crosshair extends Feature {
     public final Setting.Choice shape =
         this.add(new Setting.Choice("Shape", 0, "Cross", "Dot", "Cross and dot", "Circle"));
     public final Setting.Slider size =
         this.add(new Setting.Slider("Size", new Range(1, 12, 4), ""));
     public final Setting.Slider gap = this.add(new Setting.Slider("Gap", new Range(0, 8, 2), ""));
-    public final Setting.Slider thickness =
+    final Setting.Slider thickness =
         this.add(new Setting.Slider("Thickness", new Range(1, 4, 1), ""));
     public final Setting.Toggle border = this.add(new Setting.Toggle("Black edge", true));
     public final Setting.Colour colour = this.add(new Setting.Colour("Colour", 0xFFFFFFFF));
@@ -119,6 +121,7 @@ public final class Features {
     }
   }
 
+  /** Another colour for the lines round the block looked at. */
   public static final class Outline extends Feature {
     public final Setting.Colour colour = this.add(new Setting.Colour("Colour", 0xFF4DD0FF));
 
@@ -130,6 +133,7 @@ public final class Features {
     }
   }
 
+  /** Keeps the flames lower when on fire. */
   public static final class LowFire extends Feature {
     public final Setting.Slider lower =
         this.add(new Setting.Slider("Lower by", new Range(5, 40, 18), "%"));
@@ -142,10 +146,11 @@ public final class Features {
     }
   }
 
+  /** Leaves out things that get in the way of the view. */
   public static final class Clean extends Feature {
     public final Setting.Toggle vignette = this.add(new Setting.Toggle("Hide dark edges", true));
-    public final Setting.Toggle scoreboard = this.add(new Setting.Toggle("Hide scoreboard", false));
-    public final Setting.Toggle bossBars = this.add(new Setting.Toggle("Hide boss bars", false));
+    final Setting.Toggle scoreboard = this.add(new Setting.Toggle("Hide scoreboard", false));
+    final Setting.Toggle bossBars = this.add(new Setting.Toggle("Hide boss bars", false));
 
     Clean() {
       super(
@@ -155,6 +160,7 @@ public final class Features {
     }
   }
 
+  /** Turns the hotbar and the chat to glass. */
   public static final class GlassBars extends Feature {
     private final Setting.Toggle hotbar = this.add(new Setting.Toggle("Hotbar", true));
     private final Setting.Toggle chat = this.add(new Setting.Toggle("Chat", true));
@@ -170,20 +176,21 @@ public final class Features {
           true);
     }
 
+    /** Whether the hotbar is glass. */
     public boolean hotbar() {
       return this.on() && this.hotbar.get();
     }
 
+    /** Whether the chat is glass. */
     public boolean chat() {
       return this.on() && this.chat.get();
     }
   }
 
-  public static final class GlassMenus extends Feature {
+  static final class GlassMenus extends Feature {
     public final Setting.Toggle buttons = this.add(new Setting.Toggle("Buttons and boxes", true));
-    public final Setting.Toggle inventories =
-        this.add(new Setting.Toggle("Inventories and chests", true));
-    public final Setting.Toggle popups = this.add(new Setting.Toggle("Tooltips and pop-ups", true));
+    final Setting.Toggle inventories = this.add(new Setting.Toggle("Inventories and chests", true));
+    final Setting.Toggle popups = this.add(new Setting.Toggle("Tooltips and pop-ups", true));
     public final Setting.Colour tint = this.add(new Setting.Colour("Glass tint", 0x73121820));
 
     GlassMenus() {
@@ -197,9 +204,9 @@ public final class Features {
     }
   }
 
+  /** Small improvements to the chat. */
   public static final class Chat extends Feature {
-    public final Setting.Toggle times =
-        this.add(new Setting.Toggle("Times (click one to copy)", true));
+    final Setting.Toggle times = this.add(new Setting.Toggle("Times (click one to copy)", true));
     public final Setting.Toggle stack =
         this.add(new Setting.Toggle("Join repeated messages", true));
 

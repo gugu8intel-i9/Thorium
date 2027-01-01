@@ -15,26 +15,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * the garbage collector busy.
  */
 @Mixin({PalettedContainer.class})
-public class PalettedContainerMixin {
+class PalettedContainerMixin {
+  @Unique private static final int THORIUM_CELLS = 4096;
+
   /** Both callers only read the array, before their next call. */
   @Unique
   private static final ThreadLocal<int[]> thoriumContents =
-      ThreadLocal.withInitial(() -> new int[4096]);
+      ThreadLocal.withInitial(() -> new int[THORIUM_CELLS]);
 
   @Inject(
       method = {"reencodeContents"},
       at = {@At("HEAD")},
       cancellable = true)
+  @SuppressWarnings("unused") // Mixin calls it, and wants it private.
   private static <T> void thoriumReuseContents(
       BitStorage storage, Palette<T> from, Palette<T> to, CallbackInfoReturnable<int[]> cir) {
-    if (storage.getSize() == 4096) {
+    if (storage.getSize() == THORIUM_CELLS) {
       int[] contents = thoriumContents.get();
       storage.unpack(contents);
       PaletteResize<T> noResize = PaletteResize.noResizeExpected();
       int last = -1;
       int id = -1;
 
-      for (int i = 0; i < 4096; i++) {
+      for (int i = 0; i < THORIUM_CELLS; i++) {
         int value = contents[i];
         if (value != last) {
           last = value;

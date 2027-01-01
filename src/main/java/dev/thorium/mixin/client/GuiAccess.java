@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 /** Lets Thorium add its own shapes to the interface. */
 @Mixin(GuiGraphicsExtractor.class)
 public interface GuiAccess {
+  /** Everything the interface will draw this frame. */
   @Accessor("guiRenderState")
   GuiRenderState thoriumState();
 }

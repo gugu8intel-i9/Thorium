@@ -6,6 +6,7 @@ import java.nio.ByteBuffer;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL33C;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -16,17 +17,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * fresh block never does.
  */
 @Mixin(targets = "com.mojang.renderpearl.backend.opengl.GlCommandEncoder")
-public class BufferWriteMixin {
+class BufferWriteMixin {
+  @Unique private static final long THORIUM_SMALL = 1024L;
+
   @Inject(method = "writeToBuffer", at = @At("HEAD"), cancellable = true)
-  private void thoriumFreshBlock(GpuBufferSlice slice, ByteBuffer data, CallbackInfo ci) {
-    GpuBuffer buffer = slice.buffer();
+  void thoriumFreshBlock(GpuBufferSlice slice, ByteBuffer data, CallbackInfo ci) {
     if (slice.offset() == 0L
-        && buffer.size() <= 1024L
-        && data.remaining() == buffer.size()
-        && (buffer.usage() & GpuBuffer.USAGE_UNIFORM) != 0
-        && !buffer.isClosed()
+        && slice.buffer().size() <= THORIUM_SMALL
+        && data.remaining() == slice.buffer().size()
+        && (slice.buffer().usage() & GpuBuffer.USAGE_UNIFORM) != 0
+        && !slice.buffer().isClosed()
         && !GL.getCapabilities().GL_ARB_buffer_storage) {
-      GL33C.glBindBuffer(GL33C.GL_COPY_WRITE_BUFFER, ((GlBufferAccessor) buffer).thoriumHandle());
+      GL33C.glBindBuffer(
+          GL33C.GL_COPY_WRITE_BUFFER, ((GlBufferAccessor) slice.buffer()).thoriumHandle());
       GL33C.glBufferData(GL33C.GL_COPY_WRITE_BUFFER, data, GL33C.GL_DYNAMIC_DRAW);
       GL33C.glBindBuffer(GL33C.GL_COPY_WRITE_BUFFER, 0);
       ci.cancel();

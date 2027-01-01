@@ -101,8 +101,8 @@ public record TerrainVariant(
   }
 
   /**
-   * macOS path: draw each kind in pieces, each handed to the driver at once (unset: only for
-   * software renderers).
+   * Whether the macOS path draws each kind in pieces, handing each to the driver at once. Unless
+   * chosen, only software renderers do.
    */
   boolean piecesFor(boolean softwareRenderer) {
     return this.pieces < 0 ? softwareRenderer : this.pieces == 1;
@@ -112,7 +112,7 @@ public record TerrainVariant(
     return this.merge != 0;
   }
 
-  public boolean flatFor(DrawTier tier) {
+  boolean flatFor(DrawTier tier) {
     return tier != DrawTier.C && this.flat == 1;
   }
 

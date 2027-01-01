@@ -9,6 +9,7 @@ import java.lang.invoke.MethodHandle;
 import net.minecraft.util.Util;
 import net.minecraft.util.Util.OS;
 
+/** Finds out whether macOS itself is holding the frame rate back. */
 public final class MacCheck {
   private static final boolean MAC = Util.getPlatform() == OS.OSX;
   private static String swap = "";
@@ -38,15 +39,11 @@ public final class MacCheck {
   }
 
   private static int driverInterval(int want) {
-    try {
-      MethodHandle set =
-          NativeLibrary.link(
-              "thorium_mac_swap_interval",
-              FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
-      return (int) set.invokeExact(want);
-    } catch (Throwable e) {
-      throw NativeLibrary.failure(e);
-    }
+    MethodHandle set =
+        NativeLibrary.link(
+            "thorium_mac_swap_interval",
+            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+    return NativeLibrary.call(() -> (int) set.invokeExact(want));
   }
 
   /** What the driver really does, for F3; empty off macOS. */
@@ -54,6 +51,7 @@ public final class MacCheck {
     return note;
   }
 
+  /** What was found, for the F3 screen. */
   public static String summary() {
     return swap;
   }

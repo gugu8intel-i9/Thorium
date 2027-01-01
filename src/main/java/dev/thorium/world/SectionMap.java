@@ -1,5 +1,6 @@
 package dev.thorium.world;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.Collection;
 import net.minecraft.core.Direction;
@@ -7,8 +8,8 @@ import net.minecraft.core.SectionPos;
 import org.jspecify.annotations.Nullable;
 
 /** Sections by place, each linked to the six next to it. */
-public final class SectionMap {
-  private final Long2ObjectOpenHashMap<ThoriumSection> sections = new Long2ObjectOpenHashMap<>();
+final class SectionMap {
+  private final Long2ObjectMap<ThoriumSection> sections = new Long2ObjectOpenHashMap<>();
 
   public Collection<ThoriumSection> all() {
     return this.sections.values();
@@ -24,7 +25,7 @@ public final class SectionMap {
   }
 
   boolean holds(ThoriumSection section) {
-    return this.sections.get(section.key) == section;
+    return section.equals(this.sections.get(section.key));
   }
 
   ThoriumSection add(int x, int y, int z) {

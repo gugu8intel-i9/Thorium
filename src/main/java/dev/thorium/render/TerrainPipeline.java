@@ -65,10 +65,12 @@ public final class TerrainPipeline {
       this.left = left;
     }
 
+    /** How many draws the last frame took. */
     public int draws() {
       return this.draws;
     }
 
+    /** How many runs of faces they covered. */
     public int ranges() {
       return this.ranges;
     }
@@ -78,10 +80,12 @@ public final class TerrainPipeline {
       return this.quads;
     }
 
+    /** The faces that weren't drawn, and why. */
     public Left left() {
       return this.left;
     }
 
+    /** How many solid faces were drawn. */
     public long opaqueQuads() {
       long total = 0L;
       for (int kind = 0; kind < Kind.TRANSLUCENT; kind++) {
@@ -91,6 +95,7 @@ public final class TerrainPipeline {
     }
   }
 
+  /** Picks the best way of drawing this graphics card can do. */
   public TerrainPipeline() {
     Gpu gpu = Gpu.require();
     String renderer = gpu.renderer().toLowerCase(Locale.ROOT);
@@ -100,33 +105,39 @@ public final class TerrainPipeline {
             || renderer.contains("software");
     DrawTier best = DrawTier.choose();
     if (best == DrawTier.A && !this.drawing.startCulling()) {
-      Thorium.LOGGER.error("GPU culling unavailable, culling on the CPU: {}", gpu.lastError());
+      String cause = gpu.lastError();
+      Thorium.LOGGER.error("GPU culling unavailable, culling on the CPU: {}", cause);
       best = DrawTier.withoutCompute();
     }
     this.tier = best;
     this.storage = new TerrainStorage(best == DrawTier.C);
     GreedyMerger.setMergeFaces(this.variant.mergesFaces());
-    Thorium.LOGGER.info("Thorium terrain draw tier {} ({})", best, best.description());
+    String how = best.description();
+    Thorium.LOGGER.info("Thorium terrain draw tier {} ({})", best, how);
   }
 
+  /** The way of drawing in use. */
   public DrawTier tier() {
     return this.tier;
   }
 
+  /** Where the meshes are. */
   public TerrainStorage storage() {
     return this.storage;
   }
 
+  /** The finer choices within that way of drawing. */
   public TerrainVariant variant() {
     return this.variant;
   }
 
+  /** What the last frame drew. */
   public DrawStats stats() {
     return this.stats;
   }
 
   /** Returns whether every section has to be built again for it. */
-  public boolean setVariant(TerrainVariant newVariant) {
+  boolean setVariant(TerrainVariant newVariant) {
     this.variant = newVariant;
     boolean merge = newVariant.mergesFaces();
     if (merge == GreedyMerger.mergeFaces()) {
@@ -136,10 +147,12 @@ public final class TerrainPipeline {
     return true;
   }
 
+  /** Whether the graphics card itself works out what shows. */
   public boolean gpuCullingActive() {
     return this.tier == DrawTier.A && ThoriumConfig.get().gpuCulling;
   }
 
+  /** How far away the fog hides everything: the edge of the world, and weather or water. */
   public void setFogEnds(float edge, float environment) {
     this.planner.setFogEnds(edge, environment);
   }
@@ -201,7 +214,8 @@ public final class TerrainPipeline {
     int count = 0;
     for (ThoriumSection section : visible) {
       if (section.hasGeometry()) {
-        this.candidates[count++] = section.slot;
+        this.candidates[count] = section.slot;
+        count++;
       }
     }
     viewProjection.get(this.matrix);
@@ -212,6 +226,7 @@ public final class TerrainPipeline {
         position);
   }
 
+  /** Called when the frame is done. */
   public void endFrame() {
     this.prepared = false;
   }

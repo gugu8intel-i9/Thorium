@@ -14,16 +14,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Keeps a CPU copy of each projection matrix so terrain can use one combined matrix per corner. */
 @Mixin(ProjectionMatrixBuffer.class)
-public class ProjectionMatrixBufferMixin {
+class ProjectionMatrixBufferMixin {
   @Shadow @Final private GpuBuffer buffer;
 
   @Inject(method = "writeBuffer", at = @At("HEAD"))
-  private void thoriumCapture(Matrix4f projectionMatrix, CallbackInfoReturnable<?> unusedCir) {
+  void thoriumCapture(Matrix4f projectionMatrix, CallbackInfoReturnable<?> unusedCir) {
     ProjectionCapture.written(this.buffer, projectionMatrix);
   }
 
   @Inject(method = "close", at = @At("HEAD"))
-  private void thoriumForget(CallbackInfo unusedCi) {
+  void thoriumForget(CallbackInfo unusedCi) {
     ProjectionCapture.forget(this.buffer);
   }
 }

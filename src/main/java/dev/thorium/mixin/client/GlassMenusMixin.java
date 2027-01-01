@@ -14,11 +14,12 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /** Minecraft's own menus as glass: see {@link GlassMenus} and {@link GlassPanels}. */
 @Mixin(GuiGraphicsExtractor.class)
-public class GlassMenusMixin {
+class GlassMenusMixin {
   @WrapMethod(
       method =
-          "blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIII)V")
-  private void thoriumSprite(
+          "blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/"
+              + "resources/Identifier;IIIII)V")
+  void thoriumSprite(
       GuiPipeline pipeline,
       Identifier id,
       int x,
@@ -35,8 +36,9 @@ public class GlassMenusMixin {
 
   @WrapMethod(
       method =
-          "blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V")
-  private void thoriumPanel(
+          "blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/"
+              + "Identifier;IIFFIIIIIII)V")
+  void thoriumPanel(
       GuiPipeline pipeline,
       Identifier id,
       int x,
@@ -77,7 +79,7 @@ public class GlassMenusMixin {
       at = @At("HEAD"),
       argsOnly = true,
       ordinal = 2)
-  private int thoriumLabel(int colour) {
+  int thoriumLabel(int colour) {
     return GlassMenus.textColour(colour);
   }
 }

@@ -109,7 +109,8 @@ final class VariantSearch {
   }
 
   private void reportPair(TerrainVariant tried, double ms) {
-    this.pair[this.step++] = ms;
+    this.pair[this.step] = ms;
+    this.step++;
     if (this.step < PAIR) {
       this.current = this.step % 2 == 0 ? this.best : tried;
       return;

@@ -48,7 +48,8 @@ final class BiomeTints {
     Layers layers = this.layersFor(resolver);
     int[] layer = layers.colours[y];
     if (layer == null) {
-      if (++layers.asks[y] < LAYER_AFTER_ASKS) {
+      layers.asks[y]++;
+      if (layers.asks[y] < LAYER_AFTER_ASKS) {
         return this.single(resolver, pos);
       }
       layer =
@@ -88,7 +89,7 @@ final class BiomeTints {
       Biome[] biomes = ColumnBiomes.read(this.level, this.reach(y));
       boolean same = true;
       for (int i = 1; same && i < biomes.length; i++) {
-        same = biomes[i] == biomes[0];
+        same = biomes[i].equals(biomes[0]);
       }
       this.uniform[layer] = same ? biomes[0] : null;
     }

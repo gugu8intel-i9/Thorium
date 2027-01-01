@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({Connection.class})
-public abstract class ConnectionMixin {
+abstract class ConnectionMixin {
   @Shadow
   public abstract boolean isMemoryConnection();
 
@@ -21,7 +21,7 @@ public abstract class ConnectionMixin {
   @Inject(
       method = {"channelActive"},
       at = {@At("TAIL")})
-  private void thoriumMeter(ChannelHandlerContext ctx, CallbackInfo unusedCi) {
+  void thoriumMeter(ChannelHandlerContext ctx, CallbackInfo unusedCi) {
     if (this.getSending() == PacketFlow.SERVERBOUND
         && !this.isMemoryConnection()
         && ctx.pipeline().get("thorium_meter") == null) {

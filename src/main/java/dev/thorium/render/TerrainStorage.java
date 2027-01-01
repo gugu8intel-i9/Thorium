@@ -8,6 +8,7 @@ import dev.thorium.mesh.ThoriumMesh;
 import dev.thorium.world.ThoriumSection;
 import dev.thorium.world.TranslucentSorter;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.Arrays;
@@ -29,7 +30,7 @@ public final class TerrainStorage {
   private final TerrainArenas arenas;
   private final IndexLists indices = new IndexLists();
   private final Residency residency = new Residency();
-  private final IntArrayList freeSlots = new IntArrayList();
+  private final IntList freeSlots = new IntArrayList();
   private int nextSlot;
   private long ramBytes;
   private int evictedCount;
@@ -57,15 +58,17 @@ public final class TerrainStorage {
     return this.nextSlot;
   }
 
+  /** How much of the graphics card's memory is in use. */
   public long usedBytes() {
     return this.arenas.usedBytes();
   }
 
+  /** How much of it may be used. */
   public long budgetBytes() {
     return this.budget;
   }
 
-  public long ramBytes() {
+  long ramBytes() {
     return this.ramBytes;
   }
 
@@ -74,14 +77,17 @@ public final class TerrainStorage {
     return this.evictedCount;
   }
 
+  /** How many meshes had to go to make room. */
   public long evictedTotal() {
     return this.evictedTotal;
   }
 
+  /** How many of them came back from memory. */
   public long restoredTotal() {
     return this.restoredTotal;
   }
 
+  /** Takes the textures and colours of a new world. */
   public void useMaterials(MaterialRegistry registry, SpriteRegistry sprites) {
     this.materials.use(registry, sprites);
   }
@@ -192,10 +198,12 @@ public final class TerrainStorage {
         this.arenas.upload(section, kind);
       }
     }
-    section.slot =
-        this.freeSlots.isEmpty()
-            ? this.nextSlot++
-            : this.freeSlots.removeInt(this.freeSlots.size() - 1);
+    if (this.freeSlots.isEmpty()) {
+      section.slot = this.nextSlot;
+      this.nextSlot++;
+    } else {
+      section.slot = this.freeSlots.removeLast();
+    }
     if (order != null) {
       this.uploadIndices(section, order);
     }
@@ -221,9 +229,11 @@ public final class TerrainStorage {
     }
     if (!this.fullWarned) {
       this.fullWarned = true;
+      long megabytes = this.budget >> 20;
       Thorium.LOGGER.warn(
-          "Thorium VRAM budget ({} MB) is too small for what is on screen; lower the render distance or raise \"vramBudgetMB\"",
-          this.budget >> 20);
+          "Thorium VRAM budget ({} MB) is too small for what is on screen;"
+              + " lower the render distance or raise \"vramBudgetMB\"",
+          megabytes);
     }
   }
 

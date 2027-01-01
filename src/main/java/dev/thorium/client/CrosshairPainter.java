@@ -14,6 +14,7 @@ public final class CrosshairPainter {
 
   private CrosshairPainter() {}
 
+  /** Draws the player's own crosshair in the middle of the screen. */
   public static void draw(GuiGraphicsExtractor g) {
     Matrix3x2fStack pose = g.pose();
     pose.pushMatrix();

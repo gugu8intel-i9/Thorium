@@ -16,6 +16,7 @@ import java.util.zip.CRC32;
 import java.util.zip.CRC32C;
 import org.jspecify.annotations.Nullable;
 
+/** Keeps results that take long to work out on disk, packed. */
 public final class BlobCache {
   private static final ExecutorService WRITER =
       Executors.newSingleThreadExecutor(
@@ -31,12 +32,13 @@ public final class BlobCache {
   @Nullable private PackFile file;
   private final Set<String> pending = ConcurrentHashMap.newKeySet();
 
-  public BlobCache(Path dir) {
+  BlobCache(Path dir) {
     this.dir = dir;
     this.pack = dir.resolve("cache.pack");
     this.fresh = dir.resolve("cache.pack.new");
   }
 
+  /** Names an entry after what it was made from. */
   public static String key(byte[] source, int length, int variant) {
     CRC32C a = new CRC32C();
     a.update(source, 0, length);
@@ -63,6 +65,7 @@ public final class BlobCache {
     return PackFile.empty();
   }
 
+  /** An entry, or null if it isn't there or can't be read. */
   public BlobCache.@Nullable Entry get(String key) {
     NativeCore core = NativeCore.get();
     if (core == null) {
@@ -79,6 +82,7 @@ public final class BlobCache {
     return new BlobCache.Entry(item.meta(), raw);
   }
 
+  /** Packs and writes an entry in the background, unless it is there already. */
   public void put(String key, int[] meta, ByteBuffer data) {
     NativeCore core = NativeCore.get();
     if (core == null || this.file().contains(key) || !this.pending.add(key)) {
@@ -89,7 +93,7 @@ public final class BlobCache {
     WRITER.execute(() -> {
       core.backgroundThread();
       byte[] packed = core.lz4Compress(raw, raw.length);
-      if (packed != null) {
+      if (packed.length > 0) {
         this.append(key, new PackFile.Item(meta, raw.length, packed));
       }
     });
@@ -105,7 +109,7 @@ public final class BlobCache {
     }
   }
 
-  public void mergePending() {
+  void mergePending() {
     if (Files.isRegularFile(this.fresh)) {
       try {
         try (OutputStream out =
@@ -121,19 +125,23 @@ public final class BlobCache {
     }
   }
 
+  /** Something kept: a few numbers and the data itself. */
   public static final class Entry {
     private final int[] meta;
     private final byte[] data;
 
+    /** Shares both arrays with the caller. */
     public Entry(int[] meta, byte[] data) {
       this.meta = meta;
       this.data = data;
     }
 
+    /** The few numbers. */
     public int[] meta() {
       return this.meta;
     }
 
+    /** The data, unpacked. */
     public byte[] data() {
       return this.data;
     }

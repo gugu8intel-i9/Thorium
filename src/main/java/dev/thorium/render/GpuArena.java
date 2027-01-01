@@ -106,10 +106,11 @@ final class GpuArena {
   private void warnIfFull(boolean atDriverLimit) {
     if (atDriverLimit && !this.limitWarned) {
       this.limitWarned = true;
+      long megabytes = this.capacityBytes() >> 20;
       Thorium.LOGGER.warn(
           "{} is full at the driver's texture buffer limit ({} MB); lower the render distance",
           this.name,
-          this.capacityBytes() >> 20);
+          megabytes);
     }
   }
 
@@ -170,7 +171,8 @@ final class GpuArena {
     }
     this.allocator.grow(newUnits);
     this.fill(oldUnits, newUnits - oldUnits);
-    Thorium.LOGGER.info("{} grew to {} MB", this.name, this.capacityBytes() >> 20);
+    long megabytes = this.capacityBytes() >> 20;
+    Thorium.LOGGER.info("{} grew to {} MB", this.name, megabytes);
   }
 
   void upload(long offsetUnits, int[] data) {

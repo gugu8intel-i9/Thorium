@@ -3,7 +3,6 @@ package dev.thorium.client.hud;
 import com.google.gson.JsonObject;
 import dev.thorium.client.Box;
 import dev.thorium.client.Feature;
-import dev.thorium.client.Feature.About;
 import dev.thorium.client.Glass;
 import dev.thorium.client.Lettering.Line;
 import dev.thorium.client.Setting;
@@ -30,6 +29,7 @@ public abstract class HudItem extends Feature {
    */
   public record Place(int sideX, int sideY, int x, int y) {}
 
+  /** Where it goes until the player moves it. */
   protected HudItem(About about, Place place) {
     Setting.Colour text = new Setting.Colour("Text colour", WHITE);
     Setting.Colour back = new Setting.Colour("Glass tint", DARK_GLASS);
@@ -45,7 +45,7 @@ public abstract class HudItem extends Feature {
   /** Width and height before scaling. */
   public abstract int width();
 
-  public abstract int height();
+  abstract int height();
 
   /** Draws with the top left corner at 0, 0. */
   protected abstract void draw(GuiGraphicsExtractor g, Minecraft mc);
@@ -56,17 +56,21 @@ public abstract class HudItem extends Feature {
   }
 
   /** Called before drawing, so sizes match what is about to be drawn. */
-  protected void refresh(Minecraft mc, boolean preview) {}
+  protected void refresh(Minecraft mc, boolean preview) {
+    // Most items have nothing to work out beforehand.
+  }
 
   /** The glass behind this item. */
   protected final void pane(GuiGraphicsExtractor g, int radius) {
     Glass.pane(g, new Box(0, 0, this.width(), this.height()), radius, this.backColour.get());
   }
 
+  /** A line of text in the item's own style. */
   protected final Line line(String text, int colour) {
     return new Line(text, colour, this.shadow.get());
   }
 
+  /** Draws it where it belongs; {@code preview} is for the editor. */
   public final void show(GuiGraphicsExtractor g, Minecraft mc, boolean preview) {
     this.refresh(mc, preview);
     if (!preview && !this.visible(mc)) {
@@ -80,10 +84,12 @@ public abstract class HudItem extends Feature {
     pose.popMatrix();
   }
 
+  /** Its left edge on a screen this wide. */
   public final int left(int screen) {
     return side(this.place.sideX, this.place.x, screen, this.scaledWidth());
   }
 
+  /** Its top edge on a screen this high. */
   public final int top(int screen) {
     return side(this.place.sideY, this.place.y, screen, this.scaledHeight());
   }
@@ -98,10 +104,12 @@ public abstract class HudItem extends Feature {
     return Math.clamp(at, 0, Math.max(0, screen - size));
   }
 
+  /** Its width on the screen. */
   public final int scaledWidth() {
     return Math.round(this.width() * this.scale);
   }
 
+  /** Its height on the screen. */
   public final int scaledHeight() {
     return Math.round(this.height() * this.scale);
   }
@@ -130,6 +138,7 @@ public abstract class HudItem extends Feature {
     };
   }
 
+  /** How much bigger than normal it is drawn. */
   public final float scale() {
     return this.scale;
   }
@@ -138,6 +147,7 @@ public abstract class HudItem extends Feature {
     this.scale = Math.clamp(Math.round(scale * 20.0F) / 20.0F, MIN_SCALE, MAX_SCALE);
   }
 
+  /** Puts it back where it was at first. */
   public final void resetPlace() {
     this.place = this.initialPlace;
     this.scale = 1.0F;

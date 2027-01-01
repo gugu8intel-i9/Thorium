@@ -7,7 +7,7 @@ import java.util.Arrays;
 public final class BitVisGraph {
   static final int SIZE = 16;
   static final int ROWS = SIZE * SIZE;
-  public static final long ALL_CONNECTED = 0xFFFFFFFFFL;
+  static final long ALL_CONNECTED = 0xFFFFFFFFFL;
   private static final int LAST = SIZE - 1;
   private static final int SIDES = 6;
   private static final int FULL_ROW = 0xFFFF;
@@ -15,7 +15,7 @@ public final class BitVisGraph {
 
   private BitVisGraph() {}
 
-  public static long compute(int[] free) {
+  static long compute(int[] free) {
     NativeCore core = NativeCore.get();
     return core != null ? core.visgraph(free) : computeJava(free);
   }
@@ -64,7 +64,7 @@ public final class BitVisGraph {
   private static boolean grow(int[] free, int[] region, int i) {
     int y = i / SIZE;
     int z = i % SIZE;
-    int open = free[i] & FULL_ROW;
+    final int open = free[i] & FULL_ROW;
     int spread = region[i];
     spread |= y > 0 ? region[i - SIZE] : 0;
     spread |= y < LAST ? region[i + SIZE] : 0;
@@ -110,6 +110,7 @@ public final class BitVisGraph {
     return bits;
   }
 
+  /** Whether side {@code b} can be seen through side {@code a}. */
   public static boolean connected(long graph, int a, int b) {
     return (graph >>> (a * SIDES + b) & 1L) != 0L;
   }

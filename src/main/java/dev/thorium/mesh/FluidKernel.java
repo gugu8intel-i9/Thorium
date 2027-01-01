@@ -17,9 +17,9 @@ final class FluidKernel {
   private final MeshOutput output;
   private MeshInput in;
   private int at;
-  private int x;
-  private int y;
-  private int z;
+  private int cellX;
+  private int cellY;
+  private int cellZ;
   private int group;
   private int layer;
   private int light;
@@ -50,12 +50,12 @@ final class FluidKernel {
     this.in = input;
     this.at = fluid;
     int index = this.in.fluids()[fluid];
-    this.x = index % Grid.SIZE;
-    this.y = index / Grid.ROWS;
-    this.z = index / Grid.SIZE % Grid.SIZE;
+    this.cellX = index % Grid.SIZE;
+    this.cellY = index / Grid.ROWS;
+    this.cellZ = index / Grid.SIZE % Grid.SIZE;
     this.layer = this.in.fluids()[fluid + MeshInput.FLUID_LAYER];
     this.group = this.in.fluids()[fluid + MeshInput.FLUID_GROUP];
-    int above = Grid.index(this.x, this.y + 1, this.z);
+    int above = Grid.index(this.cellX, this.cellY + 1, this.cellZ);
     int own = this.in.light()[index] & 0xFF;
     int over = this.in.light()[above] & 0xFF;
     this.light =
@@ -68,7 +68,7 @@ final class FluidKernel {
     if (this.in.fluids()[fluid + MeshInput.FLUID_TOP] != 0) {
       this.top(new float[] {h00, h01, h11, h10});
     }
-    if (this.open(this.x, this.y - 1, this.z)) {
+    if (this.open(this.cellX, this.cellY - 1, this.cellZ)) {
       this.bottom();
     }
     this.side(new Side(Dir.NORTH, 0.0F, 0.0F, 1.0F, 0.0F, h00, h10));
@@ -110,7 +110,7 @@ final class FluidKernel {
   }
 
   private void side(Side side) {
-    if (!this.open(this.x + Dir.DX[side.dir], this.y, this.z + Dir.DZ[side.dir])) {
+    if (!this.open(this.cellX + Dir.DX[side.dir], this.cellY, this.cellZ + Dir.DZ[side.dir])) {
       return;
     }
     float u0 = this.number(MeshInput.FLUID_FLOWING);
@@ -118,8 +118,8 @@ final class FluidKernel {
     float u1 = u0 + (this.number(MeshInput.FLUID_FLOWING + 2) - u0) * 0.5F;
     float height = this.number(MeshInput.FLUID_FLOWING + 3) - v0;
     float bottom = v0 + height * 0.5F;
-    float top0 = v0 + height * ((1.0F - side.height0) * 0.5F);
-    float top1 = v0 + height * ((1.0F - side.height1) * 0.5F);
+    float top0 = v0 + height * 0.5F * (1.0F - side.height0);
+    float top1 = v0 + height * 0.5F * (1.0F - side.height1);
     float[][] place = {
       {side.x0, side.x1, side.x1, side.x0},
       {side.height0, side.height1, 0.0F, 0.0F},
@@ -137,7 +137,7 @@ final class FluidKernel {
     }
     float[][] place = face.place;
     FreeVertices out =
-        new FreeVertices(this.output, this.layer, new int[] {this.x, this.y, this.z});
+        new FreeVertices(this.output, this.layer, new int[] {this.cellX, this.cellY, this.cellZ});
     for (int k = 0; k < CORNERS; k++) {
       out.corner(place[0][k], place[1][k], place[2][k], this.light);
       out.look(colour, face.texture[0][k], face.texture[1][k]);
@@ -150,14 +150,14 @@ final class FluidKernel {
    * them.
    */
   private float cornerHeight(int dx, int dz) {
-    if (this.in.fluidGroup()[Grid.index(this.x, this.y + 1, this.z)] == this.group) {
+    if (this.in.fluidGroup()[Grid.index(this.cellX, this.cellY + 1, this.cellZ)] == this.group) {
       return 1.0F;
     }
     float sum = 0.0F;
     int count = 0;
     for (int i = 0; i < CORNERS; i++) {
       float height =
-          this.cellHeight(this.x + (i / 2 == 0 ? 0 : dx), this.z + (i % 2 == 0 ? 0 : dz));
+          this.cellHeight(this.cellX + (i / 2 == 0 ? 0 : dx), this.cellZ + (i % 2 == 0 ? 0 : dz));
       if (height >= 1.0F) {
         return 1.0F;
       }
@@ -175,13 +175,13 @@ final class FluidKernel {
     if (cx < 0 || cz < 0 || cx >= Grid.SIZE || cz >= Grid.SIZE) {
       return Float.NaN;
     }
-    int cell = Grid.index(cx, this.y, cz);
+    int cell = Grid.index(cx, this.cellY, cz);
     if (this.in.fluidGroup()[cell] != this.group) {
       return (this.in.flags()[cell] & BlockStateTable.OPAQUE) != 0 ? Float.NaN : 0.0F;
     }
     boolean covered =
-        this.y + 1 < Grid.SIZE
-            && this.in.fluidGroup()[Grid.index(cx, this.y + 1, cz)] == this.group;
+        this.cellY + 1 < Grid.SIZE
+            && this.in.fluidGroup()[Grid.index(cx, this.cellY + 1, cz)] == this.group;
     return covered ? 1.0F : this.in.fluidHeight()[cell];
   }
 }

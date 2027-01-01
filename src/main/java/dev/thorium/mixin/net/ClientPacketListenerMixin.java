@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({ClientPacketListener.class})
-public abstract class ClientPacketListenerMixin {
+abstract class ClientPacketListenerMixin {
   @Unique private boolean thoriumLogged;
   @Unique private long thoriumLastWindow;
 
@@ -30,7 +30,7 @@ public abstract class ClientPacketListenerMixin {
   @Inject(
       method = {"tick"},
       at = {@At("HEAD")})
-  private void thoriumProbe(CallbackInfo unusedCi) {
+  void thoriumProbe(CallbackInfo unusedCi) {
     Connection connection = this.getConnection();
     if (connection.isMemoryConnection()) {
       ChunkPacer.INSTANCE.setEnabled(false);
@@ -41,7 +41,8 @@ public abstract class ClientPacketListenerMixin {
       if (!this.thoriumLogged) {
         this.thoriumLogged = true;
         LatencyProbe.INSTANCE.reset();
-        Thorium.LOGGER.info("Thorium ping control {} for this server", enabled ? "on" : "off");
+        String state = enabled ? "on" : "off";
+        Thorium.LOGGER.info("Thorium ping control {} for this server", state);
       }
 
       long now = Util.getMillis();
@@ -61,22 +62,21 @@ public abstract class ClientPacketListenerMixin {
   @Inject(
       method = {"handleSetTime"},
       at = {@At("HEAD")})
-  private void thoriumServerTime(ClientboundSetTimePacket packet, CallbackInfo unusedCi) {
+  void thoriumServerTime(ClientboundSetTimePacket packet, CallbackInfo unusedCi) {
     ChunkPacer.INSTANCE.onServerTime(packet.gameTime(), Util.getMillis());
   }
 
   @Inject(
       method = {"handleChunkBatchFinished"},
       at = {@At("HEAD")})
-  private void thoriumCountChunks(
-      ClientboundChunkBatchFinishedPacket packet, CallbackInfo unusedCi) {
+  void thoriumCountChunks(ClientboundChunkBatchFinishedPacket packet, CallbackInfo unusedCi) {
     LinkMeter.CHUNKS.addAndGet(packet.batchSize());
   }
 
   @Inject(
       method = {"handlePongResponse"},
       at = {@At("HEAD")})
-  private void thoriumPong(ClientboundPongResponsePacket packet, CallbackInfo unusedCi) {
+  void thoriumPong(ClientboundPongResponsePacket packet, CallbackInfo unusedCi) {
     long now = Util.getMillis();
     LatencyProbe.INSTANCE.onSample(now, now - packet.time());
   }

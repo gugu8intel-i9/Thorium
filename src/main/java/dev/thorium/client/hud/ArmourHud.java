@@ -1,6 +1,5 @@
 package dev.thorium.client.hud;
 
-import dev.thorium.client.Feature.About;
 import dev.thorium.client.Lettering;
 import dev.thorium.client.Setting;
 import java.util.ArrayList;
@@ -32,6 +31,7 @@ public final class ArmourHud extends HudItem {
   private final Setting.Toggle across = this.add(new Setting.Toggle("Side by side", false));
   private List<ItemStack> items = List.of();
 
+  /** On the right. */
   public ArmourHud() {
     super(
         new About("armour", "Armour", "Your armour and held item, with how much is left"),

@@ -24,6 +24,7 @@ public final class LatencyProbe {
     this.pacer = pacer;
   }
 
+  /** Whether it is time to ask the server for an answer again. */
   public synchronized boolean shouldSend(long now) {
     if (now - this.lastSend < INTERVAL_MS) {
       return false;
@@ -33,6 +34,7 @@ public final class LatencyProbe {
     return true;
   }
 
+  /** Takes one round trip, in milliseconds. */
   public synchronized void onSample(long now, long rtt) {
     if (rtt >= 0L && rtt <= MOST_RTT_MS) {
       this.samples.addLast(new Sample(now, rtt));
@@ -46,7 +48,7 @@ public final class LatencyProbe {
   }
 
   /** The quickest answer lately: what is left is distance, which nothing can change. */
-  public synchronized long baseRtt() {
+  synchronized long baseRtt() {
     return this.samples.stream().mapToLong(Sample::rtt).min().orElse(0L);
   }
 
@@ -63,12 +65,14 @@ public final class LatencyProbe {
     return Math.max(0.0, rtt - this.baseRtt());
   }
 
+  /** Forgets everything, for a new server. */
   public synchronized void reset() {
     this.samples.clear();
     this.smoothed = -1.0;
     this.pacer.reset();
   }
 
+  /** The ping in words, for the F3 screen. */
   public synchronized String summary() {
     if (this.samples.isEmpty()) {
       return "No ping data yet (multiplayer only).";

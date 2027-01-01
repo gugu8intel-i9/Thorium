@@ -12,14 +12,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({FramerateLimitTracker.class})
-public class FramerateLimitTrackerMixin {
+class FramerateLimitTrackerMixin {
   @Shadow @Final private Minecraft minecraft;
 
   @Inject(
       method = {"getFramerateLimit"},
       at = {@At("RETURN")},
       cancellable = true)
-  private void thoriumLimitUnfocused(CallbackInfoReturnable<Integer> cir) {
+  void thoriumLimitUnfocused(CallbackInfoReturnable<Integer> cir) {
     int cap = ThoriumConfig.get().unfocusedFps;
     if (cap > 0
         && !this.minecraft.isWindowActive()

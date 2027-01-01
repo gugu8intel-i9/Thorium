@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * out which need it.
  */
 @Mixin({ClientPacketListener.class})
-public class ChunkLightMixin {
+class ChunkLightMixin {
   @WrapOperation(
       method = {"enableChunkLight"},
       at = {
@@ -21,7 +21,7 @@ public class ChunkLightMixin {
             value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;setSectionRangeDirty(IIIIII)V")
       })
-  private void thoriumChunkLit(
+  void thoriumChunkLit(
       ClientLevel level, int x0, int y0, int z0, int x1, int y1, int z1, Operation<Void> original) {
     if (ThoriumWorld.INSTANCE.isActive()) {
       ThoriumWorld.INSTANCE.onChunkLit(x0 + 1, z0 + 1);

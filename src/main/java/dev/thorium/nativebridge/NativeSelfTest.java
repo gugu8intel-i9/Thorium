@@ -90,8 +90,7 @@ final class NativeSelfTest {
     }
     byte[] packed = core.lz4Compress(data, data.length);
     byte[] back = new byte[data.length];
-    return packed != null
-        && core.lz4Decompress(packed, packed.length, back) == data.length
+    return core.lz4Decompress(packed, packed.length, back) == data.length
         && Arrays.equals(data, back);
   }
 }

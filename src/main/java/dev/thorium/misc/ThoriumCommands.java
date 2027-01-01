@@ -28,6 +28,7 @@ public final class ThoriumCommands {
 
   private ThoriumCommands() {}
 
+  /** Adds the "/thorium" command. */
   public static void register() {
     ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
         dispatcher.register(

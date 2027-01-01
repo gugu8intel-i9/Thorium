@@ -17,12 +17,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({LevelExtractor.class})
-public class LevelExtractorMixin {
+class LevelExtractorMixin {
   @Inject(
       method = {"isEntityVisible"},
       at = {@At("RETURN")},
       cancellable = true)
-  private void thoriumOccludeEntity(
+  void thoriumOccludeEntity(
       CallbackInfoReturnable<Boolean> cir, @Local(argsOnly = true) Entity entity) {
     if (cir.getReturnValueZ() && !Shaders.inShadowPass() && Culling.isEntityHidden(entity)) {
       cir.setReturnValue(false);
@@ -36,9 +36,13 @@ public class LevelExtractorMixin {
         @At(
             value = "INVOKE",
             target =
-                "Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher;tryExtractRenderState(Lnet/minecraft/world/level/block/entity/BlockEntity;FLnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;Z)Lnet/minecraft/client/renderer/blockentity/state/BlockEntityRenderState;")
+                "Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher;"
+                    + "tryExtractRenderState(Lnet/minecraft/world/level/block/entity/"
+                    + "BlockEntity;FLnet/minecraft/client/renderer/feature/"
+                    + "ModelFeatureRenderer$CrumblingOverlay;Z)Lnet/minecraft/client/renderer/"
+                    + "blockentity/state/BlockEntityRenderState;")
       })
-  private BlockEntityRenderState thoriumCullBlockEntity(
+  BlockEntityRenderState thoriumCullBlockEntity(
       BlockEntityRenderDispatcher dispatcher,
       BlockEntity blockEntity,
       float partialTick,

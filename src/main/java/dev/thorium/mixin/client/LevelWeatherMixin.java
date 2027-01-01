@@ -10,18 +10,18 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Level.class)
-public class LevelWeatherMixin {
+class LevelWeatherMixin {
   @Shadow protected float rainLevel;
 
   @ModifyReturnValue(method = "getRainLevel", at = @At("RETURN"))
-  private float thoriumRain(float level) {
+  float thoriumRain(float level) {
     return Features.WEATHER.on() && (Object) this instanceof ClientLevel
         ? Features.WEATHER.kind.get() == 0 ? 0.0F : 1.0F
         : level;
   }
 
   @ModifyReturnValue(method = "getThunderLevel", at = @At("RETURN"))
-  private float thoriumThunder(float level) {
+  float thoriumThunder(float level) {
     return Features.WEATHER.on() && (Object) this instanceof ClientLevel
         ? Features.WEATHER.kind.get() == 2 ? 1.0F : 0.0F
         : level;
@@ -31,7 +31,7 @@ public class LevelWeatherMixin {
   @ModifyExpressionValue(
       method = "isRaining",
       at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getRainLevel(F)F"))
-  private float thoriumRealRain(float level) {
+  float thoriumRealRain(float level) {
     return Features.WEATHER.on() ? this.rainLevel : level;
   }
 }

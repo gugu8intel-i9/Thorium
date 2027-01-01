@@ -2,7 +2,6 @@ package dev.thorium.client.hud;
 
 import dev.thorium.client.Box;
 import dev.thorium.client.Clicks;
-import dev.thorium.client.Feature.About;
 import dev.thorium.client.Glass;
 import dev.thorium.client.Lettering;
 import dev.thorium.client.Lettering.Line;
@@ -25,6 +24,7 @@ public final class KeysHud extends HudItem {
   private final Setting.Toggle mouse = this.add(new Setting.Toggle("Mouse buttons", true));
   private final Setting.Toggle space = this.add(new Setting.Toggle("Space bar", true));
 
+  /** On the left. */
   public KeysHud() {
     super(
         new About("keys", "Keystrokes", "Movement keys and mouse buttons, lit while pressed"),

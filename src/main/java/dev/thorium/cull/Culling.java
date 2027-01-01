@@ -29,19 +29,23 @@ public final class Culling {
     private int particles;
   }
 
+  /** The counts below are for the frame that ends here. */
   public static void endFrame() {
     last = counting;
     counting = new Counts();
   }
 
+  /** How many creatures and things were left out. */
   public static int entitiesCulled() {
     return last.entities;
   }
 
+  /** How many chests, signs and the like were left out. */
   public static int blockEntitiesCulled() {
     return last.blockEntities;
   }
 
+  /** How many particles were left out. */
   public static int particlesCulled() {
     return last.particles;
   }
@@ -75,6 +79,7 @@ public final class Culling {
         && HiZ.INSTANCE.isOccluded(box);
   }
 
+  /** Whether a creature or thing can be left out of the picture. */
   public static boolean isEntityHidden(Entity entity) {
     if (alwaysShown(entity)) {
       return false;
@@ -88,16 +93,16 @@ public final class Culling {
   }
 
   private static boolean alwaysShown(Entity entity) {
-    Minecraft minecraft = Minecraft.getInstance();
-    LocalPlayer player = minecraft.player;
+    LocalPlayer player = Minecraft.getInstance().player;
     return entity instanceof Player
         || entity.isCurrentlyGlowing()
-        || entity.equals(minecraft.getCameraEntity())
+        || entity.equals(Minecraft.getInstance().getCameraEntity())
         || (entity instanceof Leashable leashable && leashable.isLeashed())
         || (player != null
             && (entity.hasIndirectPassenger(player) || player.hasIndirectPassenger(entity)));
   }
 
+  /** Whether a chest, sign or the like can be left out of the picture. */
   public static boolean isBlockEntityHidden(BlockEntity blockEntity) {
     BlockPos pos = blockEntity.getBlockPos();
     AABB block = new AABB(pos);
@@ -116,6 +121,7 @@ public final class Culling {
     return distance > 0 && camera().distanceToSqr(position) > (double) distance * distance;
   }
 
+  /** Whether a particle can be left out of the picture. */
   public static boolean isParticleHidden(double x, double y, double z) {
     Vec3 position = new Vec3(x, y, z);
     boolean hidden =
