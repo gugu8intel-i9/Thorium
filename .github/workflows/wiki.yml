@@ -1,0 +1,34 @@
+name: Wiki
+
+# Copies the pages in wiki/ to the wiki. GitHub makes the wiki when its first page is saved by hand.
+on:
+  push:
+    branches: [main]
+    paths: [wiki/**, .github/workflows/wiki.yml]
+  gollum:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: wiki
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          if ! git clone -q "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git" pages; then
+            echo "::warning::The wiki has no first page yet. Save one on the Wiki tab and this runs again."
+            exit 0
+          fi
+          cp wiki/*.md pages/
+          cd pages
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="$GITHUB_ACTOR" -c user.email="$GITHUB_ACTOR@users.noreply.github.com" commit -qm "Update from wiki/"
+          git push -q
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
