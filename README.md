@@ -57,3 +57,5 @@ Not working on 26.4 yet: entity face culling, particle culling and skipping soun
 
 `./gradlew build` with Java 25. It also runs the tests, the compiler's warnings, Error Prone, SpotBugs, PMD, Checkstyle
 and the formatter, and fails on anything they find.
+
+Each new version is published to [GitHub Packages](https://github.com/gugu8intel-i9/thorium/packages) as `dev.thorium:thorium`.
