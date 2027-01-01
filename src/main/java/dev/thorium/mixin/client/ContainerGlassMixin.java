@@ -1,5 +1,6 @@
 package dev.thorium.mixin.client;
 
+import dev.thorium.client.Box;
 import dev.thorium.client.GlassPanels;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,7 +21,7 @@ public class ContainerGlassMixin {
     if ((Object) this instanceof AbstractContainerScreen<?> screen) {
       ContainerAccess at = (ContainerAccess) screen;
       GlassPanels.background(
-          g, at.thoriumLeft(), at.thoriumTop(), at.thoriumWidth(), at.thoriumHeight());
+          g, new Box(at.thoriumLeft(), at.thoriumTop(), at.thoriumWidth(), at.thoriumHeight()));
     }
   }
 }

@@ -5,16 +5,22 @@ public final class QuadFormat {
 
   private QuadFormat() {}
 
-  public static int gridHeader(
-      int x, int y, int z, int dir, int width, int height, int uvTransform, boolean flip) {
-    return x
-        | y << 4
-        | z << 8
-        | dir << 12
-        | (width - 1) << 15
-        | (height - 1) << 19
-        | uvTransform << 23
-        | (flip ? 1 << 26 : 0);
+  /** The first word of a grid quad, from {@link #place}, {@link #size} and {@link #texture}. */
+  public static int gridHeader(int place, int dir, int size, int texture) {
+    return place | dir << 12 | size << 15 | texture << 23;
+  }
+
+  /** Each from 0 to 15. */
+  public static int place(int x, int y, int z) {
+    return x | y << 4 | z << 8;
+  }
+
+  public static int size(int width, int height) {
+    return (width - 1) | (height - 1) << 4;
+  }
+
+  public static int texture(int transform, boolean flip) {
+    return transform | (flip ? 8 : 0);
   }
 
   public static int headerX(int h) {

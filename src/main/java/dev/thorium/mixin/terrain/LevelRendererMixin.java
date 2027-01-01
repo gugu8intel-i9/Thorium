@@ -1,22 +1,23 @@
 package dev.thorium.mixin.terrain;
 
-import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import dev.thorium.cull.HiZ;
 import dev.thorium.misc.FrameProfiler;
+import dev.thorium.render.TerrainPipeline;
 import dev.thorium.world.ThoriumWorld;
 import java.util.EnumMap;
 import java.util.List;
-import net.minecraft.client.Camera;
+import java.util.Map;
 import net.minecraft.client.Options;
-import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.CloudRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LevelTargetBundle;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
+import net.minecraft.client.renderer.state.OptionsRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
@@ -32,7 +33,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin({LevelRenderer.class})
 public abstract class LevelRendererMixin {
   @Shadow @Final private LevelRenderState levelRenderState;
-  @Shadow @Final private net.minecraft.client.renderer.state.OptionsRenderState optionsRenderState;
+  @Shadow @Final private OptionsRenderState optionsRenderState;
 
   @Shadow @Final private LevelTargetBundle targets;
 
@@ -43,27 +44,22 @@ public abstract class LevelRendererMixin {
       method = {"render"},
       at = {@At("HEAD")})
   private void thoriumBeginFrame(
-      GraphicsResourceAllocator unusedResourceAllocator,
-      boolean unusedRenderOutline,
-      CameraRenderState cameraState,
-      GpuBufferSlice unusedFogBuffer,
-      boolean unusedConsistentDepthRequired,
-      CallbackInfo unusedCi) {
+      CallbackInfo unusedCi, @Local(argsOnly = true) CameraRenderState cameraState) {
     HiZ.INSTANCE.beginFrame(cameraState);
-    if (ThoriumWorld.INSTANCE.isActive() && ThoriumWorld.INSTANCE.pipeline() != null) {
+    if (!ThoriumWorld.INSTANCE.isActive()) {
+      return;
+    }
+    TerrainPipeline pipeline = ThoriumWorld.INSTANCE.pipeline();
+    if (pipeline != null) {
       // Only with improved fog does complete fog equal the sky behind it.
       boolean sky = this.optionsRenderState.improvedFog;
-      ThoriumWorld.INSTANCE
-          .pipeline()
-          .setFogEnds(
-              sky ? cameraState.fogData.renderDistanceEnd : Float.MAX_VALUE,
-              sky ? cameraState.fogData.environmentalEnd : Float.MAX_VALUE);
+      pipeline.setFogEnds(
+          sky ? cameraState.fogData.renderDistanceEnd : Float.MAX_VALUE,
+          sky ? cameraState.fogData.environmentalEnd : Float.MAX_VALUE);
     }
-    if (ThoriumWorld.INSTANCE.isActive()) {
-      FrameProfiler.begin(FrameProfiler.Phase.TERRAIN);
-      ThoriumWorld.INSTANCE.beginFrame(cameraState, this.levelRenderState.chunkLoadingRenderState);
-      FrameProfiler.end(FrameProfiler.Phase.TERRAIN);
-    }
+    FrameProfiler.begin(FrameProfiler.Phase.TERRAIN);
+    ThoriumWorld.INSTANCE.beginFrame(cameraState, this.levelRenderState.chunkLoadingRenderState);
+    FrameProfiler.end(FrameProfiler.Phase.TERRAIN);
   }
 
   @Inject(
@@ -86,11 +82,9 @@ public abstract class LevelRendererMixin {
       at = {@At("HEAD")},
       cancellable = true)
   private void thoriumReset(
-      ClientLevel level,
-      Options options,
-      Camera unusedCamera,
-      BlockColors unusedBlockColors,
-      CallbackInfo ci) {
+      CallbackInfo ci,
+      @Local(argsOnly = true) ClientLevel level,
+      @Local(argsOnly = true) Options options) {
     if (ThoriumWorld.INSTANCE.isActive()) {
       this.cloudRenderer().markForRebuild();
       ThoriumWorld.INSTANCE.reset(level, options);
@@ -134,7 +128,7 @@ public abstract class LevelRendererMixin {
       cancellable = true)
   private void thoriumNoVanillaDraws(CallbackInfoReturnable<ChunkSectionsToRender> cir) {
     if (ThoriumWorld.INSTANCE.isActive()) {
-      java.util.Map<ChunkSectionLayer, List<ChunkSectionsToRender.DrawSeparateDrawGroup>> empty =
+      Map<ChunkSectionLayer, List<ChunkSectionsToRender.DrawSeparateDrawGroup>> empty =
           new EnumMap<>(ChunkSectionLayer.class);
 
       for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {

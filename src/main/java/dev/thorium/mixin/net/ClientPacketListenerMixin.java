@@ -49,12 +49,10 @@ public abstract class ClientPacketListenerMixin {
         connection.send(new ServerboundPingRequestPacket(now));
       }
 
-      if (now - this.thoriumLastWindow >= 500L) {
+      if (now - this.thoriumLastWindow >= ChunkPacer.WINDOW_MS) {
         this.thoriumLastWindow = now;
         ChunkPacer.INSTANCE.onWindow(
-            now,
-            LinkMeter.BYTES.get(),
-            LinkMeter.CHUNKS.get(),
+            new ChunkPacer.Totals(now, LinkMeter.BYTES.get(), LinkMeter.CHUNKS.get()),
             LatencyProbe.INSTANCE.recentQueueDelay());
       }
     }

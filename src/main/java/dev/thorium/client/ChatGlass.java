@@ -10,6 +10,8 @@ import org.jspecify.annotations.Nullable;
 public final class ChatGlass {
   private static final int LEFT = 8;
   private static final int PADDING = 3;
+  private static final int TEXT_LEFT = 4;
+  private static final int RADIUS = 6;
 
   /**
    * A line gives up its place in the pane only once its text has all but faded, so the pane never
@@ -47,23 +49,23 @@ public final class ChatGlass {
     return Features.GLASS_BARS.chat() ? LEFT : normal;
   }
 
-  /** Takes one line into the pane; false when the chat should draw its own background. */
-  public static boolean line(
-      FormattedCharSequence text, int top, int right, int lineBottom, int colour) {
-    if (graphics == null) {
-      return false;
-    }
+  /** Whether one pane is drawn behind all lines instead of Minecraft's strip behind each. */
+  public static boolean on() {
+    return graphics != null;
+  }
+
+  /** Takes one line into the pane, {@code strip} being what Minecraft would draw behind it. */
+  public static void line(FormattedCharSequence text, Box strip, int colour) {
     float background = Minecraft.getInstance().options.textBackgroundOpacity().get().floatValue();
     float visible =
         background <= 0.0F ? 0.0F : Math.min(1.0F, (colour >>> 24) / (255.0F * background));
     if (visible > 0.0F) {
       // Closed, the glass is only as wide as its text.
-      width = Math.max(width, open ? right : Math.min(right, font.width(text)));
-      bottom = Math.max(bottom, lineBottom);
-      height += (lineBottom - top) * Math.min(1.0F, visible / FADED);
+      width = Math.max(width, open ? strip.right() : Math.min(strip.right(), font.width(text)));
+      bottom = Math.max(bottom, strip.bottom());
+      height += strip.height() * Math.min(1.0F, visible / FADED);
       shown = Math.max(shown, visible);
     }
-    return true;
   }
 
   public static void draw() {
@@ -71,12 +73,12 @@ public final class ChatGlass {
       int tall = Math.round(height) + 2 * PADDING - 1;
       Glass.fadingPane(
           graphics,
-          -4 - PADDING + 1,
-          bottom + PADDING - 1 - tall,
-          width + 4 + 2 * PADDING,
-          tall,
-          6,
-          Features.GLASS_BARS.tint.get(),
+          new Box(
+              1 - TEXT_LEFT - PADDING,
+              bottom + PADDING - 1 - tall,
+              width + TEXT_LEFT + 2 * PADDING,
+              tall),
+          new Glass.Tint(RADIUS, Features.GLASS_BARS.tint.get()),
           Math.min(1.0F, shown / FADED));
     }
   }

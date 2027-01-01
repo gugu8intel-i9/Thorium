@@ -1,6 +1,6 @@
 package dev.thorium.mixin.client;
 
-import dev.thorium.client.Glass;
+import dev.thorium.client.GlassBlur;
 import net.minecraft.client.gui.render.GuiRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,6 +15,6 @@ public class GuiRendererMixin {
       at =
           @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;prepare()V"))
   private void thoriumBlurBehindGlass(CallbackInfo unusedCi) {
-    Glass.blur();
+    GlassBlur.blur();
   }
 }

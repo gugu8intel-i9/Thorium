@@ -31,7 +31,6 @@ public final class ThoriumConfig {
    */
   public boolean occlusionPays = true;
 
-  public boolean entityFaceCulling = true;
   public int blockEntityDistance = 64;
   public int particleDistance = 48;
 

@@ -95,7 +95,8 @@ final class KernelRunner {
     for (int dir = 0; dir < SIDES; dir++) {
       int size = this.out[layer * SIDES + dir];
       int[] quads = Arrays.copyOfRange(this.out, start + from, start + from + size);
-      MeshBounds.sortByEighth(quads, grid, from, mesh.gridGroupCounts[layer], dir);
+      int[] counts = MeshBounds.sortByEighth(quads, grid, from);
+      System.arraycopy(counts, 0, mesh.gridGroupCounts[layer], dir * counts.length, counts.length);
       from += size;
     }
     mesh.grid[layer] = grid;

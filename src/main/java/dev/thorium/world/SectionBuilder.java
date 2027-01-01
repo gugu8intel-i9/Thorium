@@ -6,11 +6,12 @@ import dev.thorium.mesh.ThoriumMesh;
 import dev.thorium.mesh.ThoriumMesher;
 import java.util.Arrays;
 import java.util.Queue;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -56,17 +57,18 @@ final class SectionBuilder {
       ThoriumSection section,
       Vec3 camera,
       boolean playerChanged,
-      ConcurrentHashMap<Long, SectionSource> sources) {
+      ConcurrentMap<SectionPos, SectionSource> sources) {
     int version = section.version;
     SectionSnapshot snapshot =
-        SectionSnapshot.capture(this.level, section.x, section.y, section.z, sources);
+        SectionSnapshot.capture(
+            this.level, SectionPos.of(section.x, section.y, section.z), sources);
     this.inFlight.incrementAndGet();
+    Queue<Result> into = playerChanged ? this.edited : this.results;
     this.threads.run(
         playerChanged,
         () -> {
           if (!this.closed) {
-            (playerChanged ? this.edited : this.results)
-                .add(new Result(section, version, this.build(section, snapshot, camera)));
+            into.add(new Result(section, version, this.build(section, snapshot, camera)));
           }
         });
   }

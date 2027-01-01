@@ -30,18 +30,12 @@ final class FluidKernel {
 
   /** Corners of one face: where they are in the block, and where on the texture. */
   private static final class Face {
-    private final float[] x;
-    private final float[] y;
-    private final float[] z;
-    private final float[] u;
-    private final float[] v;
+    private final float[][] place;
+    private final float[][] texture;
 
-    Face(float[] x, float[] y, float[] z, float[] u, float[] v) {
-      this.x = x;
-      this.y = y;
-      this.z = z;
-      this.u = u;
-      this.v = v;
+    Face(float[][] place, float[][] texture) {
+      this.place = place;
+      this.texture = texture;
     }
   }
 
@@ -100,14 +94,8 @@ final class FluidKernel {
       u[k] = this.number(MeshInput.FLUID_TOP_UVS + k * 2);
       v[k] = this.number(MeshInput.FLUID_TOP_UVS + k * 2 + 1);
     }
-    this.emit(
-        Dir.UP,
-        new Face(
-            new float[] {0.0F, 0.0F, 1.0F, 1.0F},
-            heights,
-            new float[] {0.0F, 1.0F, 1.0F, 0.0F},
-            u,
-            v));
+    float[][] place = {{0.0F, 0.0F, 1.0F, 1.0F}, heights, {0.0F, 1.0F, 1.0F, 0.0F}};
+    this.emit(Dir.UP, new Face(place, new float[][] {u, v}));
   }
 
   private void bottom() {
@@ -115,14 +103,10 @@ final class FluidKernel {
     float v0 = this.number(MeshInput.FLUID_STILL + 1);
     float u1 = this.number(MeshInput.FLUID_STILL + 2);
     float v1 = this.number(MeshInput.FLUID_STILL + 3);
-    this.emit(
-        Dir.DOWN,
-        new Face(
-            new float[] {0.0F, 1.0F, 1.0F, 0.0F},
-            new float[] {INSET, INSET, INSET, INSET},
-            new float[] {0.0F, 0.0F, 1.0F, 1.0F},
-            new float[] {u0, u1, u1, u0},
-            new float[] {v0, v0, v1, v1}));
+    float[][] place = {
+      {0.0F, 1.0F, 1.0F, 0.0F}, {INSET, INSET, INSET, INSET}, {0.0F, 0.0F, 1.0F, 1.0F}
+    };
+    this.emit(Dir.DOWN, new Face(place, new float[][] {{u0, u1, u1, u0}, {v0, v0, v1, v1}}));
   }
 
   private void side(Side side) {
@@ -134,45 +118,31 @@ final class FluidKernel {
     float u1 = u0 + (this.number(MeshInput.FLUID_FLOWING + 2) - u0) * 0.5F;
     float height = this.number(MeshInput.FLUID_FLOWING + 3) - v0;
     float bottom = v0 + height * 0.5F;
-    this.emit(
-        side.dir,
-        new Face(
-            new float[] {side.x0, side.x1, side.x1, side.x0},
-            new float[] {side.height0, side.height1, 0.0F, 0.0F},
-            new float[] {side.z0, side.z1, side.z1, side.z0},
-            new float[] {u0, u1, u1, u0},
-            new float[] {
-              v0 + height * ((1.0F - side.height0) * 0.5F),
-              v0 + height * ((1.0F - side.height1) * 0.5F),
-              bottom,
-              bottom
-            }));
+    float top0 = v0 + height * ((1.0F - side.height0) * 0.5F);
+    float top1 = v0 + height * ((1.0F - side.height1) * 0.5F);
+    float[][] place = {
+      {side.x0, side.x1, side.x1, side.x0},
+      {side.height0, side.height1, 0.0F, 0.0F},
+      {side.z0, side.z1, side.z1, side.z0}
+    };
+    float[][] texture = {{u0, u1, u1, u0}, {top0, top1, bottom, bottom}};
+    this.emit(side.dir, new Face(place, texture));
   }
 
   private void emit(int dir, Face face) {
-    int color =
-        VoxelLighting.shadeColor(
-            this.in.fluids()[this.at + MeshInput.FLUID_COLOUR], this.in.shade()[dir]);
+    int tint = this.in.fluids()[this.at + MeshInput.FLUID_COLOUR];
+    int colour = VoxelLighting.shadeColor(tint, this.in.shade()[dir]);
     if (this.layer == ThoriumMesh.TRANSLUCENT) {
-      color = (color & 0xFFFFFF) | DOUBLE_SIDED;
+      colour = (colour & 0xFFFFFF) | DOUBLE_SIDED;
     }
-    IntBuilder out = this.output.frees[this.layer];
-    float ox = this.x - 1;
-    float oy = this.y - 1;
-    float oz = this.z - 1;
+    float[][] place = face.place;
+    FreeVertices out =
+        new FreeVertices(this.output, this.layer, new int[] {this.x, this.y, this.z});
     for (int k = 0; k < CORNERS; k++) {
-      out.add(
-          QuadFormat.encodePosition(ox + face.x[k])
-              | QuadFormat.encodePosition(oy + face.y[k]) << 16);
-      out.add(QuadFormat.encodePosition(oz + face.z[k]) | this.light << 16);
-      out.add(color);
-      out.add(QuadFormat.encodeUnorm(face.u[k]) | QuadFormat.encodeUnorm(face.v[k]) << 16);
+      out.corner(place[0][k], place[1][k], place[2][k], this.light);
+      out.look(colour, face.texture[0][k], face.texture[1][k]);
     }
-    if (this.layer == ThoriumMesh.TRANSLUCENT) {
-      this.output.centroids.add(ox + MeshKernel.middle(face.x));
-      this.output.centroids.add(oy + MeshKernel.middle(face.y));
-      this.output.centroids.add(oz + MeshKernel.middle(face.z));
-    }
+    out.centre(place[0], place[1], place[2]);
   }
 
   /**

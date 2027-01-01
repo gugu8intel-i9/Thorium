@@ -1,5 +1,6 @@
 package dev.thorium.mixin.misc;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.thorium.compat.Shaders;
 import dev.thorium.misc.FrameReport;
 import dev.thorium.render.TerrainPipeline;
@@ -7,9 +8,6 @@ import dev.thorium.world.ThoriumWorld;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.components.debug.DebugEntryFps;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.chunk.LevelChunk;
-import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,11 +29,7 @@ public class DebugEntryFpsMixin {
       method = {"display"},
       at = {@At("TAIL")})
   private void thoriumRenderer(
-      DebugScreenDisplayer displayer,
-      @Nullable Level unusedLevel,
-      @Nullable LevelChunk unusedClientChunk,
-      @Nullable LevelChunk unusedServerChunk,
-      CallbackInfo unusedCi) {
+      CallbackInfo unusedCi, @Local(argsOnly = true) DebugScreenDisplayer displayer) {
     displayer.addPriorityLine(thoriumLine());
     displayer.addPriorityLine(FrameReport.limitLine());
     String parts = FrameReport.topParts(THORIUM_PARTS);

@@ -1,52 +1,71 @@
 package dev.thorium.client;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import org.joml.Matrix3x2fStack;
 
 /** Draws the player's own crosshair out of plain rectangles. */
 public final class CrosshairPainter {
   private static final int EDGE = 0xFF000000;
+  private static final int CROSS = 0;
+  private static final int DOT = 1;
+  private static final int BOTH = 2;
+  private static final int FEWEST_DOTS = 12;
+  private static final int DOTS_FOR_SIZE = 8;
 
   private CrosshairPainter() {}
 
-  public static void draw(GuiGraphicsExtractor g, int x, int y) {
+  public static void draw(GuiGraphicsExtractor g) {
+    Matrix3x2fStack pose = g.pose();
+    pose.pushMatrix();
+    pose.translate(Math.floorDiv(g.guiWidth(), 2), Math.floorDiv(g.guiHeight(), 2));
     if (Features.CROSSHAIR.border.get()) {
-      parts(g, x, y, 1, EDGE);
+      parts(new Brush(g, 1, EDGE));
     }
-    parts(g, x, y, 0, Features.CROSSHAIR.colour.get());
+    parts(new Brush(g, 0, Features.CROSSHAIR.colour.get()));
+    pose.popMatrix();
   }
 
-  private static void parts(GuiGraphicsExtractor g, int x, int y, int grow, int colour) {
-    Features.Crosshair c = Features.CROSSHAIR;
-    int size = c.size.get();
-    int gap = c.gap.get();
-    int thick = c.thickness.get();
+  private record Brush(GuiGraphicsExtractor g, int grow, int colour) {
+    void fill(int x, int y, int width, int height) {
+      this.g.fill(
+          x - this.grow, y - this.grow, x + width + this.grow, y + height + this.grow, this.colour);
+    }
+  }
+
+  /** Around 0, 0. */
+  private static void parts(Brush brush) {
+    int thick = Features.CROSSHAIR.thickness.get();
     int from = -(thick / 2);
-    int to = from + thick;
-    int shape = c.shape.get();
-    if (shape == 0 || shape == 2) {
-      box(g, x - gap - size + from + 1, y + from, x - gap + from + 1, y + to, grow, colour);
-      box(g, x + gap + to - 1, y + from, x + gap + size + to - 1, y + to, grow, colour);
-      box(g, x + from, y - gap - size + from + 1, x + to, y - gap + from + 1, grow, colour);
-      box(g, x + from, y + gap + to - 1, x + to, y + gap + size + to - 1, grow, colour);
-    }
-    if (shape == 1 || shape == 2) {
-      box(g, x + from, y + from, x + to, y + to, grow, colour);
-    }
-    if (shape == 3) {
-      int steps = Math.max(12, size * 8);
-      for (int i = 0; i < steps; i++) {
-        double angle = 2.0 * Math.PI * i / steps;
-        int px = x + (int) Math.round(Math.cos(angle) * size);
-        int py = y + (int) Math.round(Math.sin(angle) * size);
-        box(g, px + from, py + from, px + to, py + to, grow, colour);
+    switch (Features.CROSSHAIR.shape.get()) {
+      case CROSS -> arms(brush, thick, from);
+      case DOT -> brush.fill(from, from, thick, thick);
+      case BOTH -> {
+        arms(brush, thick, from);
+        brush.fill(from, from, thick, thick);
       }
+      default -> circle(brush, thick, from);
     }
   }
 
-  private static void box(
-      GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int grow, int colour) {
-    if (x1 > x0 && y1 > y0) {
-      g.fill(x0 - grow, y0 - grow, x1 + grow, y1 + grow, colour);
+  private static void arms(Brush brush, int thick, int from) {
+    int size = Features.CROSSHAIR.size.get();
+    int gap = Features.CROSSHAIR.gap.get();
+    int before = from + 1 - gap - size;
+    int after = from + thick - 1 + gap;
+    brush.fill(before, from, size, thick);
+    brush.fill(after, from, size, thick);
+    brush.fill(from, before, thick, size);
+    brush.fill(from, after, thick, size);
+  }
+
+  private static void circle(Brush brush, int thick, int from) {
+    int size = Features.CROSSHAIR.size.get();
+    int steps = Math.max(FEWEST_DOTS, size * DOTS_FOR_SIZE);
+    for (int i = 0; i < steps; i++) {
+      double angle = 2.0 * Math.PI * i / steps;
+      int x = (int) Math.round(Math.cos(angle) * size);
+      int y = (int) Math.round(Math.sin(angle) * size);
+      brush.fill(x + from, y + from, thick, thick);
     }
   }
 }

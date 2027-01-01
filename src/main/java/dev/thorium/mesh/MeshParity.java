@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class MeshParity {
   private static final int ROUNDS = 24;
+  private static final int AXES = 3;
   private static final int SIDES = 6;
   private static final int INNER = 16;
   private static final int SPRITES = 40;
@@ -67,14 +68,9 @@ public final class MeshParity {
 
   private MeshInput section() {
     this.quadsToEmit = 0;
-    int[] flags = new int[Grid.VOLUME];
     byte[] light = new byte[Grid.VOLUME];
     this.random.nextBytes(light);
-    for (int i = 0; i < Grid.VOLUME; i++) {
-      int kind = this.random.nextInt(10);
-      flags[i] =
-          kind < 3 ? SOLID_BLOCK : kind < 4 ? BlockStateTable.AO_OCCLUDER : BlockStateTable.AIR;
-    }
+    int[] flags = this.random.ints(Grid.VOLUME, 0, 10).map(MeshParity::flagsOf).toArray();
     int[] groups = new int[Grid.VOLUME];
     float[] heights = new float[Grid.VOLUME];
     for (int i = 0; i < Grid.VOLUME; i++) {
@@ -83,58 +79,68 @@ public final class MeshParity {
         heights[i] = this.oneIn(4) ? SOURCE_HEIGHT : this.random.nextFloat();
       }
     }
-    int[] quads = this.quads(40 + this.random.nextInt(60));
-    int quadCount = quads.length / MeshInput.QUAD_INTS;
-    int[] cells = this.cells(50 + this.random.nextInt(300), quadCount);
+    int[] quads = new int[(40 + this.random.nextInt(60)) * MeshInput.QUAD_INTS];
+    for (int at = 0; at < quads.length; at += MeshInput.QUAD_INTS) {
+      this.fillQuad(quads, at);
+    }
+    int[] cells = this.cells(50 + this.random.nextInt(300), quads.length / MeshInput.QUAD_INTS);
     int[] fluids = this.fluids(20 + this.random.nextInt(100), groups, heights);
     return new MeshInput(
-        cells,
-        cells.length / MeshInput.CELL_INTS,
-        quads,
-        quadCount,
-        flags,
-        light,
-        SHADE,
-        fluids,
-        fluids.length / MeshInput.FLUID_INTS,
-        groups,
-        heights);
+        new MeshInput.Items(new IntBuilder(cells), new IntBuilder(quads), new IntBuilder(fluids)),
+        new MeshInput.Around(flags, light, groups, heights),
+        SHADE);
   }
 
-  private int[] quads(int count) {
-    int[] quads = new int[count * MeshInput.QUAD_INTS];
-    for (int at = 0; at < quads.length; at += MeshInput.QUAD_INTS) {
-      int dir = this.random.nextInt(SIDES);
-      boolean full = !this.oneIn(3);
-      boolean aligned = !this.oneIn(5);
-      float plane = full ? dir % 2 : this.oneIn(3) ? this.random.nextFloat() : 0.5F;
-      int styles = this.random.nextInt(8) * MeshInput.SMOOTH;
-      quads[at] = this.oneIn(3) ? MeshInput.NO_CULL : dir;
-      quads[at + MeshInput.QUAD_DIR] = dir;
-      quads[at + MeshInput.QUAD_LAYER] = this.random.nextInt(3);
-      quads[at + MeshInput.QUAD_FLAGS] = styles | (aligned ? MeshInput.ALIGNED : 0);
-      quads[at + MeshInput.QUAD_TINT] = this.random.nextInt(MeshInput.TINT_SLOTS);
-      quads[at + MeshInput.QUAD_SPRITE] = this.random.nextInt(SPRITES);
-      quads[at + MeshInput.QUAD_TRANSFORM] =
-          full && this.random.nextBoolean() ? this.random.nextInt(8) : -1;
-      quads[at + MeshInput.QUAD_EMISSION] = this.oneIn(4) ? this.random.nextInt(MAX_LIGHT) : 0;
-      quads[at + MeshInput.QUAD_PLANE] = this.number(plane);
+  private static int flagsOf(int kind) {
+    if (kind < 3) {
+      return SOLID_BLOCK;
+    }
+    return kind == 3 ? BlockStateTable.AO_OCCLUDER : BlockStateTable.AIR;
+  }
+
+  private void fillQuad(int[] quads, int at) {
+    int dir = this.random.nextInt(SIDES);
+    boolean full = !this.oneIn(3);
+    boolean aligned = !this.oneIn(5);
+    float plane = this.oneIn(3) ? this.random.nextFloat() : 0.5F;
+    if (full) {
+      plane = dir % 2;
+    }
+    int styles = this.random.nextInt(8) * MeshInput.SMOOTH;
+    quads[at] = this.oneIn(3) ? MeshInput.NO_CULL : dir;
+    quads[at + MeshInput.QUAD_DIR] = dir;
+    quads[at + MeshInput.QUAD_LAYER] = this.random.nextInt(3);
+    quads[at + MeshInput.QUAD_FLAGS] = styles | (aligned ? MeshInput.ALIGNED : 0);
+    quads[at + MeshInput.QUAD_TINT] = this.random.nextInt(MeshInput.TINT_SLOTS);
+    quads[at + MeshInput.QUAD_SPRITE] = this.random.nextInt(SPRITES);
+    quads[at + MeshInput.QUAD_TRANSFORM] =
+        full && this.random.nextBoolean() ? this.random.nextInt(8) : -1;
+    quads[at + MeshInput.QUAD_EMISSION] = this.oneIn(4) ? this.random.nextInt(MAX_LIGHT) : 0;
+    quads[at + MeshInput.QUAD_PLANE] = this.number(plane);
+    this.fillCorners(quads, at, full);
+    if (aligned) {
+      int axis = Dir.axis(dir);
       for (int k = 0; k < CORNERS; k++) {
-        float[] corner = new float[3];
-        corner[Dir.axis(dir)] = aligned ? plane : this.random.nextFloat();
-        corner[Dir.along(Dir.U[dir])] =
-            full ? (k == 1 || k == 2 ? 1.0F : 0.0F) : this.random.nextFloat();
-        corner[Dir.along(Dir.V[dir])] = full ? (float) (k >> 1) : this.random.nextFloat();
-        for (int axis = 0; axis < corner.length; axis++) {
-          quads[at + MeshInput.QUAD_POSITIONS + k * corner.length + axis] =
-              this.number(corner[axis]);
-        }
-      }
-      for (int i = 0; i < CORNERS * 2; i++) {
-        quads[at + MeshInput.QUAD_UVS + i] = this.number(this.random.nextFloat());
+        quads[at + MeshInput.QUAD_POSITIONS + k * AXES + axis] = this.number(plane);
       }
     }
-    return quads;
+  }
+
+  private void fillCorners(int[] quads, int at, boolean full) {
+    int dir = quads[at + MeshInput.QUAD_DIR];
+    for (int k = 0; k < CORNERS; k++) {
+      float[] corner = {this.random.nextFloat(), this.random.nextFloat(), this.random.nextFloat()};
+      if (full) {
+        corner[Dir.along(Dir.U[dir])] = k == 1 || k == 2 ? 1.0F : 0.0F;
+        corner[Dir.along(Dir.V[dir])] = k < 2 ? 0.0F : 1.0F;
+      }
+      for (int axis = 0; axis < AXES; axis++) {
+        quads[at + MeshInput.QUAD_POSITIONS + k * AXES + axis] = this.number(corner[axis]);
+      }
+    }
+    for (int i = 0; i < CORNERS * 2; i++) {
+      quads[at + MeshInput.QUAD_UVS + i] = this.number(this.random.nextFloat());
+    }
   }
 
   private int[] cells(int count, int quadCount) {

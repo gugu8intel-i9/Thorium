@@ -1,24 +1,31 @@
 package dev.thorium.net;
 
 import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Iterator;
 import java.util.Locale;
 
+/** Measures the ping and tells distance from data waiting in the connection. */
 public final class LatencyProbe {
   public static final LatencyProbe INSTANCE = new LatencyProbe(ChunkPacer.INSTANCE);
-  public static final long INTERVAL_MS = 250L;
-  static final long WINDOW_MS = 120000L;
+  private static final long INTERVAL_MS = 250L;
+  private static final long WINDOW_MS = 120_000L;
+  private static final long MOST_RTT_MS = 30_000L;
+  private static final long FAR_MS = 150L;
+  private static final double NEW_SHARE = 0.2;
   private final ChunkPacer pacer;
-  private final ArrayDeque<long[]> samples = new ArrayDeque<>();
+  private final Deque<Sample> samples = new ArrayDeque<>();
   private double smoothed = -1.0;
   private long lastSend;
+
+  private record Sample(long at, long rtt) {}
 
   LatencyProbe(ChunkPacer pacer) {
     this.pacer = pacer;
   }
 
   public synchronized boolean shouldSend(long now) {
-    if (now - this.lastSend < 250L) {
+    if (now - this.lastSend < INTERVAL_MS) {
       return false;
     }
 
@@ -27,53 +34,33 @@ public final class LatencyProbe {
   }
 
   public synchronized void onSample(long now, long rtt) {
-    if (rtt >= 0L && rtt <= 30000L) {
-      this.samples.addLast(new long[] {now, rtt});
+    if (rtt >= 0L && rtt <= MOST_RTT_MS) {
+      this.samples.addLast(new Sample(now, rtt));
 
-      while (!this.samples.isEmpty() && now - this.samples.peekFirst()[0] > 120000L) {
+      while (!this.samples.isEmpty() && now - this.samples.getFirst().at > WINDOW_MS) {
         this.samples.removeFirst();
       }
 
-      this.smoothed = this.smoothed < 0.0 ? rtt : this.smoothed + (rtt - this.smoothed) * 0.2;
+      this.smoothed = this.smoothed < 0.0 ? rtt : this.smoothed + (rtt - this.smoothed) * NEW_SHARE;
     }
   }
 
-  public synchronized boolean hasData() {
-    return !this.samples.isEmpty();
-  }
-
+  /** The quickest answer lately: what is left is distance, which nothing can change. */
   public synchronized long baseRtt() {
-    long min = Long.MAX_VALUE;
-
-    for (long[] s : this.samples) {
-      min = Math.min(min, s[1]);
-    }
-
-    return this.samples.isEmpty() ? 0L : min;
+    return this.samples.stream().mapToLong(Sample::rtt).min().orElse(0L);
   }
 
-  public synchronized double currentRtt() {
-    return Math.max(this.smoothed, 0.0);
-  }
-
+  /** How long the last two answers waited behind other data. */
   public synchronized double recentQueueDelay() {
     if (this.samples.isEmpty()) {
       return 0.0;
     }
-
-    Iterator<long[]> it = this.samples.descendingIterator();
-    long sum = it.next()[1];
-    int n = 1;
-    if (it.hasNext()) {
-      sum += it.next()[1];
-      n++;
+    Iterator<Sample> newest = this.samples.descendingIterator();
+    double rtt = newest.next().rtt;
+    if (newest.hasNext()) {
+      rtt = (rtt + newest.next().rtt) / 2.0;
     }
-
-    return Math.max(0.0, (double) sum / n - this.baseRtt());
-  }
-
-  public synchronized double queueDelay() {
-    return this.samples.isEmpty() ? 0.0 : Math.max(0.0, this.smoothed - this.baseRtt());
+    return Math.max(0.0, rtt - this.baseRtt());
   }
 
   public synchronized void reset() {
@@ -82,23 +69,23 @@ public final class LatencyProbe {
     this.pacer.reset();
   }
 
-  public String summary() {
-    if (!this.hasData()) {
+  public synchronized String summary() {
+    if (this.samples.isEmpty()) {
       return "No ping data yet (multiplayer only).";
     }
-
     long base = this.baseRtt();
-    double queue = this.queueDelay();
     String tip =
-        base >= 150L
-            ? " Most of your ping is distance: a closer server or a wired connection is the only real fix."
+        base >= FAR_MS
+            ? " Most of your ping is distance: a closer server or a wired connection"
+                + " is the only real fix."
             : "";
     return String.format(
         Locale.ROOT,
-        "Ping %.0f ms = distance/route %d ms (no mod can change this) + connection clogging %.0f ms (Thorium keeps this low). %s%s",
-        this.currentRtt(),
+        "Ping %.0f ms = distance/route %d ms (no mod can change this)"
+            + " + connection clogging %.0f ms (Thorium keeps this low). %s%s",
+        Math.max(this.smoothed, 0.0),
         base,
-        queue,
+        Math.max(0.0, this.smoothed - base),
         this.pacer.summary(),
         tip);
   }

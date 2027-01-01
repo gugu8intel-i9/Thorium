@@ -24,6 +24,7 @@ import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.ChunkLoadingRenderState;
+import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.profiling.Profiler;
@@ -106,28 +107,29 @@ public final class ThoriumWorld {
       TerrainTuner.INSTANCE.applySaved(this.pipeline);
     }
 
-    boolean cutoutLeaves = options.cutoutLeaves().get();
-    LeavesBlock.setCutoutLeaves(cutoutLeaves);
-    Minecraft minecraft = Minecraft.getInstance();
+    LeavesBlock.setCutoutLeaves(options.cutoutLeaves().get());
     long start = System.nanoTime();
-    BlockStateTable table =
-        new BlockStateTable(minecraft.getModelManager().getBlockStateModelSet(), cutoutLeaves);
-    SpriteRegistry sprites = new SpriteRegistry();
-    MaterialRegistry materials = new MaterialRegistry();
-    this.storage.useMaterials(materials, sprites);
-    ThoriumMesher mesher =
-        new ThoriumMesher(
-            new ThoriumMesher.Looks(
-                table,
-                minecraft.getBlockColors(),
-                minecraft.getModelManager().getFluidStateModelSet(),
-                options.ambientOcclusion().get()),
-            new ThoriumMesher.Registries(sprites, materials));
-    this.manager = new SectionManager(level, mesher, this.storage);
+    this.manager = new SectionManager(level, mesher(options, this.storage), this.storage);
     this.manager.scanLoadedChunks(
-        minecraft.gameRenderer.mainCamera().position(), options.getEffectiveRenderDistance());
+        Minecraft.getInstance().gameRenderer.mainCamera().position(),
+        options.getEffectiveRenderDistance());
     HiZ.INSTANCE.reset();
     Thorium.LOGGER.info("Thorium terrain reset in {} ms", (System.nanoTime() - start) / 1000000L);
+  }
+
+  private static ThoriumMesher mesher(Options options, TerrainStorage storage) {
+    Minecraft minecraft = Minecraft.getInstance();
+    ModelManager models = minecraft.getModelManager();
+    ThoriumMesher.Looks looks =
+        new ThoriumMesher.Looks(
+            new BlockStateTable(models.getBlockStateModelSet(), options.cutoutLeaves().get()),
+            minecraft.getBlockColors(),
+            models.getFluidStateModelSet(),
+            options.ambientOcclusion().get());
+    SpriteRegistry sprites = new SpriteRegistry();
+    MaterialRegistry materials = new MaterialRegistry();
+    storage.useMaterials(materials, sprites);
+    return new ThoriumMesher(looks, new ThoriumMesher.Registries(sprites, materials));
   }
 
   public void closeLevel() {

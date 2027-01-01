@@ -1,5 +1,6 @@
 package dev.thorium.client.hud;
 
+import dev.thorium.client.Feature.About;
 import dev.thorium.client.Lettering;
 import dev.thorium.client.Setting;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ public final class EffectsHud extends HudItem {
   private static final int ICON = 18;
   private static final int ROW = 22;
   private static final int ENDING_TICKS = 200;
+  private static final int TIME = 0xFFE1E7EF;
   private static final int ENDING = 0xFFFF8A8A;
   private static final List<MobEffectInstance> EXAMPLE =
       List.of(
@@ -30,7 +32,9 @@ public final class EffectsHud extends HudItem {
   private int width;
 
   public EffectsHud() {
-    super("effects", "Potion effects", "Active effects with the time left", new Place(0, 0, 4, 60));
+    super(
+        new About("effects", "Potion effects", "Active effects with the time left"),
+        new Place(0, 0, 4, 60));
   }
 
   @Override
@@ -51,8 +55,8 @@ public final class EffectsHud extends HudItem {
           Math.max(
               widest,
               Math.max(
-                  Lettering.width(mc.font, time(effect)),
-                  this.names.get() ? Lettering.width(mc.font, name(effect)) : 0));
+                  Lettering.width(time(effect)),
+                  this.names.get() ? Lettering.width(name(effect)) : 0));
     }
     this.width = ICON + 16 + widest;
   }
@@ -87,7 +91,7 @@ public final class EffectsHud extends HudItem {
 
   @Override
   protected void draw(GuiGraphicsExtractor g, Minecraft mc) {
-    this.pane(g, 0, 0, this.width(), this.height(), 8);
+    this.pane(g, 8);
     int y = 3;
     for (MobEffectInstance effect : this.effects) {
       g.blitSprite(
@@ -95,10 +99,10 @@ public final class EffectsHud extends HudItem {
       boolean ending = !effect.isInfiniteDuration() && effect.getDuration() < ENDING_TICKS;
       int timeY = y + 5;
       if (this.names.get()) {
-        this.text(g, mc, name(effect), ICON + 9, y, this.textColour.get());
+        Lettering.draw(g, ICON + 9, y, this.line(name(effect), this.textColour.get()));
         timeY = y + 10;
       }
-      this.text(g, mc, time(effect), ICON + 9, timeY, ending ? ENDING : 0xFFE1E7EF);
+      Lettering.draw(g, ICON + 9, timeY, this.line(time(effect), ending ? ENDING : TIME));
       y += ROW;
     }
   }

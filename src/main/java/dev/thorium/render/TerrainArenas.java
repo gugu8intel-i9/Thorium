@@ -169,8 +169,7 @@ final class TerrainArenas {
         offset,
         new GpuBuffer.Quads(
             data.order(ByteOrder.nativeOrder()),
-            kind,
-            section.kindDataUnits[kind],
+            new GpuBuffer.Quads.Shape(kind, section.kindDataUnits[kind]),
             origin(section),
             this.materials.entries()));
   }

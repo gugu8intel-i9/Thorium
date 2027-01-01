@@ -75,45 +75,44 @@ public sealed interface Setting {
 
   final class Slider implements Setting {
     private final String name;
-    private final String unit;
-    private final String zero;
-    private final int initial;
+    private final Range range;
+    private final Words words;
     private final IntSupplier getter;
     private final IntConsumer setter;
-    public final int min;
-    public final int max;
     private int value;
 
-    public Slider(String name, int min, int max, int initial, String unit) {
+    public record Range(int min, int max, int initial) {}
+
+    /** What follows the number, and what it says at 0. */
+    public record Words(String unit, String zero) {}
+
+    public record Link(IntSupplier getter, IntConsumer setter) {}
+
+    public Slider(String name, Range range, String unit) {
       this.name = name;
-      this.min = min;
-      this.max = max;
-      this.initial = initial;
-      this.unit = unit;
-      this.zero = "0" + unit;
-      this.value = initial;
+      this.range = range;
+      this.words = new Words(unit, "0" + unit);
+      this.value = range.initial;
       this.getter = () -> this.value;
       this.setter = v -> this.value = v;
     }
 
-    /** A slider for a value kept somewhere else; zero is what it says at 0. */
-    public Slider(
-        String name,
-        int min,
-        int max,
-        int initial,
-        String unit,
-        String zero,
-        IntSupplier getter,
-        IntConsumer setter) {
+    /** A slider for a value kept somewhere else. */
+    public Slider(String name, Range range, Words words, Link link) {
       this.name = name;
-      this.min = min;
-      this.max = max;
-      this.initial = initial;
-      this.unit = unit;
-      this.zero = zero;
-      this.getter = getter;
-      this.setter = setter;
+      this.range = range;
+      this.words = words;
+      this.getter = link.getter;
+      this.setter = link.setter;
+    }
+
+    /** Where between its ends it is, from 0 to 1. */
+    public float part() {
+      return (this.get() - this.range.min) / (float) (this.range.max - this.range.min);
+    }
+
+    public void setPart(float part) {
+      this.set(this.range.min + Math.round(part * (this.range.max - this.range.min)));
     }
 
     public int get() {
@@ -121,11 +120,11 @@ public sealed interface Setting {
     }
 
     public void set(int value) {
-      this.setter.accept(Math.clamp(value, this.min, this.max));
+      this.setter.accept(Math.clamp(value, this.range.min, this.range.max));
     }
 
     public String text() {
-      return this.get() == 0 ? this.zero : this.get() + this.unit;
+      return this.get() == 0 ? this.words.zero : this.get() + this.words.unit;
     }
 
     @Override
@@ -145,7 +144,7 @@ public sealed interface Setting {
 
     @Override
     public void reset() {
-      this.set(this.initial);
+      this.set(this.range.initial);
     }
   }
 
@@ -228,7 +227,7 @@ public sealed interface Setting {
 
     @Override
     public void load(JsonElement json) {
-      this.value = Integer.parseUnsignedInt(json.getAsString().substring(1), 16);
+      this.value = Integer.parseUnsignedInt(json.getAsString().replace("#", ""), 16);
     }
 
     @Override

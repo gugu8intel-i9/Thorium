@@ -3,7 +3,7 @@ package dev.thorium.world;
 import dev.thorium.mesh.Grid;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
@@ -19,11 +19,12 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 import org.jspecify.annotations.Nullable;
 
+/** A section and the blocks around it, copied so that another thread can build its mesh. */
 public final class SectionSnapshot implements BlockAndTintGetter {
   private static final BlockState AIR = Blocks.AIR.defaultBlockState();
-  public final int sectionX;
-  public final int sectionY;
-  public final int sectionZ;
+  private static final int SIDE = 3;
+  private static final int LAST = Grid.SIZE - 1;
+  private final SectionPos pos;
   private final SectionSource[] sources;
   private final ClientLevel level;
   private final CardinalLighting cardinalLighting;
@@ -40,15 +41,8 @@ public final class SectionSnapshot implements BlockAndTintGetter {
   private final BiomeTints tints;
 
   private SectionSnapshot(
-      int sx,
-      int sy,
-      int sz,
-      SectionSource[] sources,
-      ClientLevel level,
-      List<BlockEntity> blockEntities) {
-    this.sectionX = sx;
-    this.sectionY = sy;
-    this.sectionZ = sz;
+      ClientLevel level, SectionPos pos, SectionSource[] sources, List<BlockEntity> blockEntities) {
+    this.pos = pos;
     this.sources = sources;
     this.level = level;
     this.cardinalLighting = level.cardinalLighting();
@@ -57,83 +51,83 @@ public final class SectionSnapshot implements BlockAndTintGetter {
   }
 
   public static SectionSnapshot capture(
-      ClientLevel level, int sx, int sy, int sz, ConcurrentHashMap<Long, SectionSource> cache) {
-    SectionSource[] sources = new SectionSource[27];
-
-    for (int dy = -1; dy <= 1; dy++) {
-      for (int dz = -1; dz <= 1; dz++) {
-        for (int dx = -1; dx <= 1; dx++) {
-          long key = SectionPos.asLong(sx + dx, sy + dy, sz + dz);
-          int nx = sx + dx;
-          int ny = sy + dy;
-          int nz = sz + dz;
-          SectionSource source =
-              cache.computeIfAbsent(key, k -> SectionSource.capture(level, nx, ny, nz));
-          sources[dx + 1 + (dz + 1) * 3 + (dy + 1) * 9] = source;
-        }
-      }
+      ClientLevel level, SectionPos pos, ConcurrentMap<SectionPos, SectionSource> cache) {
+    SectionSource[] sources = new SectionSource[SIDE * SIDE * SIDE];
+    for (int i = 0; i < sources.length; i++) {
+      SectionPos at = pos.offset(i % SIDE - 1, i / (SIDE * SIDE) - 1, i / SIDE % SIDE - 1);
+      sources[i] = cache.computeIfAbsent(at, key -> SectionSource.capture(level, key));
     }
-
-    List<BlockEntity> blockEntities = new ArrayList<>();
-    LevelChunk chunk = level.getChunkSource().getChunk(sx, sz, ChunkStatus.FULL, false);
-    if (chunk != null) {
-      for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
-        if (SectionPos.blockToSectionCoord(blockEntity.getBlockPos().getY()) == sy) {
-          blockEntities.add(blockEntity);
-        }
-      }
-    }
-
-    return new SectionSnapshot(sx, sy, sz, sources, level, blockEntities);
+    return new SectionSnapshot(level, pos, sources, blockEntities(level, pos));
   }
 
+  private static List<BlockEntity> blockEntities(ClientLevel level, SectionPos pos) {
+    LevelChunk chunk = level.getChunkSource().getChunk(pos.x(), pos.z(), ChunkStatus.FULL, false);
+    List<BlockEntity> found = new ArrayList<>();
+    if (chunk != null) {
+      for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
+        if (SectionPos.blockToSectionCoord(blockEntity.getBlockPos().getY()) == pos.y()) {
+          found.add(blockEntity);
+        }
+      }
+    }
+    return found;
+  }
+
+  /** Unpacks the section and one block around it. */
   public void expand() {
     Work work = WORK.get();
     this.states = work.states;
     this.light = work.light;
-
-    for (int py = 0; py < 18; py++) {
-      int ly = py - 1;
-      int sy = ly < 0 ? 0 : (ly > 15 ? 2 : 1);
-      int iy = ly & 15;
-
-      for (int pz = 0; pz < 18; pz++) {
-        int lz = pz - 1;
-        int sz = lz < 0 ? 0 : (lz > 15 ? 2 : 1);
-        int iz = lz & 15;
-        int base = Grid.index(0, py, pz);
-
-        for (int px = 0; px < 18; px++) {
-          int lx = px - 1;
-          int sx = lx < 0 ? 0 : (lx > 15 ? 2 : 1);
-          SectionSource source = this.sources[sx + sz * 3 + sy * 9];
-          int ix = lx & 15;
-          this.states[base + px] = source.get(ix, iy, iz, AIR);
-          this.light[base + px] = (byte) source.light(ix, iy, iz);
+    for (int y = 0; y < Grid.SIZE; y++) {
+      for (int z = 0; z < Grid.SIZE; z++) {
+        int column = part(z) * SIDE + part(y) * SIDE * SIDE;
+        int base = Grid.index(0, y, z);
+        this.copy(this.sources[column], base, y, z);
+        for (int x = 1; x < LAST; x++) {
+          this.copy(this.sources[column + 1], base + x, y, z);
         }
+        this.copy(this.sources[column + 2], base + LAST, y, z);
       }
     }
   }
 
+  /** Which of the three sections along an axis a place is in. */
+  private static int part(int at) {
+    if (at == 0) {
+      return 0;
+    }
+    return at == LAST ? 2 : 1;
+  }
+
+  private void copy(SectionSource source, int index, int y, int z) {
+    int x = (index % Grid.SIZE - 1) & 15;
+    int fromY = (y - 1) & 15;
+    int fromZ = (z - 1) & 15;
+    this.states[index] = source.get(x, fromY, fromZ, AIR);
+    this.light[index] = (byte) source.light(x, fromY, fromZ);
+  }
+
   public int originX() {
-    return SectionPos.sectionToBlockCoord(this.sectionX);
+    return this.pos.minBlockX();
   }
 
   public int originY() {
-    return SectionPos.sectionToBlockCoord(this.sectionY);
+    return this.pos.minBlockY();
   }
 
   public int originZ() {
-    return SectionPos.sectionToBlockCoord(this.sectionZ);
+    return this.pos.minBlockZ();
   }
 
   private int paddedIndex(BlockPos pos) {
     int px = pos.getX() - this.originX() + 1;
     int py = pos.getY() - this.originY() + 1;
     int pz = pos.getZ() - this.originZ() + 1;
-    return px >= 0 && py >= 0 && pz >= 0 && px < 18 && py < 18 && pz < 18
-        ? Grid.index(px, py, pz)
-        : -1;
+    return inside(px) && inside(py) && inside(pz) ? Grid.index(px, py, pz) : -1;
+  }
+
+  private static boolean inside(int at) {
+    return at >= 0 && at < Grid.SIZE;
   }
 
   @Override
@@ -185,7 +179,7 @@ public final class SectionSnapshot implements BlockAndTintGetter {
   }
 
   private static final class Work {
-    final BlockState[] states = new BlockState[5832];
-    final byte[] light = new byte[5832];
+    final BlockState[] states = new BlockState[Grid.VOLUME];
+    final byte[] light = new byte[Grid.VOLUME];
   }
 }

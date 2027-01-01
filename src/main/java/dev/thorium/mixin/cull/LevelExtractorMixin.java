@@ -2,11 +2,11 @@ package dev.thorium.mixin.cull;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.thorium.compat.Shaders;
 import dev.thorium.cull.Culling;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay;
 import net.minecraft.world.entity.Entity;
@@ -23,14 +23,7 @@ public class LevelExtractorMixin {
       at = {@At("RETURN")},
       cancellable = true)
   private void thoriumOccludeEntity(
-      Entity entity,
-      Frustum unusedFrustum,
-      double unusedCamX,
-      double unusedCamY,
-      double unusedCamZ,
-      float unusedPartialTick,
-      long unusedGameTime,
-      CallbackInfoReturnable<Boolean> cir) {
+      CallbackInfoReturnable<Boolean> cir, @Local(argsOnly = true) Entity entity) {
     if (cir.getReturnValueZ() && !Shaders.inShadowPass() && Culling.isEntityHidden(entity)) {
       cir.setReturnValue(false);
     }
@@ -54,6 +47,6 @@ public class LevelExtractorMixin {
       Operation<BlockEntityRenderState> original) {
     return !global && Culling.isBlockEntityHidden(blockEntity)
         ? null
-        : original.call(new Object[] {dispatcher, blockEntity, partialTick, breakProgress, global});
+        : original.call(dispatcher, blockEntity, partialTick, breakProgress, global);
   }
 }

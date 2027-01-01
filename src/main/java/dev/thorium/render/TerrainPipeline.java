@@ -47,21 +47,22 @@ public final class TerrainPipeline {
   private boolean prepared;
   private long drawNanos;
 
-  /** What the last frame drew; quads are by {@link Kind}. */
+  /** What the last frame drew, and what it left out. */
   public static final class DrawStats {
+    private static final DrawStats NONE = new DrawStats(0, 0, new long[Kind.COUNT], new Left(0, 0));
     private final int draws;
     private final int ranges;
     private final long[] quads;
-    private final int groupsSkipped;
-    private final int translucentMissing;
+    private final Left left;
 
-    public DrawStats(
-        int draws, int ranges, long[] quads, int groupsSkipped, int translucentMissing) {
+    /** Groups facing away, and see-through sections not on the graphics card. */
+    public record Left(int groupsSkipped, int translucentMissing) {}
+
+    private DrawStats(int draws, int ranges, long[] quads, Left left) {
       this.draws = draws;
       this.ranges = ranges;
       this.quads = quads;
-      this.groupsSkipped = groupsSkipped;
-      this.translucentMissing = translucentMissing;
+      this.left = left;
     }
 
     public int draws() {
@@ -72,19 +73,14 @@ public final class TerrainPipeline {
       return this.ranges;
     }
 
+    /** By {@link Kind}. */
     public long[] quads() {
       return this.quads;
     }
 
-    public int groupsSkipped() {
-      return this.groupsSkipped;
+    public Left left() {
+      return this.left;
     }
-
-    public int translucentMissing() {
-      return this.translucentMissing;
-    }
-
-    static final DrawStats NONE = new DrawStats(0, 0, new long[Kind.COUNT], 0, 0);
 
     public long opaqueQuads() {
       long total = 0L;
@@ -177,8 +173,7 @@ public final class TerrainPipeline {
             commands.size(),
             commands.totalRanges(),
             commands.quads(),
-            this.planner.groupsSkipped(),
-            this.planner.translucentMissing());
+            new DrawStats.Left(this.planner.groupsSkipped(), this.planner.translucentMissing()));
     if (this.tier != DrawTier.C) {
       this.drawing.uploadCommands(commands.address(), commands.ints());
     }

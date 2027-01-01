@@ -16,22 +16,23 @@ final class CornerLighting {
     Arrays.fill(this.ao, FULL);
   }
 
-  /**
-   * Blends the light of the cells around each corner of the face that looks into the cell at x, y,
-   * z.
-   */
-  void smooth(MeshInput in, int dir, int x, int y, int z) {
-    int[] u = Dir.U[dir];
-    int[] v = Dir.V[dir];
+  /** Blends the light of the cells around each corner of the face that looks into this cell. */
+  void smooth(MeshInput in, int dir, int[] cell) {
     for (int c = 0; c < CORNERS; c++) {
-      int su = SIDE_U[c];
-      int sv = SIDE_V[c];
-      int s1 = cell(x + u[0] * su, y + u[1] * su, z + u[2] * su);
-      int s2 = cell(x + v[0] * sv, y + v[1] * sv, z + v[2] * sv);
-      int diagonal =
-          cell(x + u[0] * su + v[0] * sv, y + u[1] * su + v[1] * sv, z + u[2] * su + v[2] * sv);
-      this.blend(in, c, cell(x, y, z), new int[] {s1, s2, diagonal});
+      int[] alongU = step(cell, Dir.U[dir], SIDE_U[c]);
+      int[] around = {
+        index(alongU),
+        index(step(cell, Dir.V[dir], SIDE_V[c])),
+        index(step(alongU, Dir.V[dir], SIDE_V[c]))
+      };
+      this.blend(in, c, index(cell), around);
     }
+  }
+
+  private static int[] step(int[] cell, int[] way, int length) {
+    return new int[] {
+      cell[0] + way[0] * length, cell[1] + way[1] * length, cell[2] + way[2] * length
+    };
   }
 
   private void blend(MeshInput in, int corner, int center, int[] around) {
@@ -88,8 +89,8 @@ final class CornerLighting {
     return brightness;
   }
 
-  private static int cell(int x, int y, int z) {
-    return Grid.index(inside(x), inside(y), inside(z));
+  private static int index(int[] cell) {
+    return Grid.index(inside(cell[0]), inside(cell[1]), inside(cell[2]));
   }
 
   private static int inside(int value) {

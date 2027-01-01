@@ -2,6 +2,7 @@ package dev.thorium.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.thorium.client.Box;
 import dev.thorium.client.Features;
 import dev.thorium.client.Glass;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,6 +13,9 @@ import org.spongepowered.asm.mixin.injection.At;
 /** Glass behind a command's help and error lines. */
 @Mixin(CommandSuggestions.class)
 public class CommandHelpGlassMixin {
+  private static final int SIDE = 3;
+  private static final int RADIUS = 5;
+
   @WrapOperation(
       method = "extractUsage",
       at =
@@ -27,8 +31,8 @@ public class CommandHelpGlassMixin {
       int colour,
       Operation<Void> original) {
     if (Features.GLASS_BARS.chat()) {
-      Glass.pane(
-          g, left - 3, top, right - left + 6, bottom - top, 5, Features.GLASS_BARS.tint.get());
+      Box box = new Box(left, top, right - left, bottom - top).grow(SIDE, 0);
+      Glass.pane(g, box, RADIUS, Features.GLASS_BARS.tint.get());
     } else {
       original.call(g, left, top, right, bottom, colour);
     }

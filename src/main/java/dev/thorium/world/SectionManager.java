@@ -6,11 +6,10 @@ import dev.thorium.mesh.ThoriumMesher;
 import dev.thorium.misc.FrameProfiler;
 import dev.thorium.nativebridge.NativeCore;
 import dev.thorium.render.TerrainStorage;
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -27,8 +26,6 @@ import org.jspecify.annotations.Nullable;
 
 /** Keeps the sections of the loaded chunks and has them built whenever they change. */
 public final class SectionManager {
-  private static final long LIGHT_WAIT_MS = 1000L;
-
   /** Long enough ago that a section drawn again doesn't fade in again. */
   private static final long FADED_MS = 100_000L;
 
@@ -40,13 +37,12 @@ public final class SectionManager {
   private final ThoriumMesher mesher;
   private final TerrainStorage storage;
   private final SectionMap sections = new SectionMap();
-  private final LongOpenHashSet loadedChunks = new LongOpenHashSet();
-  private final Long2LongOpenHashMap unlit = new Long2LongOpenHashMap();
+  private final LoadedChunks chunks = new LoadedChunks();
   private final BuildQueue queue =
       new BuildQueue(
           this.sections,
-          section -> this.loadedChunks.contains(ChunkPos.pack(section.x, section.z)),
-          section -> this.neighborsLoaded(section.x, section.z));
+          section -> this.chunks.holds(section.x, section.z),
+          section -> this.chunks.withNeighbors(section.x, section.z));
   private final BuilderThreads threads = new BuilderThreads();
   private final FarDetail farDetail = new FarDetail();
   private final MeshCache meshCache = new MeshCache(ThoriumConfig.get().ramCacheBytes());
@@ -110,37 +106,22 @@ public final class SectionManager {
     if (this.level.getLightEngine().lightOnInColumn(SectionPos.getZeroNode(cx, cz))) {
       this.addChunk(cx, cz);
     } else {
-      this.unlit.put(ChunkPos.pack(cx, cz), Util.getMillis());
+      this.chunks.waitForLight(cx, cz);
     }
   }
 
   public void onChunkLit(int cx, int cz) {
-    long chunk = ChunkPos.pack(cx, cz);
-    if (this.loadedChunks.contains(chunk)) {
-      this.unlit.remove(chunk);
+    boolean waited = this.chunks.lit(cx, cz);
+    if (this.chunks.holds(cx, cz)) {
       // A chunk already drawn was replaced: everything it touches may have changed.
       this.forEachAround(cx, cz, section -> this.markDirty(section, false));
-    } else if (this.unlit.containsKey(chunk)) {
+    } else if (waited) {
       this.addChunk(cx, cz);
     }
   }
 
-  /** Light that never comes must not leave a hole in the world. */
-  private void addOverdueChunks() {
-    if (this.unlit.isEmpty()) {
-      return;
-    }
-    long now = Util.getMillis();
-    for (long chunk : this.unlit.keySet().toLongArray()) {
-      if (now - this.unlit.get(chunk) > LIGHT_WAIT_MS) {
-        this.addChunk(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
-      }
-    }
-  }
-
   private void addChunk(int cx, int cz) {
-    this.unlit.remove(ChunkPos.pack(cx, cz));
-    if (!this.loadedChunks.add(ChunkPos.pack(cx, cz))) {
+    if (!this.chunks.add(cx, cz)) {
       return;
     }
     for (int sy = this.level.getMinSectionY(); sy <= this.level.getMaxSectionY(); sy++) {
@@ -159,15 +140,14 @@ public final class SectionManager {
           boolean own = section.x == cx && section.z == cz;
           if (own
               || ((!section.built || section.builtEarly)
-                  && this.neighborsLoaded(section.x, section.z))) {
+                  && this.chunks.withNeighbors(section.x, section.z))) {
             this.markDirty(section, false);
           }
         });
   }
 
   public void onChunkUnloaded(int cx, int cz) {
-    this.unlit.remove(ChunkPos.pack(cx, cz));
-    if (!this.loadedChunks.remove(ChunkPos.pack(cx, cz))) {
+    if (!this.chunks.remove(cx, cz)) {
       return;
     }
     for (int sy = this.level.getMinSectionY(); sy <= this.level.getMaxSectionY(); sy++) {
@@ -186,13 +166,11 @@ public final class SectionManager {
 
   /** Every section of this chunk and the eight around it. */
   private void forEachAround(int cx, int cz, Consumer<ThoriumSection> action) {
-    for (int x = cx - 1; x <= cx + 1; x++) {
-      for (int z = cz - 1; z <= cz + 1; z++) {
-        for (int sy = this.level.getMinSectionY(); sy <= this.level.getMaxSectionY(); sy++) {
-          ThoriumSection section = this.sections.get(x, sy, z);
-          if (section != null) {
-            action.accept(section);
-          }
+    for (int i = 0; i < 9; i++) {
+      for (int sy = this.level.getMinSectionY(); sy <= this.level.getMaxSectionY(); sy++) {
+        ThoriumSection section = this.sections.get(cx - 1 + i % 3, sy, cz - 1 + i / 3);
+        if (section != null) {
+          action.accept(section);
         }
       }
     }
@@ -212,20 +190,9 @@ public final class SectionManager {
     this.queue.add(section, playerChanged);
   }
 
-  private boolean neighborsLoaded(int cx, int cz) {
-    for (int dx = -1; dx <= 1; dx++) {
-      for (int dz = -1; dz <= 1; dz++) {
-        if (!this.loadedChunks.contains(ChunkPos.pack(cx + dx, cz + dz))) {
-          return false;
-        }
-      }
-    }
-    return true;
-  }
-
   void update(View view, Collection<ThoriumSection> visible) {
     Vec3 camera = view.camera();
-    this.addOverdueChunks();
+    this.chunks.overdue().forEach(chunk -> this.addChunk(chunk.x(), chunk.z()));
     ProfilerFiller profiler = Profiler.get();
     profiler.push("upload_built");
     long deadline = deadline();
@@ -275,7 +242,7 @@ public final class SectionManager {
 
   private void startBuilds(View view, Collection<ThoriumSection> visible) {
     BuildQueue.Batch batch = this.queue.next(view, visible, this.builder.inFlight());
-    ConcurrentHashMap<Long, SectionSource> sources = new ConcurrentHashMap<>();
+    ConcurrentMap<SectionPos, SectionSource> sources = new ConcurrentHashMap<>();
     long deadline = deadline();
     int left = batch.limit();
     for (ThoriumSection section : batch.sections()) {
@@ -303,7 +270,7 @@ public final class SectionManager {
     this.queue.remove(section.key);
     section.dirty = false;
     section.playerDirty = false;
-    section.builtEarly = !this.neighborsLoaded(section.x, section.z);
+    section.builtEarly = !this.chunks.withNeighbors(section.x, section.z);
   }
 
   private boolean isAirOnly(ThoriumSection section) {

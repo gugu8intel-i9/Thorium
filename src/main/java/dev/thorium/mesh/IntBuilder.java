@@ -2,9 +2,21 @@ package dev.thorium.mesh;
 
 import java.util.Arrays;
 
+/** A list of ints that grows, and whose array can be used directly. */
 final class IntBuilder {
-  int[] data = new int[1024];
+  private static final int START = 1024;
+  int[] data;
   int size;
+
+  IntBuilder() {
+    this.data = new int[START];
+  }
+
+  /** Starts full, with these. */
+  IntBuilder(int... values) {
+    this.data = values;
+    this.size = values.length;
+  }
 
   void add(int value) {
     if (this.size == this.data.length) {

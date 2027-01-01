@@ -6,85 +6,77 @@ package dev.thorium.mesh;
  * light and fluid tables cover the section and one block around it, by {@link Grid#index}.
  */
 public final class MeshInput {
-  private final int[] cells;
-  private final int cellCount;
-  private final int[] quads;
-  private final int quadCount;
-  private final int[] flags;
-  private final byte[] light;
+  private final Items items;
+  private final Around around;
   private final float[] shade;
-  private final int[] fluids;
-  private final int fluidCount;
-  private final int[] fluidGroup;
-  private final float[] fluidHeight;
 
-  public MeshInput(
-      int[] cells,
-      int cellCount,
-      int[] quads,
-      int quadCount,
-      int[] flags,
-      byte[] light,
-      float[] shade,
-      int[] fluids,
-      int fluidCount,
-      int[] fluidGroup,
-      float[] fluidHeight) {
-    this.cells = cells;
-    this.cellCount = cellCount;
-    this.quads = quads;
-    this.quadCount = quadCount;
-    this.flags = flags;
-    this.light = light;
+  /** What to draw: blocks, their models' quads, and water and lava. */
+  record Items(IntBuilder cells, IntBuilder quads, IntBuilder fluids) {}
+
+  /** What each cell of the section and the one block around it is like. */
+  static final class Around {
+    private final int[] flags;
+    private final byte[] light;
+    private final int[] fluidGroup;
+    private final float[] fluidHeight;
+
+    Around(int[] flags, byte[] light, int[] fluidGroup, float[] fluidHeight) {
+      this.flags = flags;
+      this.light = light;
+      this.fluidGroup = fluidGroup;
+      this.fluidHeight = fluidHeight;
+    }
+  }
+
+  /** {@code shade} says how bright each of the six sides is. */
+  MeshInput(Items items, Around around, float[] shade) {
+    this.items = items;
+    this.around = around;
     this.shade = shade;
-    this.fluids = fluids;
-    this.fluidCount = fluidCount;
-    this.fluidGroup = fluidGroup;
-    this.fluidHeight = fluidHeight;
   }
 
   public int[] cells() {
-    return this.cells;
+    return this.items.cells.data;
   }
 
   public int cellCount() {
-    return this.cellCount;
+    return this.items.cells.size / CELL_INTS;
   }
 
   public int[] quads() {
-    return this.quads;
+    return this.items.quads.data;
   }
 
   public int quadCount() {
-    return this.quadCount;
+    return this.items.quads.size / QUAD_INTS;
+  }
+
+  public int[] fluids() {
+    return this.items.fluids.data;
+  }
+
+  public int fluidCount() {
+    return this.items.fluids.size / FLUID_INTS;
   }
 
   public int[] flags() {
-    return this.flags;
+    return this.around.flags;
   }
 
   public byte[] light() {
-    return this.light;
+    return this.around.light;
   }
 
   public float[] shade() {
     return this.shade;
   }
 
-  public int[] fluids() {
-    return this.fluids;
-  }
-
-  public int fluidCount() {
-    return this.fluidCount;
-  }
-
   public int[] fluidGroup() {
-    return this.fluidGroup;
+    return this.around.fluidGroup;
   }
 
   public float[] fluidHeight() {
-    return this.fluidHeight;
+    return this.around.fluidHeight;
   }
 
   static final int CELL_INTS = 16;

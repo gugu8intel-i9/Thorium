@@ -21,7 +21,6 @@ final class GpuArena {
 
   private final String name;
   private final int unitBytes;
-  private final int textureFormat;
   private final RangeAllocator allocator;
 
   /** Null when it only keeps the books for a buffer with other contents. */
@@ -33,22 +32,21 @@ final class GpuArena {
   /** Size of the bigger buffer this arena is moving to a piece at a time, or 0. */
   private long growingTo;
 
+  /** {@code textureFormat} is 0 when no shader reads it as a texture. */
   GpuArena(String name, int unitBytes, long units, int textureFormat) {
-    this(name, unitBytes, units, textureFormat, new GpuBuffer(units * unitBytes, textureFormat));
+    this(name, unitBytes, units, new GpuBuffer(units * unitBytes, textureFormat));
   }
 
-  private GpuArena(
-      String name, int unitBytes, long units, int textureFormat, @Nullable GpuBuffer buffer) {
+  private GpuArena(String name, int unitBytes, long units, @Nullable GpuBuffer buffer) {
     this.name = name;
     this.unitBytes = unitBytes;
-    this.textureFormat = textureFormat;
     this.allocator = new RangeAllocator(units);
     this.buffer = buffer;
   }
 
   /** One that only keeps track of what is free. */
   static GpuArena bookkeeping(String name, int unitBytes, long units) {
-    return new GpuArena(name, unitBytes, units, 0, null);
+    return new GpuArena(name, unitBytes, units, null);
   }
 
   /** Writes this at the start of every unit that is not in use. */
@@ -116,7 +114,7 @@ final class GpuArena {
   }
 
   private long driverLimit() {
-    if (this.textureFormat == 0) {
+    if (this.buffer == null || !this.buffer.readAsTexture()) {
       return Long.MAX_VALUE;
     }
     int texels = Gpu.require().getIntegers(GL31.GL_MAX_TEXTURE_BUFFER_SIZE, 1)[0];

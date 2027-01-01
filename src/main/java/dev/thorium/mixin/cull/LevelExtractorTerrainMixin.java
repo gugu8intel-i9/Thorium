@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -66,37 +67,37 @@ public class LevelExtractorTerrainMixin {
       at = {@At("TAIL")})
   private void thoriumExtractBlockEntities(
       Camera camera, float partialTick, LevelRenderState levelRenderState, CallbackInfo unusedCi) {
-    if (ThoriumWorld.INSTANCE.isActive() && this.level != null) {
-      Vec3 cameraPos = camera.position();
-      PoseStack poseStack = new PoseStack();
-      BlockEntityRenderDispatcher dispatcher = this.levelRenderer.blockEntityRenderDispatcher();
-
-      for (ThoriumSection section : ThoriumWorld.INSTANCE.visibleSections()) {
-        for (BlockEntity blockEntity : section.blockEntities) {
-          if (!blockEntity.isRemoved() && !Culling.isBlockEntityHidden(blockEntity)) {
-            BlockPos blockPos = blockEntity.getBlockPos();
-            SortedSet<BlockDestructionProgress> progresses =
-                this.level.destructionProgress().get(blockPos.asLong());
-            CrumblingOverlay breakProgress = null;
-            if (progresses != null && !progresses.isEmpty()) {
-              poseStack.pushPose();
-              poseStack.translate(
-                  blockPos.getX() - cameraPos.x,
-                  blockPos.getY() - cameraPos.y,
-                  blockPos.getZ() - cameraPos.z);
-              breakProgress =
-                  new CrumblingOverlay(progresses.last().getProgress(), poseStack.last());
-              poseStack.popPose();
-            }
-
-            BlockEntityRenderState state =
-                dispatcher.tryExtractRenderState(blockEntity, partialTick, breakProgress, false);
-            if (state != null) {
-              levelRenderState.blockEntityRenderStates.add(state);
-            }
-          }
+    if (!ThoriumWorld.INSTANCE.isActive() || this.level == null) {
+      return;
+    }
+    BlockEntityRenderDispatcher dispatcher = this.levelRenderer.blockEntityRenderDispatcher();
+    for (ThoriumSection section : ThoriumWorld.INSTANCE.visibleSections()) {
+      for (BlockEntity blockEntity : section.blockEntities) {
+        if (blockEntity.isRemoved() || Culling.isBlockEntityHidden(blockEntity)) {
+          continue;
+        }
+        CrumblingOverlay cracks = thoriumCracks(this.level, blockEntity, camera.position());
+        BlockEntityRenderState state =
+            dispatcher.tryExtractRenderState(blockEntity, partialTick, cracks, false);
+        if (state != null) {
+          levelRenderState.blockEntityRenderStates.add(state);
         }
       }
     }
+  }
+
+  /** The cracks of a block that is being broken. */
+  @Unique
+  @Nullable
+  private static CrumblingOverlay thoriumCracks(
+      ClientLevel level, BlockEntity blockEntity, Vec3 camera) {
+    BlockPos pos = blockEntity.getBlockPos();
+    SortedSet<BlockDestructionProgress> progresses = level.destructionProgress().get(pos.asLong());
+    if (progresses == null || progresses.isEmpty()) {
+      return null;
+    }
+    PoseStack poseStack = new PoseStack();
+    poseStack.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
+    return new CrumblingOverlay(progresses.last().getProgress(), poseStack.last());
   }
 }

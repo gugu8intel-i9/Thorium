@@ -52,13 +52,16 @@ public final class GraphParity {
     for (int x = -REACH; x <= REACH; x++) {
       for (int y = -HEIGHT; y <= HEIGHT; y++) {
         for (int z = -REACH; z <= REACH; z++) {
-          ThoriumSection section = sections.add(x, y, z);
-          if (random.nextInt(3) == 0) {
-            section.visibility = random.nextLong() & ThoriumSection.ALL_VISIBLE;
-          }
-          graph.add(section);
+          graph.add(randomSection(sections.add(x, y, z), random));
         }
       }
     }
+  }
+
+  private static ThoriumSection randomSection(ThoriumSection section, Random random) {
+    if (random.nextInt(3) == 0) {
+      section.visibility = random.nextLong() & ThoriumSection.ALL_VISIBLE;
+    }
+    return section;
   }
 }

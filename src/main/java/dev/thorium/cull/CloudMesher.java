@@ -2,6 +2,7 @@ package dev.thorium.cull;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import net.minecraft.client.renderer.CloudRenderer.TextureData;
 
 /**
  * Builds the clouds from larger faces than Minecraft's one per 12 x 12 block cell. Five bytes a
@@ -19,100 +20,83 @@ public final class CloudMesher {
   private static final int WALL = 4;
   private static final int DOWN = 0;
   private static final int UP = 1;
-  private static final int NORTH = 2;
-  private static final int SOUTH = 3;
-  private static final int WEST = 4;
-  private static final int EAST = 5;
+  private static final int SIDES = 6;
   private static final int INSIDE = 16;
   private static final int TOP_COLOUR = 32;
-  // Grid bits: a cloud is here, its open sides (Minecraft's order), its flat side is done.
+  // Cell bits: a cloud is here, its open sides (Minecraft's order), its flat side is done.
   private static final int HERE = 1;
-  private static final int OPEN_WEST = 2;
-  private static final int OPEN_SOUTH = 4;
-  private static final int OPEN_EAST = 8;
-  private static final int OPEN_NORTH = 16;
+  private static final int OPEN_SIDES = 15;
   private static final int DONE = 32;
+
+  private static final Wall NORTH = new Wall(16, 2, true);
+  private static final Wall SOUTH = new Wall(4, 3, true);
+  private static final Wall WEST = new Wall(2, 4, false);
+  private static final Wall EAST = new Wall(8, 5, false);
 
   private byte[] cells = new byte[0];
   private int[] ringOrder = new int[0];
-  private int orderRadius = -1;
+  private int radius = -1;
+  private int size;
+  private ByteBuffer out = ByteBuffer.allocate(0);
+
+  /** One of the four sides: its bit in a cell, its direction, and whether it runs along x. */
+  private record Wall(int open, int direction, boolean alongX) {}
+
+  /** What the camera sees of the clouds' thickness: none when they are flat. */
+  public enum Seen {
+    FLAT(DOWN | TOP_COLOUR),
+    FROM_ABOVE(UP),
+    FROM_BELOW(DOWN);
+
+    private final int face;
+
+    Seen(int face) {
+      this.face = face;
+    }
+  }
+
+  /** The cell the camera is in, how many cells around it to draw, and how it sees them. */
+  public record Spot(int x, int z, int radius, Seen seen) {}
 
   /**
    * For views from above or below; inside the clouds the order of faces matters more, so
    * Minecraft's way stays.
    */
-  public void build(
-      ByteBuffer out,
-      long[] texture,
-      int width,
-      int height,
-      int centerX,
-      int centerZ,
-      boolean above,
-      boolean walls,
-      int radius,
-      CloudView view) {
-    int size = 2 * radius + 1;
-    if (this.orderRadius != radius) {
-      this.makeOrder(radius, size);
+  public void build(ByteBuffer faces, TextureData clouds, Spot spot, CloudView view) {
+    this.out = faces;
+    if (this.radius != spot.radius) {
+      this.makeOrder(spot.radius);
     }
-    this.fill(texture, width, height, centerX, centerZ, radius, size, view);
+    for (int z = 0; z < this.size; z++) {
+      this.fillRow(z, clouds, spot, view);
+    }
     // The flat side facing the camera hides the rest wherever they overlap, so it goes first, in
     // any order.
-    int flat = walls ? (above ? UP : DOWN) : DOWN | TOP_COLOUR;
-    for (int z = 0; z < size; z++) {
-      for (int x = 0; x < size; x++) {
-        if (this.free(z * size + x)) {
-          x += this.flat(out, x, z, size, radius, flat) - 1;
-        }
+    for (int z = 0; z < this.size; z++) {
+      int x = 0;
+      while (x < this.size) {
+        x += this.free(z * this.size + x) ? this.flat(x, z, spot.seen.face) : 1;
       }
     }
-    if (!walls) {
-      return;
-    }
-    // Near to far, like Minecraft: a wall must be drawn before those it hides, because they are
-    // see-through.
-    for (int at : this.ringOrder) {
-      if ((this.cells[at] & HERE) == 0) {
-        continue;
-      }
-      int x = at % size - radius;
-      int z = at / size - radius;
-      if (z != 0) {
-        this.wall(
-            out, at, x, z, size, z > 0 ? OPEN_NORTH : OPEN_SOUTH, z > 0 ? NORTH : SOUTH, true);
-      }
-      if (x != 0) {
-        this.wall(out, at, x, z, size, x > 0 ? OPEN_WEST : OPEN_EAST, x > 0 ? WEST : EAST, false);
-      }
-      if (Math.abs(x) <= 1 && Math.abs(z) <= 1) {
-        for (int direction = 0; direction < 6; direction++) {
-          face(out, x, z, direction | INSIDE, 1, 1);
+    if (spot.seen != Seen.FLAT) {
+      // Near to far, like Minecraft: a wall must be drawn before those it hides, because they are
+      // see-through.
+      for (int at : this.ringOrder) {
+        if ((this.cells[at] & HERE) != 0) {
+          this.walls(at);
         }
       }
     }
   }
 
-  private void fill(
-      long[] texture,
-      int width,
-      int height,
-      int centerX,
-      int centerZ,
-      int radius,
-      int size,
-      CloudView view) {
-    for (int z = -radius; z <= radius; z++) {
-      int row = Math.floorMod(centerZ + z, height) * width;
-      int column = Math.floorMod(centerX - radius, width);
-      for (int x = -radius; x <= radius; x++) {
-        long cell = texture[row + column];
-        if (++column == width) {
-          column = 0;
-        }
-        boolean here = cell != 0L && x * x + z * z <= radius * radius && view.mayShow(x, z);
-        this.cells[(z + radius) * size + x + radius] = (byte) (here ? HERE | (cell & 15L) << 1 : 0);
-      }
+  private void fillRow(int row, TextureData clouds, Spot spot, CloudView view) {
+    int z = row - this.radius;
+    int from = Math.floorMod(spot.z + z, clouds.height()) * clouds.width();
+    for (int i = 0; i < this.size; i++) {
+      int x = i - this.radius;
+      long cell = clouds.cells()[from + Math.floorMod(spot.x + x, clouds.width())];
+      boolean here = cell != 0L && x * x + z * z <= this.radius * this.radius && view.mayShow(x, z);
+      this.cells[row * this.size + i] = (byte) (here ? HERE | (cell & OPEN_SIDES) << 1 : 0);
     }
   }
 
@@ -121,22 +105,25 @@ public final class CloudMesher {
   }
 
   /** The largest free rectangle from this cell, wide first; returns its width. */
-  private int flat(ByteBuffer out, int x, int z, int size, int radius, int flat) {
-    int w = 1;
-    while (w < CAP && x + w < size && this.free(z * size + x + w)) {
-      w++;
+  private int flat(int x, int z, int face) {
+    int width = 1;
+    while (width < CAP && x + width < this.size && this.free(z * this.size + x + width)) {
+      width++;
     }
-    int d = 1;
-    while (d < CAP && z + d < size && this.freeRow((z + d) * size + x, w)) {
-      d++;
+    int depth = 1;
+    while (depth < CAP
+        && z + depth < this.size
+        && this.freeRow((z + depth) * this.size + x, width)) {
+      depth++;
     }
-    for (int j = 0; j < d; j++) {
-      for (int i = 0; i < w; i++) {
-        this.cells[(z + j) * size + x + i] |= DONE;
+    for (int row = z; row < z + depth; row++) {
+      for (int at = row * this.size + x; at < row * this.size + x + width; at++) {
+        this.cells[at] |= DONE;
       }
     }
-    face(out, x - radius, z - radius, flat, w, d);
-    return w;
+    this.put(x - this.radius, z - this.radius, face);
+    this.put(width, depth);
+    return width;
   }
 
   private boolean freeRow(int at, int length) {
@@ -148,47 +135,73 @@ public final class CloudMesher {
     return true;
   }
 
+  private void walls(int at) {
+    int x = at % this.size - this.radius;
+    int z = at / this.size - this.radius;
+    if (z != 0) {
+      this.wall(at, z > 0 ? NORTH : SOUTH);
+    }
+    if (x != 0) {
+      this.wall(at, x > 0 ? WEST : EAST);
+    }
+    if (Math.abs(x) <= 1 && Math.abs(z) <= 1) {
+      for (int direction = 0; direction < SIDES; direction++) {
+        this.put(x, z, direction | INSIDE);
+        this.put(1, 1);
+      }
+    }
+  }
+
   /**
    * One wall with the open walls that continue it away from the camera, marked closed as they are
    * used.
    */
-  private void wall(
-      ByteBuffer out, int at, int x, int z, int size, int side, int direction, boolean alongX) {
-    if ((this.cells[at] & side) == 0) {
+  private void wall(int at, Wall wall) {
+    if ((this.cells[at] & wall.open) == 0) {
       return;
     }
-    int along = alongX ? x : z;
+    int x = at % this.size - this.radius;
+    int z = at / this.size - this.radius;
+    int along = wall.alongX ? x : z;
     int step = along < 0 ? -1 : 1;
-    int stride = alongX ? step : step * size;
-    int limit = Math.min(WALL, size / 2 - Math.abs(along) + 1);
+    int stride = wall.alongX ? step : step * this.size;
+    int limit = Math.min(WALL, this.radius - Math.abs(along) + 1);
     int length = 0;
-    while (length < limit && (this.cells[at + length * stride] & side) != 0) {
-      this.cells[at + length * stride] &= (byte) ~side;
+    while (length < limit && (this.cells[at + length * stride] & wall.open) != 0) {
+      this.cells[at + length * stride] &= (byte) ~wall.open;
       length++;
     }
     int first = step < 0 ? along - length + 1 : along;
-    face(
-        out,
-        alongX ? first : x,
-        alongX ? z : first,
-        direction,
-        alongX ? length : 1,
-        alongX ? 1 : length);
+    if (wall.alongX) {
+      this.put(first, z, wall.direction);
+      this.put(length, 1);
+    } else {
+      this.put(x, first, wall.direction);
+      this.put(1, length);
+    }
   }
 
-  private static void face(ByteBuffer out, int x, int z, int directionAndFlags, int w, int d) {
+  /** The first half of a face: its cell, and its direction with the flags. */
+  private void put(int x, int z, int directionAndFlags) {
     int flags = directionAndFlags | (x & 1) << 7 | (z & 1) << 6;
-    out.put((byte) (x >> 1)).put((byte) (z >> 1)).put((byte) flags).put((byte) w).put((byte) d);
+    this.out.put((byte) (x >> 1)).put((byte) (z >> 1)).put((byte) flags);
   }
 
-  private void makeOrder(int radius, int size) {
-    this.orderRadius = radius;
-    this.cells = new byte[size * size];
-    long[] keyed = new long[size * size];
+  /** The second half: its size. */
+  private void put(int width, int depth) {
+    this.out.put((byte) width).put((byte) depth);
+  }
+
+  private void makeOrder(int newRadius) {
+    this.radius = newRadius;
+    this.size = 2 * newRadius + 1;
+    this.cells = new byte[this.size * this.size];
+    long[] keyed = new long[this.cells.length];
     for (int i = 0; i < keyed.length; i++) {
-      keyed[i] = (long) (Math.abs(i % size - radius) + Math.abs(i / size - radius)) << 32 | i;
+      int distance = Math.abs(i % this.size - newRadius) + Math.abs(i / this.size - newRadius);
+      keyed[i] = (long) distance << 32 | i;
     }
     Arrays.sort(keyed);
-    this.ringOrder = Arrays.stream(keyed).mapToInt(k -> (int) k).toArray();
+    this.ringOrder = Arrays.stream(keyed).mapToInt(key -> (int) key).toArray();
   }
 }

@@ -47,8 +47,6 @@ final class GpuFunctions {
           FunctionDescriptor.ofVoid(INT, LONG, INT, ADDR, LONG, ADDR, ADDR, INT));
   static final MethodHandle ARENA_UPLOAD_HEAP =
       NativeLibrary.linkHeap("thorium_arena_upload", UPLOAD);
-  static final MethodHandle ARENA_DESTROY =
-      NativeLibrary.link("thorium_arena_destroy", FunctionDescriptor.ofVoid(INT));
   static final MethodHandle GET_INTEGERS =
       NativeLibrary.linkHeap("thorium_gpu_get_integers", FunctionDescriptor.ofVoid(INT, ADDR, INT));
   static final MethodHandle RENDERER =
@@ -71,8 +69,6 @@ final class GpuFunctions {
   static final MethodHandle TERRAIN_RENDER =
       NativeLibrary.link(
           "thorium_terrain_render", FunctionDescriptor.of(INT, ADDR, ADDR, ADDR, INT, ADDR, INT));
-  static final MethodHandle TERRAIN_DESTROY =
-      NativeLibrary.link("thorium_terrain_destroy", FunctionDescriptor.ofVoid());
 
   private GpuFunctions() {}
 }

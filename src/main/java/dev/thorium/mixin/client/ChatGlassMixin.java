@@ -3,6 +3,7 @@ package dev.thorium.mixin.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.thorium.client.Box;
 import dev.thorium.client.ChatGlass;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -59,7 +60,10 @@ public abstract class ChatGlassMixin {
       int colour,
       Operation<Void> original,
       @Local(argsOnly = true) GuiMessage.Line line) {
-    if (!ChatGlass.line(line.content(), top, right, bottom, colour)) {
+    if (ChatGlass.on()) {
+      Box strip = new Box(left, top, right - left, bottom - top);
+      ChatGlass.line(line.content(), strip, colour);
+    } else {
       original.call(access, left, top, right, bottom, colour);
     }
   }

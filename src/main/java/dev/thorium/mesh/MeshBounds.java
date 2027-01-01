@@ -99,26 +99,26 @@ public final class MeshBounds {
   }
 
   /**
-   * Copies one side's quads into {@code sorted} by eighth of the section, and notes how many are in
-   * each.
+   * Copies one side's quads into {@code sorted} by eighth of the section, and returns how many are
+   * in each.
    */
-  static void sortByEighth(int[] quads, int[] sorted, int start, int[] groupCounts, int dir) {
-    int first = dir * EIGHTHS;
-    Arrays.fill(groupCounts, first, first + EIGHTHS, 0);
+  static int[] sortByEighth(int[] quads, int[] sorted, int start) {
+    int[] counts = new int[EIGHTHS];
     for (int q = 0; q < quads.length; q += ThoriumMesh.GRID_INTS) {
-      groupCounts[first + eighth(quads[q])]++;
+      counts[eighth(quads[q])]++;
     }
     int[] next = new int[EIGHTHS];
     int at = start;
     for (int e = 0; e < EIGHTHS; e++) {
       next[e] = at;
-      at += groupCounts[first + e] * ThoriumMesh.GRID_INTS;
+      at += counts[e] * ThoriumMesh.GRID_INTS;
     }
     for (int q = 0; q < quads.length; q += ThoriumMesh.GRID_INTS) {
       int e = eighth(quads[q]);
       System.arraycopy(quads, q, sorted, next[e], ThoriumMesh.GRID_INTS);
       next[e] += ThoriumMesh.GRID_INTS;
     }
+    return counts;
   }
 
   static void countGroups(int[] grid, int[] dirCounts, int[] groupCounts) {
@@ -181,6 +181,6 @@ public final class MeshBounds {
         row / SIZE % SIZE << (AXIS[dir] * AXIS_BITS)
             | u << (U_AXIS[dir] * AXIS_BITS)
             | row % SIZE << (V_AXIS[dir] * AXIS_BITS);
-    return place | QuadFormat.gridHeader(0, 0, 0, dir, width, height, 0, false);
+    return place | QuadFormat.gridHeader(0, dir, QuadFormat.size(width, height), 0);
   }
 }

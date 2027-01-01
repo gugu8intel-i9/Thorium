@@ -86,14 +86,31 @@ public final class Installer {
       throw new IOException(
           "the Minecraft launcher wasn't found. Open it once, close it, then try again.");
     }
+    Path own = this.minecraft.resolve("thorium");
+    Path mods = Files.createDirectories(own.resolve("mods"));
+    // Everything is fetched before anything that exists is touched.
+    Path apiJar = Files.createTempFile(own, "fabric-api", ".jar");
+    String versionId = this.fetchFabric(apiJar);
+    this.replaceMods(mods, apiJar);
+    // Start with the player's own keys, video settings and servers.
+    for (String name : new String[] {"options.txt", "servers.dat"}) {
+      if (Files.exists(this.minecraft.resolve(name)) && !Files.exists(own.resolve(name))) {
+        Files.copy(this.minecraft.resolve(name), own.resolve(name));
+      }
+    }
+    for (String name : LISTS) {
+      Path list = this.minecraft.resolve(name);
+      if (Files.exists(list)) {
+        addEntry(list, versionId, own);
+      }
+    }
+  }
+
+  /** Returns what the launcher calls the version of Minecraft with Fabric. */
+  private String fetchFabric(Path apiJar) throws IOException {
     String game = this.versions.getProperty("minecraft");
     String loader = this.versions.getProperty("loader");
     String api = this.versions.getProperty("fabricApi");
-    Path own = this.minecraft.resolve("thorium");
-    Path mods = Files.createDirectories(own.resolve("mods"));
-
-    // Everything is fetched before anything that exists is touched.
-    Path apiJar = Files.createTempFile(own, "fabric-api", ".jar");
     String id = "fabric-loader-" + loader + "-" + game;
     Path version = Files.createDirectories(this.minecraft.resolve("versions").resolve(id));
     fetch(
@@ -107,30 +124,21 @@ public final class Installer {
             + ".jar",
         apiJar);
     new ZipFile(apiJar.toFile()).close(); // fails on anything but a whole jar
+    return id;
+  }
 
+  private void replaceMods(Path mods, Path apiJar) throws IOException {
     Path self = self();
     removeOld(mods, self);
-    Files.move(
-        apiJar, mods.resolve("fabric-api-" + api + ".jar"), StandardCopyOption.REPLACE_EXISTING);
+    String api = "fabric-api-" + this.versions.getProperty("fabricApi") + ".jar";
+    Files.move(apiJar, mods.resolve(api), StandardCopyOption.REPLACE_EXISTING);
     Path target = mods.resolve("thorium-" + this.versions.getProperty("version") + ".jar");
     if (!target.equals(self)) {
       Files.copy(self, target, StandardCopyOption.REPLACE_EXISTING);
     }
-    // Start with the player's own keys, video settings and servers.
-    for (String name : new String[] {"options.txt", "servers.dat"}) {
-      if (Files.exists(this.minecraft.resolve(name)) && !Files.exists(own.resolve(name))) {
-        Files.copy(this.minecraft.resolve(name), own.resolve(name));
-      }
-    }
-    for (String name : LISTS) {
-      Path list = this.minecraft.resolve(name);
-      if (Files.exists(list)) {
-        this.addEntry(list, id, own);
-      }
-    }
   }
 
-  private void addEntry(Path list, String versionId, Path own) throws IOException {
+  private static void addEntry(Path list, String versionId, Path own) throws IOException {
     String before = new String(Files.readAllBytes(list), StandardCharsets.UTF_8);
     String now = Instant.now().toString();
     String after =
@@ -173,8 +181,12 @@ public final class Installer {
     }
     // Computers report a little less than what is built in.
     long gigabytes = memory / GIGABYTE + 1L;
-    String heap =
-        gigabytes >= 16L ? "-Xmx4G -XX:+AlwaysPreTouch" : gigabytes >= 8L ? "-Xmx3G" : "-Xmx2G";
+    String heap = "-Xmx2G";
+    if (gigabytes >= 16L) {
+      heap = "-Xmx4G -XX:+AlwaysPreTouch";
+    } else if (gigabytes >= 8L) {
+      heap = "-Xmx3G";
+    }
     return heap + " -XX:+UseZGC -XX:+UseCompactObjectHeaders -XX:+UseStringDeduplication";
   }
 

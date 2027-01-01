@@ -20,24 +20,21 @@ public final class DepthPyramid {
 
   /** All sizes after one another in {@code data}, the full one first. */
   public static final class Levels {
+    /** Hides nothing. */
+    public static final Levels NONE = new Levels(new Sizes(0, 0), false);
+
+    private final Sizes sizes;
     private final float[] data;
-    private final int[] widths;
-    private final int[] heights;
-    private final int[] offsets;
     private final float[] matrix;
     private final boolean zeroToOne;
 
-    public Levels(
-        float[] data,
-        int[] widths,
-        int[] heights,
-        int[] offsets,
-        float[] matrix,
-        boolean zeroToOne) {
+    private Levels(Sizes sizes, boolean zeroToOne) {
+      this(sizes, new float[Math.max(sizes.total, 1)], new float[MATRIX_FLOATS], zeroToOne);
+    }
+
+    private Levels(Sizes sizes, float[] data, float[] matrix, boolean zeroToOne) {
+      this.sizes = sizes;
       this.data = data;
-      this.widths = widths;
-      this.heights = heights;
-      this.offsets = offsets;
       this.matrix = matrix;
       this.zeroToOne = zeroToOne;
     }
@@ -47,15 +44,15 @@ public final class DepthPyramid {
     }
 
     public int[] widths() {
-      return this.widths;
+      return this.sizes.widths;
     }
 
     public int[] heights() {
-      return this.heights;
+      return this.sizes.heights;
     }
 
     public int[] offsets() {
-      return this.offsets;
+      return this.sizes.offsets;
     }
 
     public float[] matrix() {
@@ -66,33 +63,42 @@ public final class DepthPyramid {
       return this.zeroToOne;
     }
 
-    /** Hides nothing. */
-    public static final Levels NONE =
-        new Levels(
-            new float[1], new int[1], new int[1], new int[1], new float[MATRIX_FLOATS], false);
-
     public int dataLength() {
       return this.count() == 0 ? 0 : this.data.length;
     }
 
     public int count() {
-      return this.widths[0] == 0 ? 0 : this.widths.length;
+      return this.widths()[0] == 0 ? 0 : this.widths().length;
     }
 
-    private static Levels sized(int width, int height, boolean zeroToOne) {
+    private boolean fits(DepthPicture picture) {
+      return this.widths()[0] == picture.width()
+          && this.heights()[0] == picture.height()
+          && this.zeroToOne == picture.view().zeroToOne();
+    }
+  }
+
+  /** Each level half as wide and high as the one before, down to a single texel. */
+  private static final class Sizes {
+    private final int[] widths;
+    private final int[] heights;
+    private final int[] offsets;
+    private final int total;
+
+    Sizes(int width, int height) {
       int count = 1;
       while (width > 1 << (count - 1) || height > 1 << (count - 1)) {
         count++;
       }
-      int[] widths = halved(width, count);
-      int[] heights = halved(height, count);
-      int[] offsets = new int[count];
+      this.widths = halved(width, count);
+      this.heights = halved(height, count);
+      this.offsets = new int[count];
+      int end = width * height;
       for (int i = 1; i < count; i++) {
-        offsets[i] = offsets[i - 1] + widths[i - 1] * heights[i - 1];
+        this.offsets[i] = end;
+        end += this.widths[i] * this.heights[i];
       }
-      int total = offsets[count - 1] + widths[count - 1] * heights[count - 1];
-      return new Levels(
-          new float[total], widths, heights, offsets, new float[MATRIX_FLOATS], zeroToOne);
+      this.total = end;
     }
 
     private static int[] halved(int size, int count) {
@@ -103,12 +109,6 @@ public final class DepthPyramid {
       }
       return sizes;
     }
-
-    private boolean fits(DepthPicture picture) {
-      return this.widths[0] == picture.width()
-          && this.heights[0] == picture.height()
-          && this.zeroToOne == picture.view().zeroToOne();
-    }
   }
 
   void update(DepthPicture picture) {
@@ -117,7 +117,8 @@ public final class DepthPyramid {
 
   void update(DepthPicture picture, @Nullable NativeCore core) {
     if (!this.levels.fits(picture)) {
-      this.levels = Levels.sized(picture.width(), picture.height(), picture.view().zeroToOne());
+      this.levels =
+          new Levels(new Sizes(picture.width(), picture.height()), picture.view().zeroToOne());
     }
     System.arraycopy(picture.depth(), 0, this.levels.data, 0, picture.width() * picture.height());
     if (core != null) {
@@ -131,21 +132,22 @@ public final class DepthPyramid {
   }
 
   private static void buildJava(Levels levels) {
-    for (int level = 1; level < levels.widths.length; level++) {
-      int width = levels.widths[level];
-      for (int i = 0; i < width * levels.heights[level]; i++) {
-        levels.data[levels.offsets[level] + i] = farthest(levels, level - 1, i % width, i / width);
+    for (int level = 1; level < levels.widths().length; level++) {
+      int width = levels.widths()[level];
+      for (int i = 0; i < width * levels.heights()[level]; i++) {
+        levels.data[levels.offsets()[level] + i] =
+            farthest(levels, level - 1, i % width, i / width);
       }
     }
   }
 
   /** The farthest of the up to four texels that one of the next level stands for. */
   private static float farthest(Levels levels, int level, int x, int y) {
-    int width = levels.widths[level];
+    int width = levels.widths()[level];
     int x0 = Math.min(x * 2, width - 1);
     int x1 = Math.min(x * 2 + 1, width - 1);
-    int row0 = levels.offsets[level] + Math.min(y * 2, levels.heights[level] - 1) * width;
-    int row1 = levels.offsets[level] + Math.min(y * 2 + 1, levels.heights[level] - 1) * width;
+    int row0 = levels.offsets()[level] + Math.min(y * 2, levels.heights()[level] - 1) * width;
+    int row1 = levels.offsets()[level] + Math.min(y * 2 + 1, levels.heights()[level] - 1) * width;
     float[] data = levels.data;
     return Math.min(
         Math.min(data[row0 + x0], data[row0 + x1]), Math.min(data[row1 + x0], data[row1 + x1]));
@@ -188,7 +190,7 @@ public final class DepthPyramid {
 
   private int levelFor(ScreenBox box, int mostTexels) {
     int level = 0;
-    while (level < this.levels.widths.length - 1
+    while (level < this.levels.widths().length - 1
         && ((box.x1() >> level) - (box.x0() >> level) >= mostTexels
             || (box.y1() >> level) - (box.y0() >> level) >= mostTexels)) {
       level++;
@@ -197,11 +199,11 @@ public final class DepthPyramid {
   }
 
   private boolean hiddenAt(int level, ScreenBox box) {
-    int width = this.levels.widths[level];
+    int width = this.levels.widths()[level];
     int x1 = Math.min(box.x1() >> level, width - 1);
-    int y1 = Math.min(box.y1() >> level, this.levels.heights[level] - 1);
+    int y1 = Math.min(box.y1() >> level, this.levels.heights()[level] - 1);
     for (int y = box.y0() >> level; y <= y1; y++) {
-      int row = this.levels.offsets[level] + y * width;
+      int row = this.levels.offsets()[level] + y * width;
       for (int x = box.x0() >> level; x <= x1; x++) {
         if (this.levels.data[row + x] <= box.nearest()) {
           return false;
@@ -214,13 +216,7 @@ public final class DepthPyramid {
   /** Forgets the smaller copies, to see whether they are made again. */
   Levels withoutSmallCopies() {
     float[] data = this.levels.data.clone();
-    Arrays.fill(data, this.levels.widths[0] * this.levels.heights[0], data.length, -1.0F);
-    return new Levels(
-        data,
-        this.levels.widths,
-        this.levels.heights,
-        this.levels.offsets,
-        this.levels.matrix,
-        this.levels.zeroToOne);
+    Arrays.fill(data, this.levels.widths()[0] * this.levels.heights()[0], data.length, -1.0F);
+    return new Levels(this.levels.sizes, data, this.levels.matrix, this.levels.zeroToOne);
   }
 }

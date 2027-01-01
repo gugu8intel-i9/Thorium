@@ -2,6 +2,7 @@ package dev.thorium.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.thorium.client.Box;
 import dev.thorium.client.Features;
 import dev.thorium.client.Glass;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -17,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ChatScreen.class)
 public class ChatInputGlassMixin {
   private static final int INSET = 4;
+  private static final int RADIUS = 5;
 
   @Shadow protected EditBox input;
 
@@ -44,7 +46,8 @@ public class ChatInputGlassMixin {
       int colour,
       Operation<Void> original) {
     if (Features.GLASS_BARS.chat() && colour >>> 24 != 0) {
-      Glass.pane(g, left, top, right - left, bottom - top, 5, Features.GLASS_BARS.tint.get());
+      Box box = new Box(left, top, right - left, bottom - top);
+      Glass.pane(g, box, RADIUS, Features.GLASS_BARS.tint.get());
     } else {
       original.call(g, left, top, right, bottom, colour);
     }

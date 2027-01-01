@@ -10,44 +10,42 @@ import net.minecraft.util.Util;
 import net.minecraft.util.Util.OS;
 
 public final class MacCheck {
-  private static final boolean MAC =
-      Util.getPlatform() == OS.OSX || Boolean.getBoolean("thorium.fakeMac");
+  private static final boolean MAC = Util.getPlatform() == OS.OSX;
   private static String swap = "";
   private static String note = "";
 
   private MacCheck() {}
 
+  /** On macOS the driver can ignore Minecraft's VSync setting, so this sets and reads it there. */
   public static void afterSwapInterval(boolean vsync) {
-    if (MAC) {
-      if (NativeCore.get() != null) {
-        int want = vsync ? 1 : 0;
+    if (!MAC || NativeCore.get() == null) {
+      return;
+    }
+    int want = vsync ? 1 : 0;
+    int now = driverInterval(want);
+    Thorium.LOGGER.info("[macos] swap interval {} (asked {})", now, want);
+    if (now < 0) {
+      swap = "";
+      note = "";
+      return;
+    }
+    swap = "VSync on the driver: " + (now == 0 ? "off" : "on");
+    note = now == 0 ? " VSync off" : " VSync on";
+    if (now != want) {
+      swap += " (the driver refuses VSync " + (vsync ? "on)" : "off)");
+      note += " (forced by the driver)";
+    }
+  }
 
-        int now;
-        try {
-          MethodHandle h =
-              NativeLibrary.link(
-                  "thorium_mac_swap_interval",
-                  FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
-          now = (int) h.invokeExact(want);
-        } catch (Throwable e) {
-          Thorium.LOGGER.warn("Couldn't set the swap interval", e);
-          return;
-        }
-
-        swap =
-            now < 0
-                ? ""
-                : "VSync on the driver: "
-                    + (now == 0 ? "off" : "on")
-                    + (now == want ? "" : " (the driver refuses VSync off)");
-        note =
-            now < 0
-                ? ""
-                : now == 0
-                    ? " VSync off"
-                    : now == want ? " VSync on" : " VSync forced on by the driver";
-        Thorium.LOGGER.info("[macos] swap interval {} (asked {})", now, want);
-      }
+  private static int driverInterval(int want) {
+    try {
+      MethodHandle set =
+          NativeLibrary.link(
+              "thorium_mac_swap_interval",
+              FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+      return (int) set.invokeExact(want);
+    } catch (Throwable e) {
+      throw NativeLibrary.failure(e);
     }
   }
 
@@ -57,6 +55,6 @@ public final class MacCheck {
   }
 
   public static String summary() {
-    return MAC ? swap : "";
+    return swap;
   }
 }

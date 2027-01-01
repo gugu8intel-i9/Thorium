@@ -1,5 +1,6 @@
 package dev.thorium.client.ui;
 
+import dev.thorium.client.Box;
 import dev.thorium.client.Glass;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,16 +15,17 @@ import org.jspecify.annotations.Nullable;
  * always agree.
  */
 abstract class PageScreen extends Screen {
+  private static final int LETTER = 8;
+
   /** What to do with a press at x, y; with drag, also for every move until the button is let go. */
   interface Press {
     void at(double x, double y);
   }
 
-  private record Zone(int x0, int y0, int x1, int y1, boolean drag, Press press) {
-    boolean has(double x, double y) {
-      return x >= this.x0 && x < this.x1 && y >= this.y0 && y < this.y1;
-    }
-  }
+  /** Something to click; a strong one is filled with the menu's main colour. */
+  record Button(String label, boolean strong, Runnable action) {}
+
+  private record Zone(Box box, boolean drag, Press press) {}
 
   private final List<Zone> zones = new ArrayList<>();
   @Nullable private Press dragged;
@@ -44,74 +46,61 @@ abstract class PageScreen extends Screen {
     }
   }
 
-  abstract void page(GuiGraphicsExtractor g, int mouseX, int mouseY);
+  abstract void page(Pen pen);
 
   @Override
   public final void extractRenderState(GuiGraphicsExtractor g) {
     this.zones.clear();
-    this.page(g, g.mouseX(), g.mouseY());
+    this.page(new Pen(g, g.mouseX(), g.mouseY()));
   }
 
-  /** Until {@link #unclip}, draws and takes clicks only between these heights. */
-  final void clip(GuiGraphicsExtractor g, int x0, int top, int x1, int bottom) {
-    g.enableScissor(x0, top, x1, bottom);
-    this.clipTop = top;
-    this.clipBottom = bottom;
+  /** Until {@link #unclip}, draws and takes clicks only inside this. */
+  final void clip(Pen pen, Box area) {
+    pen.g().enableScissor(area.x(), area.y(), area.right(), area.bottom());
+    this.clipTop = area.y();
+    this.clipBottom = area.bottom();
   }
 
-  final void unclip(GuiGraphicsExtractor g) {
-    g.disableScissor();
+  final void unclip(Pen pen) {
+    pen.g().disableScissor();
     this.clipTop = Integer.MIN_VALUE;
     this.clipBottom = Integer.MAX_VALUE;
   }
 
-  final void zone(int x, int y, int width, int height, boolean drag, Press press) {
-    int top = Math.max(y, this.clipTop);
-    int bottom = Math.min(y + height, this.clipBottom);
-    if (bottom > top) {
-      this.zones.add(new Zone(x, top, x + width, bottom, drag, press));
+  private Box clipped(Box box) {
+    int top = Math.max(box.y(), this.clipTop);
+    int bottom = Math.min(box.bottom(), this.clipBottom);
+    return new Box(box.x(), top, box.width(), bottom - top);
+  }
+
+  private void zone(Box box, boolean drag, Press press) {
+    Box shown = this.clipped(box);
+    if (shown.height() > 0) {
+      this.zones.add(new Zone(shown, drag, press));
     }
   }
 
-  final void click(int x, int y, int width, int height, Runnable action) {
-    this.zone(x, y, width, height, false, (mx, my) -> action.run());
+  final void drag(Box box, Press press) {
+    this.zone(box, true, press);
   }
 
-  final boolean over(int mouseX, int mouseY, int x, int y, int width, int height) {
-    return mouseX >= x
-        && mouseX < x + width
-        && mouseY >= Math.max(y, this.clipTop)
-        && mouseY < Math.min(y + height, this.clipBottom);
+  final void click(Box box, Runnable action) {
+    this.zone(box, false, (x, y) -> action.run());
   }
 
-  final void button(
-      GuiGraphicsExtractor g,
-      int mouseX,
-      int mouseY,
-      String label,
-      int x,
-      int y,
-      int width,
-      int height,
-      boolean strong,
-      Runnable action) {
-    boolean hover = this.over(mouseX, mouseY, x, y, width, height);
-    Glass.card(
-        g,
-        x,
-        y,
-        width,
-        height,
-        height / 2,
-        strong ? Paint.accent() : hover ? Paint.cardHover() : Paint.card());
-    Paint.middle(
-        g,
-        this.font,
-        Paint.fit(this.font, label, width - 8),
-        x + width / 2,
-        y + (height - 8) / 2,
-        strong ? 0xFFFFFFFF : Paint.text());
-    this.click(x, y, width, height, action);
+  final boolean over(Pen pen, Box box) {
+    return this.clipped(box).has(pen.mouseX(), pen.mouseY());
+  }
+
+  final void button(Pen pen, Box box, Button button) {
+    int plain = this.over(pen, box) ? Paint.cardHover() : Paint.card();
+    Glass.card(pen.g(), box, box.height() / 2, button.strong ? Paint.accent() : plain);
+    pen.middle(
+        Pen.fit(button.label, box.width() - LETTER),
+        box.x() + box.width() / 2,
+        box.y() + (box.height() - LETTER) / 2,
+        button.strong ? Paint.WHITE : Paint.text());
+    this.click(box, button.action);
   }
 
   @Override
@@ -119,7 +108,7 @@ abstract class PageScreen extends Screen {
     if (event.isLeftMouse()) {
       // The last one drawn is on top.
       for (Zone zone : this.zones.reversed()) {
-        if (zone.has(event.x(), event.y())) {
+        if (zone.box.has(event.x(), event.y())) {
           this.dragged = zone.drag ? zone.press : null;
           zone.press.at(event.x(), event.y());
           return true;

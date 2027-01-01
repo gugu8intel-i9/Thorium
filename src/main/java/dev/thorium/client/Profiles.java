@@ -3,6 +3,7 @@ package dev.thorium.client;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import dev.thorium.Thorium;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -37,7 +38,7 @@ public final class Profiles {
     Shared read = null;
     try {
       read = Files.exists(SHARED) ? GSON.fromJson(Files.readString(SHARED), Shared.class) : null;
-    } catch (IOException | RuntimeException e) {
+    } catch (IOException | JsonParseException e) {
       Thorium.LOGGER.warn("Could not read {}, using defaults", SHARED, e);
     }
     if (read == null) {
@@ -113,19 +114,14 @@ public final class Profiles {
     JsonObject json = null;
     try {
       json = Files.exists(file) ? GSON.fromJson(Files.readString(file), JsonObject.class) : null;
-    } catch (IOException | RuntimeException e) {
+    } catch (IOException | JsonParseException e) {
       Thorium.LOGGER.warn("Could not read profile {}, using defaults", file, e);
       keepBroken(file);
     }
     for (Feature feature : ThoriumClient.features()) {
       feature.reset();
       if (json != null && json.get(feature.id) instanceof JsonObject saved) {
-        try {
-          feature.load(saved);
-        } catch (RuntimeException e) {
-          Thorium.LOGGER.warn("Ignoring bad settings for {}", feature.name);
-          feature.reset();
-        }
+        feature.load(saved);
       }
     }
     ThoriumClient.changed();

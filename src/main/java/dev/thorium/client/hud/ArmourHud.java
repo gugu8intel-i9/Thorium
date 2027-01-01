@@ -1,5 +1,7 @@
 package dev.thorium.client.hud;
 
+import dev.thorium.client.Feature.About;
+import dev.thorium.client.Lettering;
 import dev.thorium.client.Setting;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,9 +34,7 @@ public final class ArmourHud extends HudItem {
 
   public ArmourHud() {
     super(
-        "armour",
-        "Armour",
-        "Your armour and held item, with how much is left",
+        new About("armour", "Armour", "Your armour and held item, with how much is left"),
         new Place(2, 1, 4, 50));
   }
 
@@ -83,7 +83,7 @@ public final class ArmourHud extends HudItem {
 
   @Override
   protected void draw(GuiGraphicsExtractor g, Minecraft mc) {
-    this.pane(g, 0, 0, this.width(), this.height(), 8);
+    this.pane(g, 8);
     int x = 5;
     int y = 3;
     for (ItemStack stack : this.items) {
@@ -94,13 +94,8 @@ public final class ArmourHud extends HudItem {
         int left = max - stack.getDamageValue();
         int percent = left * 100 / max;
         int colour = percent > 50 ? GOOD : percent > 20 ? LOW : BAD;
-        this.text(
-            g,
-            mc,
-            this.amount.get() == 0 ? String.valueOf(left) : percent + "%",
-            x + ICON + 4,
-            y + 4,
-            colour);
+        String text = this.amount.get() == 0 ? String.valueOf(left) : percent + "%";
+        Lettering.draw(g, x + ICON + 4, y + 4, this.line(text, colour));
       }
       if (this.across.get()) {
         x += this.column();

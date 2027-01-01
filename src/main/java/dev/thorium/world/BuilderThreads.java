@@ -34,18 +34,18 @@ final class BuilderThreads {
   }
 
   private Thread thread(Runnable work) {
-    Thread thread =
-        new Thread(
-            () -> {
-              NativeCore core = NativeCore.get();
-              if (core != null) {
-                core.backgroundThread();
-              }
-              work.run();
-            },
-            "Thorium Chunk Builder " + this.threads.incrementAndGet());
+    String name = "Thorium Chunk Builder " + this.threads.incrementAndGet();
+    Thread thread = new Thread(() -> runInBackground(work), name);
     thread.setDaemon(true);
     return thread;
+  }
+
+  private static void runInBackground(Runnable work) {
+    NativeCore core = NativeCore.get();
+    if (core != null) {
+      core.backgroundThread();
+    }
+    work.run();
   }
 
   private record Job(boolean first, long number, Runnable work)

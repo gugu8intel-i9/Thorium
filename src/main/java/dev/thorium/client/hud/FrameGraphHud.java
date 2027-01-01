@@ -1,5 +1,6 @@
 package dev.thorium.client.hud;
 
+import dev.thorium.client.Feature.About;
 import dev.thorium.client.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,16 +13,14 @@ public final class FrameGraphHud extends HudItem {
   private static final float SMOOTH_MS = 1000.0F / 60.0F;
   private static final float ROUGH_MS = 1000.0F / 30.0F;
   private final Setting.Slider top =
-      this.add(new Setting.Slider("Tallest bar", 20, 200, 50, " ms"));
+      this.add(new Setting.Slider("Tallest bar", new Setting.Slider.Range(20, 200, 50), " ms"));
   private final float[] millis = new float[FRAMES];
   private int next;
   private long last;
 
   public FrameGraphHud() {
     super(
-        "framegraph",
-        "Frame graph",
-        "How long each frame takes; spikes are stutters",
+        new About("framegraph", "Frame graph", "How long each frame takes; spikes are stutters"),
         new Place(2, 2, 4, 4));
   }
 
@@ -45,7 +44,7 @@ public final class FrameGraphHud extends HudItem {
 
   @Override
   protected void draw(GuiGraphicsExtractor g, Minecraft mc) {
-    this.pane(g, 0, 0, this.width(), this.height(), 8);
+    this.pane(g, 8);
     // Neighbours of the same height and colour go into one rectangle.
     int start = 0;
     int height = this.bar(0);

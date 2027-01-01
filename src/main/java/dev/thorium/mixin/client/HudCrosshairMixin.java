@@ -31,7 +31,7 @@ public class HudCrosshairMixin {
       int height,
       Operation<Void> original) {
     if (Features.CROSSHAIR.on()) {
-      CrosshairPainter.draw(g, g.guiWidth() / 2, g.guiHeight() / 2);
+      CrosshairPainter.draw(g);
     } else {
       original.call(g, pipeline, sprite, x, y, width, height);
     }

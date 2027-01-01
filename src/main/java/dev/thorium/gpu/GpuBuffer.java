@@ -8,10 +8,12 @@ import org.lwjgl.system.MemoryUtil;
 /** A growing buffer on the graphics card, which the Rust core looks after. */
 public final class GpuBuffer {
   private final int handle;
+  private final boolean readAsTexture;
 
   /** {@code textureFormat}: how shaders read it as a texture, or 0 if they don't. */
   public GpuBuffer(long bytes, int textureFormat) {
     Gpu.require();
+    this.readAsTexture = textureFormat != 0;
     try {
       this.handle = (int) GpuFunctions.ARENA_CREATE.invokeExact(bytes, textureFormat);
     } catch (Throwable e) {
@@ -22,15 +24,16 @@ public final class GpuBuffer {
   /** A section's quads in memory, and what is needed to make plain vertices of them. */
   public static final class Quads {
     private final ByteBuffer data;
-    private final int kind;
-    private final long units;
+    private final Shape shape;
     private final int[] origin;
     private final float[] materials;
 
-    public Quads(ByteBuffer data, int kind, long units, int[] origin, float[] materials) {
+    /** What kind of quads, and how many units of them. */
+    public record Shape(int kind, long units) {}
+
+    public Quads(ByteBuffer data, Shape shape, int[] origin, float[] materials) {
       this.data = data;
-      this.kind = kind;
-      this.units = units;
+      this.shape = shape;
       this.origin = origin;
       this.materials = materials;
     }
@@ -40,11 +43,11 @@ public final class GpuBuffer {
     }
 
     public int kind() {
-      return this.kind;
+      return this.shape.kind;
     }
 
     public long units() {
-      return this.units;
+      return this.shape.units;
     }
 
     public int[] origin() {
@@ -54,6 +57,10 @@ public final class GpuBuffer {
     public float[] materials() {
       return this.materials;
     }
+  }
+
+  public boolean readAsTexture() {
+    return this.readAsTexture;
   }
 
   /** Its GL name. */
@@ -135,9 +142,9 @@ public final class GpuBuffer {
       GpuFunctions.MIRROR_UPLOAD.invokeExact(
           this.handle,
           byteOffset,
-          quads.kind,
+          quads.shape.kind,
           MemorySegment.ofAddress(MemoryUtil.memAddress(quads.data)),
-          quads.units,
+          quads.shape.units,
           MemorySegment.ofArray(quads.origin),
           MemorySegment.ofArray(quads.materials),
           quads.materials.length);

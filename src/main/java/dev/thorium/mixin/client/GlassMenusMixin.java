@@ -2,6 +2,7 @@ package dev.thorium.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import dev.thorium.client.Box;
 import dev.thorium.client.GlassMenus;
 import dev.thorium.client.GlassPanels;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -26,7 +27,8 @@ public class GlassMenusMixin {
       int height,
       int colour,
       Operation<Void> original) {
-    if (!GlassMenus.sprite((GuiGraphicsExtractor) (Object) this, id, x, y, width, height, colour)) {
+    Box box = new Box(x, y, width, height);
+    if (!GlassMenus.sprite((GuiGraphicsExtractor) (Object) this, id, box, colour)) {
       original.call(pipeline, id, x, y, width, height, colour);
     }
   }
@@ -49,17 +51,9 @@ public class GlassMenusMixin {
       int sheetHeight,
       int colour,
       Operation<Void> original) {
-    if (!GlassPanels.draw(
-        (GuiGraphicsExtractor) (Object) this,
-        id,
-        x,
-        y,
-        u,
-        v,
-        width,
-        height,
-        sheetWidth,
-        sheetHeight)) {
+    Box box = new Box(x, y, width, height);
+    GlassPanels.Part part = new GlassPanels.Part(u, v, sheetWidth, sheetHeight);
+    if (!GlassPanels.draw((GuiGraphicsExtractor) (Object) this, id, box, part)) {
       original.call(
           pipeline,
           id,

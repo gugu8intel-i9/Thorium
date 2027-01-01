@@ -1,5 +1,6 @@
 package dev.thorium.client;
 
+import dev.thorium.client.Feature.About;
 import dev.thorium.client.hud.ArmourHud;
 import dev.thorium.client.hud.EffectsHud;
 import dev.thorium.client.hud.FrameGraphHud;
@@ -35,25 +36,23 @@ final class Huds {
   static final List<HudItem> ALL =
       List.of(
           new TextHud(
-              "fps",
-              "FPS",
-              "Frames per second",
+              new About("fps", "FPS", "Frames per second"),
               new Place(0, 0, 4, 4),
               "60\tFPS",
               mc -> List.of(mc.getFps() + "\tFPS")),
           new TextHud(
-              "cps",
-              "Clicks",
-              "Left and right clicks per second",
+              new About("cps", "Clicks", "Left and right clicks per second"),
               new Place(0, 0, 4, 20),
               "0 | 0\tCPS",
               mc -> List.of(Clicks.LEFT.perSecond() + " | " + Clicks.RIGHT.perSecond() + "\tCPS")),
           new TextHud(
-              "ping", "Ping", "Delay to the server", new Place(0, 0, 4, 36), "40\tms", Huds::ping),
+              new About("ping", "Ping", "Delay to the server"),
+              new Place(0, 0, 4, 36),
+              "40\tms",
+              Huds::ping),
           new TextHud(
-              "position",
-              "Coordinates",
-              "Where you are, which way you face and the biome",
+              new About(
+                  "position", "Coordinates", "Where you are, which way you face and the biome"),
               new Place(2, 0, 4, 4),
               "0 64 0\nNorth\nPlains",
               Huds::position),
@@ -62,65 +61,47 @@ final class Huds {
           EFFECTS,
           new FrameGraphHud(),
           new TextHud(
-              "clock",
-              "Clock",
-              "The real time",
+              new About("clock", "Clock", "The real time"),
               new Place(2, 0, 4, 44),
               "12:00",
               mc -> List.of(LocalTime.now(ZoneId.systemDefault()).format(CLOCK))),
           new TextHud(
-              "day",
-              "Day",
-              "How many days the world has lasted",
+              new About("day", "Day", "How many days the world has lasted"),
               new Place(2, 0, 4, 60),
               "Day 1",
               mc -> List.of("Day " + (mc.level.getOverworldClockTime() / 24000L + 1))),
           new TextHud(
-              "speed",
-              "Speed",
-              "How fast you move",
+              new About("speed", "Speed", "How fast you move"),
               new Place(1, 2, 0, 60),
               "4.3\tblocks/s",
               Huds::speed),
           new TextHud(
-              "ammo",
-              "Arrows",
-              "Arrows left while you hold a bow",
+              new About("ammo", "Arrows", "Arrows left while you hold a bow"),
               new Place(1, 2, 0, 76),
               "64\tarrows",
               Huds::arrows),
           new TextHud(
-              "combo",
-              "Combo",
-              "Hits in a row without being hit",
+              new About("combo", "Combo", "Hits in a row without being hit"),
               new Place(1, 1, 0, 24),
               "3\tcombo",
               mc -> Combat.comboText()),
           new TextHud(
-              "reach",
-              "Hit distance",
-              "How far away your last hit was",
+              new About("reach", "Hit distance", "How far away your last hit was"),
               new Place(1, 1, 0, 40),
               "2.50\tblocks",
               mc -> Combat.reachText()),
           new TextHud(
-              "server",
-              "Server",
-              "The server you are on",
+              new About("server", "Server", "The server you are on"),
               new Place(1, 0, 0, 4),
               "play.example.com",
               Huds::server),
           new TextHud(
-              "memory",
-              "Memory",
-              "How much memory the game uses",
+              new About("memory", "Memory", "How much memory the game uses"),
               new Place(2, 0, 4, 76),
               "Memory 40%",
               mc -> memory()),
           new TextHud(
-              "session",
-              "Play time",
-              "How long the game has been open",
+              new About("session", "Play time", "How long the game has been open"),
               new Place(2, 0, 4, 92),
               "Played 0:10",
               mc -> session()));

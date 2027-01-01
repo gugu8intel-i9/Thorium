@@ -1,6 +1,7 @@
 package dev.thorium.client;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import dev.thorium.Thorium;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,6 +22,9 @@ public class Feature {
     }
   }
 
+  /** Its name in the settings file, and what the menu says. */
+  public record About(String id, String name, String about) {}
+
   public final String id;
   public final String name;
   public final String about;
@@ -29,17 +33,11 @@ public class Feature {
   private final List<Setting> settings;
   private boolean on;
 
-  public Feature(
-      Category category,
-      String id,
-      String name,
-      String about,
-      boolean initial,
-      Setting... settings) {
+  public Feature(Category category, About text, boolean initial, Setting... settings) {
     this.category = category;
-    this.id = id;
-    this.name = name;
-    this.about = about;
+    this.id = text.id;
+    this.name = text.name;
+    this.about = text.about;
     this.initial = initial;
     this.on = initial;
     this.settings = new ArrayList<>(List.of(settings));
@@ -80,15 +78,17 @@ public class Feature {
   }
 
   public void load(JsonObject json) {
-    if (json.has("on")) {
-      this.on = json.get("on").getAsBoolean();
+    if (json.get("on") instanceof JsonPrimitive saved && saved.isBoolean()) {
+      this.on = saved.getAsBoolean();
     }
     for (Setting setting : this.settings) {
       if (json.has(setting.name())) {
         try {
           setting.load(json.get(setting.name()));
-        } catch (RuntimeException e) {
-          Thorium.LOGGER.warn("Ignoring a bad value for {} / {}", this.name, setting.name());
+        } catch (UnsupportedOperationException
+            | IllegalStateException
+            | IllegalArgumentException e) {
+          Thorium.LOGGER.warn("Ignoring a bad value for {} / {}", this.name, setting.name(), e);
           setting.reset();
         }
       }

@@ -46,21 +46,7 @@ public final class ThoriumClient {
 
   public static void init() {
     FEATURES.addAll(Huds.ALL);
-    FEATURES.addAll(
-        List.of(
-            Features.ZOOM,
-            Features.SPRINT,
-            Features.FULLBRIGHT,
-            Features.TIME,
-            Features.WEATHER,
-            Features.CROSSHAIR,
-            Features.OUTLINE,
-            Features.LOW_FIRE,
-            Features.CLEAN,
-            Features.OWN_NAME,
-            Features.GLASS_BARS,
-            Features.GLASS_MENUS,
-            Features.CHAT));
+    FEATURES.addAll(Features.ALL);
     Profiles.load();
     KeyMappingHelper.registerKeyMapping(MENU);
     KeyMappingHelper.registerKeyMapping(ZOOM);
@@ -72,31 +58,25 @@ public final class ThoriumClient {
       }
       return InteractionResult.PASS;
     });
+    ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> addButton(mc, screen));
     HudElementRegistry.attachElementBefore(
         VanillaHudElements.CHAT, id("hud"), ThoriumClient::drawHud);
-    hide(VanillaHudElements.SCOREBOARD, Features.CLEAN.scoreboard);
-    hide(VanillaHudElements.BOSS_BAR, Features.CLEAN.bossBars);
-    HudElementRegistry.replaceElement(
-        VanillaHudElements.MOB_EFFECTS,
-        original ->
-            g -> {
-              if (!Huds.EFFECTS.on() || !Huds.EFFECTS.hideVanilla.get()) {
-                original.extractRenderState(g);
-              }
-            });
-    ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> addButton(mc, screen));
+    hide(VanillaHudElements.SCOREBOARD, Features.CLEAN, Features.CLEAN.scoreboard);
+    hide(VanillaHudElements.BOSS_BAR, Features.CLEAN, Features.CLEAN.bossBars);
+    hide(VanillaHudElements.MOB_EFFECTS, Huds.EFFECTS, Huds.EFFECTS.hideVanilla);
   }
 
-  private static void hide(Identifier part, Setting.Toggle hidden) {
-    HudElementRegistry.replaceElement(
-        part,
-        original ->
-            (HudElement)
-                g -> {
-                  if (!Features.CLEAN.on() || !hidden.get()) {
-                    original.extractRenderState(g);
-                  }
-                });
+  /** Leaves out part of Minecraft's screen while the feature and its setting are both on. */
+  private static void hide(Identifier part, Feature feature, Setting.Toggle hidden) {
+    HudElementRegistry.replaceElement(part, original -> hideable(original, feature, hidden));
+  }
+
+  private static HudElement hideable(HudElement original, Feature feature, Setting.Toggle hidden) {
+    return g -> {
+      if (!feature.on() || !hidden.get()) {
+        original.extractRenderState(g);
+      }
+    };
   }
 
   private static void addButton(Minecraft mc, Screen screen) {

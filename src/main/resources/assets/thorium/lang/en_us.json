@@ -19,8 +19,6 @@
 	"thorium.options.sectionOcclusion.tooltip": "Skips chunk pieces hidden behind hills and walls, using the GPU's depth buffer.",
 	"thorium.options.entityOcclusion": "Hide Covered Entities",
 	"thorium.options.entityOcclusion.tooltip": "Skips mobs, chests, signs and particles hidden behind blocks.",
-	"thorium.options.entityFaceCulling": "Fast Entity Models",
-	"thorium.options.entityFaceCulling.tooltip": "Skips the sides of mobs and chests that face away from you before they reach the graphics card. Same picture, about half the work.",
 	"thorium.options.blockEntityDistance": "Block Entity Range",
 	"thorium.options.blockEntityDistance.tooltip": "Chests, signs, banners and similar further away than this are not drawn.",
 	"thorium.options.particleDistance": "Particle Range",

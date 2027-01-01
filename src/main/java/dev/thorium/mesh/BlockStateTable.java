@@ -17,6 +17,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
+/** What the mesher needs to know about each kind of block, worked out once. */
 public final class BlockStateTable {
   public static final int AIR = 1;
   public static final int OPAQUE = 2;
@@ -65,49 +66,37 @@ public final class BlockStateTable {
   }
 
   private void compute(int id, BlockState state) {
-    int value = 0;
-    int faces = 0;
-    if (state.isAir()) {
-      value |= AIR;
-    }
-
-    if (state.isSolidRender()) {
-      value |= OPAQUE;
-    }
-
-    if (state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
-      value |= AO_OCCLUDER;
-    }
-
-    if (!state.getFluidState().isEmpty()) {
-      value |= HAS_FLUID;
-    }
-
-    if (state.canOcclude()) {
-      for (Direction direction : Direction.values()) {
-        VoxelShape shape = state.getFaceOcclusionShape(direction);
-        if (shape.equals(Shapes.block()) || Block.isFaceFull(shape, direction)) {
-          faces |= 1 << direction.get3DDataValue();
-        }
-      }
-    }
-
-    BlockStateModel model = null;
-    if (state.getRenderShape() == RenderShape.MODEL) {
-      model = this.models.get(state);
-      value |= HAS_MODEL;
-      if (isCullOnly(model)) {
-        value |= CULL_ONLY;
-      }
-
-      if (!this.cutoutLeaves && state.getBlock() instanceof LeavesBlock) {
-        value |= FORCE_OPAQUE;
-      }
-    }
-
-    this.fullFaces[id] = (byte) faces;
+    BlockStateModel model =
+        state.getRenderShape() == RenderShape.MODEL ? this.models.get(state) : null;
     this.modelCache[id] = model;
-    this.flags[id] = value;
+    this.fullFaces[id] = state.canOcclude() ? fullFaces(state) : 0;
+    boolean fullBlock = state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    this.flags[id] =
+        flag(state.isAir(), AIR)
+            | flag(state.isSolidRender(), OPAQUE)
+            | flag(fullBlock, AO_OCCLUDER)
+            | flag(!state.getFluidState().isEmpty(), HAS_FLUID)
+            | (model == null ? 0 : this.modelFlags(state, model));
+  }
+
+  private int modelFlags(BlockState state, BlockStateModel model) {
+    boolean solidLeaves = !this.cutoutLeaves && state.getBlock() instanceof LeavesBlock;
+    return HAS_MODEL | flag(isCullOnly(model), CULL_ONLY) | flag(solidLeaves, FORCE_OPAQUE);
+  }
+
+  private static int flag(boolean set, int flag) {
+    return set ? flag : 0;
+  }
+
+  private static byte fullFaces(BlockState state) {
+    int faces = 0;
+    for (Direction direction : Direction.values()) {
+      VoxelShape shape = state.getFaceOcclusionShape(direction);
+      if (shape.equals(Shapes.block()) || Block.isFaceFull(shape, direction)) {
+        faces |= 1 << direction.get3DDataValue();
+      }
+    }
+    return (byte) faces;
   }
 
   private static boolean isCullOnly(BlockStateModel model) {

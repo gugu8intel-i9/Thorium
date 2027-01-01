@@ -9,6 +9,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance.Attenuation;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.client.sounds.SoundEngine.PlayResult;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -40,34 +41,32 @@ public abstract class SoundEngineMixin {
       cancellable = true)
   private void thoriumSkipInaudible(
       SoundInstance instance, CallbackInfoReturnable<PlayResult> cir) {
-    if (AssetCaches.soundsEnabled()
+    Sound sound = instance.getSound();
+    if (sound != null
+        && AssetCaches.soundsEnabled()
         && !instance.isRelative()
         && !instance.isLooping()
-        && instance.getAttenuation() == Attenuation.LINEAR) {
-      Sound sound = instance.getSound();
-      if (sound != null) {
-        Vec3 ear = this.listener.getTransform().position();
-        double range = Math.max(instance.getVolume(), 1.0F) * sound.getAttenuationDistance() + 1.0;
-        double dx = instance.getX() - ear.x;
-        double dy = instance.getY() - ear.y;
-        double dz = instance.getZ() - ear.z;
-        if (dx * dx + dy * dy + dz * dz > range * range) {
-          cir.setReturnValue(PlayResult.NOT_STARTED);
-        } else {
-          long tick =
-              Minecraft.getInstance().level == null
-                  ? 0L
-                  : Minecraft.getInstance().level.getGameTime();
-          if (tick != this.thoriumTick) {
-            this.thoriumTick = tick;
-            this.thoriumPlayedThisTick.clear();
-          }
-
-          if (this.thoriumPlayedThisTick.addTo(sound.getLocation(), 1) >= THORIUM_MOST_ALIKE) {
-            cir.setReturnValue(PlayResult.NOT_STARTED);
-          }
-        }
-      }
+        && instance.getAttenuation() == Attenuation.LINEAR
+        && (this.thoriumOutOfRange(instance, sound) || this.thoriumOneTooMany(sound))) {
+      cir.setReturnValue(PlayResult.NOT_STARTED);
     }
+  }
+
+  @Unique
+  private boolean thoriumOutOfRange(SoundInstance instance, Sound sound) {
+    Vec3 ear = this.listener.getTransform().position();
+    double range = Math.max(instance.getVolume(), 1.0F) * sound.getAttenuationDistance() + 1.0;
+    return ear.distanceToSqr(instance.getX(), instance.getY(), instance.getZ()) > range * range;
+  }
+
+  @Unique
+  private boolean thoriumOneTooMany(Sound sound) {
+    Level level = Minecraft.getInstance().level;
+    long tick = level == null ? 0L : level.getGameTime();
+    if (tick != this.thoriumTick) {
+      this.thoriumTick = tick;
+      this.thoriumPlayedThisTick.clear();
+    }
+    return this.thoriumPlayedThisTick.addTo(sound.getLocation(), 1) >= THORIUM_MOST_ALIKE;
   }
 }

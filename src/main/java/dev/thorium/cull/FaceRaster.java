@@ -55,17 +55,12 @@ public final class FaceRaster {
   /** What to draw into, and from where. */
   public static final class Canvas {
     private final float[] depth;
-    private final int width;
-    private final int height;
     private final float[] matrix;
     private final double[] camera;
     private final boolean zeroToOne;
 
-    public Canvas(
-        float[] depth, int width, int height, float[] matrix, double[] camera, boolean zeroToOne) {
+    Canvas(float[] depth, float[] matrix, double[] camera, boolean zeroToOne) {
       this.depth = depth;
-      this.width = width;
-      this.height = height;
       this.matrix = matrix;
       this.camera = camera;
       this.zeroToOne = zeroToOne;
@@ -76,11 +71,11 @@ public final class FaceRaster {
     }
 
     public int width() {
-      return this.width;
+      return WIDTH;
     }
 
     public int height() {
-      return this.height;
+      return HEIGHT;
     }
 
     public float[] matrix() {
@@ -105,8 +100,7 @@ public final class FaceRaster {
     Faces nearest = this.gather(visible, positions);
     double[] camera = {view.camera().x, view.camera().y, view.camera().z};
     view.viewProjection().get(this.matrix);
-    culling.raster(
-        new Canvas(this.depth, WIDTH, HEIGHT, this.matrix, camera, view.zeroToOne()), nearest);
+    culling.raster(new Canvas(this.depth, this.matrix, camera, view.zeroToOne()), nearest);
     return new DepthPicture(this.depth, WIDTH, HEIGHT, view);
   }
 

@@ -53,8 +53,8 @@ final class TerrainStats {
         stats.ranges(),
         stats.opaqueQuads() / THOUSAND,
         byKind,
-        stats.groupsSkipped(),
-        stats.translucentMissing());
+        stats.left().groupsSkipped(),
+        stats.left().translucentMissing());
   }
 
   private static String building(SectionManager manager) {

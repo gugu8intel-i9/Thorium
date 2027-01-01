@@ -74,17 +74,10 @@ final class SectionGatherer {
     }
     this.scan.visit(this.snapshot, leaves, this::block);
     return new MeshInput(
-        this.cells.data,
-        this.cells.size / MeshInput.CELL_INTS,
-        this.quads.data,
-        this.quads.size / MeshInput.QUAD_INTS,
-        this.scan.flags,
-        this.snapshot.light,
-        this.shade,
-        this.fluids.records().data,
-        this.fluids.records().size / MeshInput.FLUID_INTS,
-        this.fluids.groups(),
-        this.fluids.heights());
+        new MeshInput.Items(this.cells, this.quads, this.fluids.records()),
+        new MeshInput.Around(
+            this.scan.flags, this.snapshot.light, this.fluids.groups(), this.fluids.heights()),
+        this.shade);
   }
 
   /** The most quads that the last gathered input can turn into. */

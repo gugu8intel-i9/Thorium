@@ -15,6 +15,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.stream.IntStream;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
 /**
@@ -23,17 +24,10 @@ import org.lwjgl.system.MemoryUtil;
  */
 public final class TerrainStorage {
   private static final long RESTORE_BYTES_PER_FRAME = 16L << 20;
-  private static final long FIRST_INDICES = 1L << 20;
-
-  /** The two triangles of a quad. */
-  private static final int[] QUAD_INDICES = {0, 1, 2, 0, 2, 3};
-
-  private static final int CORNERS = 4;
   private final long budget = VideoMemory.budget();
   private final MaterialTable materials = new MaterialTable();
   private final TerrainArenas arenas;
-  private final GpuArena indices =
-      new GpuArena("Thorium index arena", Integer.BYTES, FIRST_INDICES, 0);
+  private final IndexLists indices = new IndexLists();
   private final Residency residency = new Residency();
   private final IntArrayList freeSlots = new IntArrayList();
   private int nextSlot;
@@ -183,7 +177,7 @@ public final class TerrainStorage {
   }
 
   /** Copies a section from memory to the graphics card, if there is or can be made room. */
-  private boolean place(ThoriumSection section, int[] order) {
+  private boolean place(ThoriumSection section, int @Nullable [] order) {
     for (int kind = 0; kind < Kind.COUNT; kind++) {
       if (section.kindUnits[kind] != 0L) {
         section.kindOffset[kind] = this.makeRoom(kind, section.kindUnits[kind]);
@@ -252,7 +246,7 @@ public final class TerrainStorage {
         section.kindOffset[kind] = -1L;
       }
     }
-    this.freeIndices(section);
+    this.indices.free(section);
     if (section.slot >= 0) {
       this.freeSlots.add(section.slot);
       section.slot = -1;
@@ -260,27 +254,9 @@ public final class TerrainStorage {
     this.residency.remove(section);
   }
 
-  private void freeIndices(ThoriumSection section) {
-    if (section.indexOffset >= 0L) {
-      this.indices.free(section.indexOffset, section.indexCount);
-      section.indexOffset = -1L;
-      section.indexCount = 0;
-    }
-  }
-
   /** Sets the order in which a section's see-through faces are drawn. */
   public void uploadIndices(ThoriumSection section, int[] order) {
-    int[] data = new int[order.length * QUAD_INDICES.length];
-    for (int i = 0; i < data.length; i++) {
-      data[i] = order[i / QUAD_INDICES.length] * CORNERS + QUAD_INDICES[i % QUAD_INDICES.length];
-    }
-    long offset = data.length == 0 ? -1L : this.indices.allocate(data.length, Long.MAX_VALUE);
-    this.freeIndices(section);
-    if (offset >= 0L) {
-      this.indices.upload(offset, data);
-      section.indexOffset = offset;
-      section.indexCount = data.length;
-    }
+    this.indices.upload(section, order);
   }
 
   /** Forgets a section's mesh, on the graphics card and in memory. */

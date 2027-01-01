@@ -9,7 +9,6 @@ import org.joml.Vector3f;
  * new cloud mesh.
  */
 public final class CloudView {
-  private static final boolean OFF = Boolean.getBoolean("thorium.allClouds");
   private static final double TURN = Math.toRadians(10.0);
 
   /**
@@ -32,9 +31,6 @@ public final class CloudView {
 
   /** Follows the camera; true when the clouds must be gathered again. */
   public boolean update(float relativeBottomY) {
-    if (OFF) {
-      return false;
-    }
     Minecraft minecraft = Minecraft.getInstance();
     Camera camera = minecraft.gameRenderer.mainCamera();
     double tan = Math.tan(Math.toRadians(camera.getFov()) * 0.5);

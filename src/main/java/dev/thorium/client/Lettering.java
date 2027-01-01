@@ -28,6 +28,9 @@ public final class Lettering {
     }
   }
 
+  /** One line of text and how to draw it. */
+  public record Line(String text, int colour, boolean shadow) {}
+
   private Lettering() {}
 
   private static Style style(float scale) {
@@ -54,12 +57,15 @@ public final class Lettering {
         Component.literal(text.substring(unit + 1)).setStyle(style.withColor(FAINT)));
   }
 
-  public static int width(Font font, String text) {
-    return font.width(of(text));
+  public static int width(String text) {
+    return font().width(of(text));
   }
 
-  public static void draw(
-      GuiGraphicsExtractor g, Font font, String text, int x, int y, int colour, boolean shadow) {
-    g.text(font, of(text, g.pose().m00()), x, y, colour, shadow);
+  public static void draw(GuiGraphicsExtractor g, int x, int y, Line line) {
+    g.text(font(), of(line.text, g.pose().m00()), x, y, line.colour, line.shadow);
+  }
+
+  private static Font font() {
+    return Minecraft.getInstance().font;
   }
 }

@@ -3,6 +3,7 @@ package dev.thorium.mixin.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.thorium.client.Box;
 import dev.thorium.client.Features;
 import dev.thorium.client.Glass;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,20 +19,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "net.minecraft.client.gui.components.CommandSuggestions$SuggestionsList")
 public class SuggestionsGlassMixin {
   private static final int WHITE = 0xFFFFFFFF;
+  private static final int SIDE = 3;
+  private static final int RADIUS = 5;
 
   @Shadow @Final private Rect2i rect;
 
   @Inject(method = "extractRenderState", at = @At("HEAD"))
   private void thoriumPane(CallbackInfo unusedCi, @Local(argsOnly = true) GuiGraphicsExtractor g) {
     if (Features.GLASS_BARS.chat()) {
-      Glass.pane(
-          g,
-          this.rect.getX() - 3,
-          this.rect.getY() - 2,
-          this.rect.getWidth() + 6,
-          this.rect.getHeight() + 3,
-          5,
-          Features.GLASS_BARS.tint.get());
+      Box list =
+          new Box(
+              this.rect.getX(),
+              this.rect.getY() - 1,
+              this.rect.getWidth(),
+              this.rect.getHeight() + 1);
+      Glass.pane(g, list.grow(SIDE, 1), RADIUS, Features.GLASS_BARS.tint.get());
     }
   }
 

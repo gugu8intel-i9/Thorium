@@ -58,17 +58,24 @@ public final class ThoriumMesher {
       hash = MeshCache.hash(work.gatherer.scan.ids, snapshot.light) ^ (lod ? FAR_KEY : 0L);
       ThoriumMesh cached = cache.get(key, hash);
       if (cached != null) {
-        cached.blockEntities = snapshot.blockEntities;
         // The cache keeps geometry only. Without this a far chunk looks wrong-sized forever and
         // rebuilds as you walk.
+        cached.blockEntities = snapshot.blockEntities;
         cached.lod = lod;
         return cached;
       }
     }
+    ThoriumMesh mesh = fresh(work, anythingToDraw, lod);
+    mesh.blockEntities = snapshot.blockEntities;
+    if (cache != null) {
+      cache.put(key, hash, mesh);
+    }
+    return mesh;
+  }
 
+  private static ThoriumMesh fresh(Workspace work, boolean anythingToDraw, boolean lod) {
     ThoriumMesh mesh = new ThoriumMesh();
     mesh.lod = lod;
-    mesh.blockEntities = snapshot.blockEntities;
     mesh.visibility = BitVisGraph.compute(work.gatherer.scan.freeRows());
     if (anythingToDraw) {
       MeshInput input = work.gatherer.gather(leaves(lod));
@@ -76,9 +83,6 @@ public final class ThoriumMesher {
       work.kernel.run(input, work.gatherer.quadBound(), mesh);
     }
     MeshBounds.compute(mesh);
-    if (cache != null) {
-      cache.put(key, hash, mesh);
-    }
     return mesh;
   }
 

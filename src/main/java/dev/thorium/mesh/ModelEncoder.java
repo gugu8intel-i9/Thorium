@@ -163,6 +163,13 @@ final class ModelEncoder {
     out.add(transform(quad, material.sprite(), dir));
     out.add(material.lightEmission());
     out.add(Float.floatToRawIntBits(quad.position(0).get(Dir.axis(dir))));
+    encodeCorners(out, quad);
+    while (out.size < end) {
+      out.add(0);
+    }
+  }
+
+  private static void encodeCorners(IntBuilder out, BakedQuad quad) {
     for (int k = 0; k < CornerLighting.CORNERS; k++) {
       Vector3fc corner = quad.position(k);
       out.add(Float.floatToRawIntBits(corner.x()));
@@ -172,9 +179,6 @@ final class ModelEncoder {
     for (int k = 0; k < CornerLighting.CORNERS; k++) {
       out.add(Float.floatToRawIntBits(UVPair.unpackU(quad.packedUV(k))));
       out.add(Float.floatToRawIntBits(UVPair.unpackV(quad.packedUV(k))));
-    }
-    while (out.size < end) {
-      out.add(0);
     }
   }
 

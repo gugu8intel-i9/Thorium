@@ -1,9 +1,11 @@
 package dev.thorium.client.hud;
 
 import com.google.gson.JsonObject;
+import dev.thorium.client.Box;
 import dev.thorium.client.Feature;
+import dev.thorium.client.Feature.About;
 import dev.thorium.client.Glass;
-import dev.thorium.client.Lettering;
+import dev.thorium.client.Lettering.Line;
 import dev.thorium.client.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -28,11 +30,11 @@ public abstract class HudItem extends Feature {
    */
   public record Place(int sideX, int sideY, int x, int y) {}
 
-  protected HudItem(String id, String name, String about, Place place) {
+  protected HudItem(About about, Place place) {
     Setting.Colour text = new Setting.Colour("Text colour", WHITE);
     Setting.Colour back = new Setting.Colour("Glass tint", DARK_GLASS);
     Setting.Toggle under = new Setting.Toggle("Shadow under text", false);
-    super(Category.HUD, id, name, about, false, text, back, under);
+    super(Category.HUD, about, false, text, back, under);
     this.textColour = text;
     this.backColour = back;
     this.shadow = under;
@@ -57,14 +59,12 @@ public abstract class HudItem extends Feature {
   protected void refresh(Minecraft mc, boolean preview) {}
 
   /** The glass behind this item. */
-  protected final void pane(
-      GuiGraphicsExtractor g, int x, int y, int width, int height, int radius) {
-    Glass.pane(g, x, y, width, height, radius, this.backColour.get());
+  protected final void pane(GuiGraphicsExtractor g, int radius) {
+    Glass.pane(g, new Box(0, 0, this.width(), this.height()), radius, this.backColour.get());
   }
 
-  protected final void text(
-      GuiGraphicsExtractor g, Minecraft mc, String text, int x, int y, int colour) {
-    Lettering.draw(g, mc.font, text, x, y, colour, this.shadow.get());
+  protected final Line line(String text, int colour) {
+    return new Line(text, colour, this.shadow.get());
   }
 
   public final void show(GuiGraphicsExtractor g, Minecraft mc, boolean preview) {
