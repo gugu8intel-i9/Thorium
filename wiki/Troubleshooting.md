@@ -40,12 +40,6 @@ Close the game and delete these from the `config` folder:
 - `thorium-client`: menu settings, HUD places and profiles
 - `thorium-cache`: saved sounds; made again by itself
 
-## Not working on 26.4 yet
-
-- Skipping mob faces that point away from you
-- Skipping particles you can't see
-- Skipping sounds out of earshot
-
 ## Report a problem
 
 [Open an issue](https://github.com/gugu8intel-i9/Thorium/issues) with your computer, graphics card, a screenshot of F3, and `logs/latest.log` from the game folder.

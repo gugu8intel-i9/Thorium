@@ -13,6 +13,7 @@ public final class ThoriumConfig {
   public String forceTier = "";
   public boolean sectionOcclusion = true;
   public boolean entityOcclusion = true;
+  public boolean entityFaceCulling = true;
 
   /**
    * Set by the auto-tune: whether hiding things behind terrain saves more than it costs on this
@@ -69,7 +70,7 @@ public final class ThoriumConfig {
   public String terrainVariant = "";
   public String tunedRenderer = "";
   public boolean autoTune = true;
-  boolean noErrorContext = true;
+  public boolean noErrorContext = true;
 
   /** The settings in use, read from disk the first time. */
   public static ThoriumConfig get() {

@@ -55,8 +55,6 @@ The jar lands in `build/libs/`. It packs the compiled Rust core from `native/pre
 - Animated block textures: those in view update as usual, the rest five times a second
 - Skips the dark screen edges (vignette) while they are too faint to see
 
-Not working on 26.4 yet: entity face culling, particle culling and skipping sounds out of earshot.
-
 ## Building
 
 `./gradlew build` with Java 25. It also runs the tests, the compiler's warnings, Error Prone, SpotBugs, PMD, Checkstyle

@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance.Attenuation;
+import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.client.sounds.SoundEngine.PlayResult;
 import net.minecraft.world.phys.Vec3;
@@ -35,25 +36,35 @@ abstract class SoundEngineMixin {
       at = {
         @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/resources/sounds/SoundInstance;isRelative()Z")
+            target =
+                "Lnet/minecraft/client/resources/sounds/SoundInstance;getSource()"
+                    + "Lnet/minecraft/sounds/SoundSource;")
       },
       cancellable = true)
   void thoriumSkipInaudible(SoundInstance instance, CallbackInfoReturnable<PlayResult> cir) {
     Sound sound = instance.getSound();
     if (sound != null
         && AssetCaches.soundsEnabled()
-        && !instance.isRelative()
-        && !instance.isLooping()
+        && thoriumStaysPut(instance, sound)
         && instance.getAttenuation() == Attenuation.LINEAR
         && (this.thoriumOutOfRange(instance, sound) || this.thoriumOneTooMany(sound))) {
       cir.setReturnValue(PlayResult.NOT_STARTED);
     }
   }
 
+  /** Long, looping and moving sounds can come within earshot after they start. */
+  @Unique
+  private static boolean thoriumStaysPut(SoundInstance instance, Sound sound) {
+    return !instance.isRelative()
+        && !instance.isLooping()
+        && !sound.shouldStream()
+        && !(instance instanceof TickableSoundInstance);
+  }
+
   @Unique
   private boolean thoriumOutOfRange(SoundInstance instance, Sound sound) {
     Vec3 ear = this.listener.getTransform().position();
-    double range = Math.max(instance.getVolume(), 1.0F) * sound.getAttenuationDistance() + 1.0;
+    double range = sound.getAttenuationDistance(instance.getVolume()) + 1.0;
     return ear.distanceToSqr(instance.getX(), instance.getY(), instance.getZ()) > range * range;
   }
 

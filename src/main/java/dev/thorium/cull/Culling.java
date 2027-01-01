@@ -27,6 +27,7 @@ public final class Culling {
     private int entities;
     private int blockEntities;
     private int particles;
+    private int sides;
   }
 
   /** The counts below are for the frame that ends here. */
@@ -48,6 +49,16 @@ public final class Culling {
   /** How many particles were left out. */
   public static int particlesCulled() {
     return last.particles;
+  }
+
+  /** How many sides of mobs, chests and the like were left out. */
+  public static int sidesCulled() {
+    return last.sides;
+  }
+
+  /** This many more sides were left out. */
+  public static void countSides(int sides) {
+    counting.sides += sides;
   }
 
   static double projectedPixels(double radius, double distance, int height, double fovDegrees) {

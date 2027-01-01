@@ -25,6 +25,8 @@
 	"thorium.options.particleDistance.tooltip": "Particles further away than this are not drawn.",
 	"thorium.options.unfocusedFps": "Background FPS",
 	"thorium.options.unfocusedFps.tooltip": "FPS cap while the game window is not focused.",
+	"thorium.options.entityFaceCulling": "Fast Entity Models",
+	"thorium.options.entityFaceCulling.tooltip": "Skips the sides of mobs and chests that face away from you. Looks the same.",
 	"thorium.options.noErrorContext": "Skip GL Error Checks",
 	"thorium.options.noErrorContext.tooltip": "Lets the graphics driver skip error checking on every call. Needs a restart.",
 	"thorium.options.gpuCulling": "GPU Culling",

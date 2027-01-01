@@ -20,6 +20,7 @@ public final class ThoriumMixinPlugin implements IMixinConfigPlugin {
     String name = mixinClassName.substring("dev.thorium.mixin.".length());
     return !name.startsWith("terrain.")
         && !name.startsWith("cull.Cloud")
+        && !name.startsWith("entity.Model")
         && !"cull.LevelExtractorTerrainMixin".equals(name)
         && !"cull.ChunkLightMixin".equals(name)
         && !"misc.VideoSettingsScreenMixin".equals(name);

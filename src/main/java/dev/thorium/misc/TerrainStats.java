@@ -88,9 +88,10 @@ final class TerrainStats {
   private static String culled() {
     return String.format(
         Locale.ROOT,
-        "culled entities %d, block entities %d, particles %d",
+        "culled entities %d, block entities %d, particles %d, model sides %d",
         Culling.entitiesCulled(),
         Culling.blockEntitiesCulled(),
-        Culling.particlesCulled());
+        Culling.particlesCulled(),
+        Culling.sidesCulled());
   }
 }

@@ -78,6 +78,7 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
     this.list.addSmall(
         toggle("sectionOcclusion", c.sectionOcclusion, v -> c.sectionOcclusion = v),
         toggle("entityOcclusion", c.entityOcclusion, v -> c.entityOcclusion = v),
+        toggle("entityFaceCulling", c.entityFaceCulling, v -> c.entityFaceCulling = v),
         slider(
             "blockEntityDistance", blocks, c.blockEntityDistance, v -> c.blockEntityDistance = v),
         slider("lodDistance", blocks, c.lodDistance, v -> c.lodDistance = v),

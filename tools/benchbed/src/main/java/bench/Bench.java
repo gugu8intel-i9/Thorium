@@ -27,9 +27,18 @@ public final class Bench implements ClientModInitializer {
 	private static long lastFrame;
 	private static boolean measuring;
 
+	/** With bench.audit: loads every class a mod changes, so a hook that no longer fits shows in the log. */
+	private static final boolean AUDIT = Boolean.getBoolean("bench.audit");
+	private static boolean audited;
+
 	/** Start of each frame, from MinecraftMixin. */
 	public static void frame() {
 		long now = System.nanoTime();
+		if (AUDIT && !audited) {
+			audited = true;
+			org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
+			System.out.println("[audit] done; driver skips error checks: " + ((org.lwjgl.opengl.GL11C.glGetInteger(0x821E) & 8) != 0));
+		}
 		if (measuring && lastFrame != 0 && frameCount < frameNanos.length) frameNanos[frameCount++] = now - lastFrame;
 		if (WHY && measuring) why(now - lastFrame);
 		lastFrame = now;

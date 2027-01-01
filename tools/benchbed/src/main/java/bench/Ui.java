@@ -11,7 +11,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 
 /** With bench.ui=file: plays keys and mouse moves from a file through the game's own input handlers, with pictures. One step each tick. */
-final class Ui {
+public final class Ui {
 	private static List<String> steps;
 	private static int at, wait;
 
@@ -41,6 +41,23 @@ final class Ui {
 				case "scroll" -> mc.mouseHandler.onScroll(window, 0, Double.parseDouble(s[1]));
 				case "type" -> { for (char c : s[1].replace('_', ' ').toCharArray()) mc.keyboardHandler.charTyped(window, new CharacterEvent(c)); }
 				case "cmd" -> mc.player.connection.sendCommand(String.join(" ", java.util.Arrays.copyOfRange(s, 1, s.length)));
+				case "set" -> { // set <setting> <true|false|number>: one of Thorium's own settings
+					Object config = Class.forName("dev.thorium.config.ThoriumConfig").getMethod("get").invoke(null);
+					var field = config.getClass().getField(s[1]);
+					if (field.getType() == boolean.class) field.setBoolean(config, Boolean.parseBoolean(s[2])); else field.setInt(config, Integer.parseInt(s[2]));
+				}
+				case "prep" -> { // prep <label>: what preparing the world's models took since the last one
+					System.out.printf("[prep] %s %.1f us a frame over %d frames%n", s[1], prepNanos / 1e3 / Math.max(1, prepFrames), prepFrames);
+					prepNanos = 0; prepFrames = 0;
+				}
+				case "sound" -> { // sound <blocks away> <how many>: what became of that many sounds
+					var counts = new java.util.TreeMap<String, Integer>();
+					for (int i = 0; i < Integer.parseInt(s[2]); i++) {
+						var sound = new net.minecraft.client.resources.sounds.SimpleSoundInstance(net.minecraft.sounds.SoundEvents.ITEM_PICKUP, net.minecraft.sounds.SoundSource.MASTER, 1, 1, net.minecraft.util.RandomSource.create(), mc.player.getX() + Double.parseDouble(s[1]), mc.player.getY(), mc.player.getZ());
+						counts.merge(mc.getSoundManager().play(sound).toString(), 1, Integer::sum);
+					}
+					System.out.println("[sound] " + s[1] + " blocks away: " + counts);
+				}
 				case "say" -> mc.gui.hud.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal(String.join(" ", java.util.Arrays.copyOfRange(s, 1, s.length))));
 				case "shot" -> new ProcessBuilder("import", "-window", "root", System.getProperty("bench.shots") + "/" + s[1] + ".png").start().waitFor();
 				case "log" -> System.out.println("[ui] yaw " + mc.player.getYRot() + " pitch " + mc.player.getXRot() + " screen " + mc.gui.screen() + " sprint " + mc.player.isSprinting());
@@ -49,6 +66,11 @@ final class Ui {
 			}
 		} catch (Exception e) { System.out.println("[ui] failed " + String.join(" ", s) + " " + e); }
 	}
+
+	private static long prepNanos;
+	private static int prepFrames;
+
+	public static void prepared(long nanos) { prepNanos += nanos; prepFrames++; }
 
 	private static double x, y;
 
