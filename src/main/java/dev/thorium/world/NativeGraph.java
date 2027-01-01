@@ -1,10 +1,12 @@
 package dev.thorium.world;
 
-import dev.thorium.nativebridge.NativeCore;
+import dev.thorium.nativebridge.NativeLibrary;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -14,9 +16,11 @@ import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
 public final class NativeGraph {
+   private static final ValueLayout INT = ValueLayout.JAVA_INT;
+   private static final ValueLayout ADDR = ValueLayout.ADDRESS;
+   private static final MethodHandle WALK = NativeLibrary.linkHeap("thorium_graph_walk", FunctionDescriptor.of( INT, ADDR, ADDR, INT, ADDR, INT, INT, ADDR, ADDR, INT, INT, ADDR, INT ));
    private static final long NODE_BYTES = 48L;
    private static final long SCRATCH_BYTES = 8L;
-   private final NativeCore core;
    private Arena arena = Arena.ofConfined();
    private MemorySegment nodes;
    private MemorySegment scratch;
@@ -30,8 +34,7 @@ public final class NativeGraph {
    private final IntArrayList freeSlots = new IntArrayList();
    private int frame;
 
-   public NativeGraph(NativeCore core) {
-      this.core = core;
+   public NativeGraph() {
       this.capacity = 4096;
       this.nodes = this.arena.allocate(48L * this.capacity, 8L);
       this.scratch = this.arena.allocate(8L * this.capacity, 8L);
@@ -172,9 +175,7 @@ public final class NativeGraph {
 
       int count;
       try {
-         count = (int)this.core
-            .graphWalk
-            .invokeExact(
+         count = (int)WALK.invokeExact(
                (MemorySegment)this.nodes,
                (MemorySegment)this.scratch,
                (int)this.used,
@@ -188,8 +189,8 @@ public final class NativeGraph {
                (MemorySegment)this.out,
                (int)this.capacity
             );
-      } catch (Throwable var12) {
-         throw new IllegalStateException(var12);
+      } catch (Throwable e) {
+         throw NativeLibrary.failure(e);
       }
 
       for (int i = 0; i < count; i++) {
@@ -202,10 +203,10 @@ public final class NativeGraph {
    }
 
    @Nullable
-   public static String selfTest(NativeCore core) {
+   public static String selfTest() {
       Random random = new Random(7L);
       SectionManager.Standalone sections = new SectionManager.Standalone();
-      NativeGraph graph = new NativeGraph(core);
+      NativeGraph graph = new NativeGraph();
 
       String var8;
       try {

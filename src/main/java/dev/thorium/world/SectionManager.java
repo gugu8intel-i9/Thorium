@@ -90,7 +90,7 @@ public final class SectionManager {
 
    public SectionManager(ClientLevel level, ThoriumMesher mesher, TerrainStorage storage) {
       NativeCore core = NativeCore.get();
-      this.nativeGraph = core == null ? null : new NativeGraph(core);
+      this.nativeGraph = core == null ? null : new NativeGraph();
       this.meshCache = new MeshCache(ThoriumConfig.get().ramCacheBytes());
       this.level = level;
       this.mesher = mesher;

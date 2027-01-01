@@ -1,10 +1,16 @@
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'checkstyle'
+	id 'pmd'
+	id 'com.github.spotbugs' version '6.5.15'
+	id 'com.diffplug.spotless' version '8.12.0'
+	id 'net.ltgt.errorprone' version '5.2.0'
 }
 
 base.archivesName = 'thorium'
 
 repositories {
+	mavenCentral()
 	exclusiveContent {
 		forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
 		filter { includeGroup 'maven.modrinth' }
@@ -17,6 +23,7 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	// Sodium's config API, for the Thorium page in Sodium's settings (only used when Sodium is installed).
 	compileOnly "maven.modrinth:sodium:${project.sodium_version}"
+	errorprone 'com.google.errorprone:error_prone_core:2.54.0'
 }
 
 processResources {
@@ -47,3 +54,22 @@ tasks.named('compileInstallerJava') {
 	options.release = 8
 	options.compilerArgs << '-Xlint:-options'
 }
+
+// Every check below fails the build on any finding.
+tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xlint:all', '-Werror'] }
+
+spotless { java { googleJavaFormat('2.0.0') } }
+
+checkstyle {
+	toolVersion = '14.6.0'
+	configFile = file('config/checkstyle/google_checks.xml')
+	maxWarnings = 0
+}
+
+pmd {
+	toolVersion = '7.31.0'
+	ruleSets = ['rulesets/java/quickstart.xml']
+	consoleOutput = true
+}
+
+spotbugs { effort = com.github.spotbugs.snom.Effort.MAX }

@@ -2,8 +2,8 @@ package dev.thorium.gpu;
 
 import dev.thorium.Thorium;
 import dev.thorium.nativebridge.NativeCore;
+import dev.thorium.nativebridge.NativeLibrary;
 import java.lang.foreign.FunctionDescriptor;
-import java.lang.foreign.Linker;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import net.minecraft.util.Util;
@@ -19,16 +19,12 @@ public final class MacCheck {
 
    public static void afterSwapInterval(boolean vsync) {
       if (MAC) {
-         NativeCore core = NativeCore.get();
-         if (core != null) {
+         if (NativeCore.get() != null) {
             int want = vsync ? 1 : 0;
 
             int now;
             try {
-               MethodHandle h = Linker.nativeLinker()
-                  .downcallHandle(
-                     core.lookup().find("thorium_mac_swap_interval").orElseThrow(), FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT)
-                  );
+               MethodHandle h = NativeLibrary.link("thorium_mac_swap_interval", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
                now = (int)h.invokeExact((int)want);
             } catch (Throwable var5) {
                Thorium.LOGGER.warn("Couldn't set the swap interval", var5);
