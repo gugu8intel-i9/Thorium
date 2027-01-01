@@ -61,3 +61,5 @@ Not working on 26.4 yet: entity face culling, particle culling and skipping soun
 and the formatter, and fails on anything they find.
 
 Each new version is published to [GitHub Packages](https://github.com/gugu8intel-i9/thorium/packages) as `dev.thorium:thorium`.
+
+For CurseForge, `./gradlew curseforgeJar` makes the jar without the double-click installer, which its rules don't allow.

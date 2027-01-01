@@ -51,6 +51,13 @@ tasks.named('jar') {
 	manifest { attributes 'Main-Class': 'dev.thorium.install.Installer' }
 }
 
+// For CurseForge: the same mod without the installer, whose downloads its rules don't allow.
+tasks.register('curseforgeJar', Jar) {
+	archiveClassifier = 'curseforge'
+	from(sourceSets.main.output)
+	from('native/prebuilt') { into 'natives' }
+}
+
 processInstallerResources {
 	def values = [version: project.version, minecraft: minecraft_version, loader: loader_version, fabricApi: fabric_api_version]
 	inputs.properties values
