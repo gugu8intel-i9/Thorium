@@ -8,9 +8,7 @@ import dev.thorium.client.Profiles;
 import dev.thorium.client.ThoriumClient;
 import dev.thorium.config.ThoriumConfig;
 import dev.thorium.config.ThoriumOptionsScreen;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -32,31 +30,15 @@ public final class MenuScreen extends PageScreen {
   private static final double SCROLL_STEP = 24.0;
   private static final long BLINK_MS = 500L;
 
-  private enum Tab {
-    ALL("All"),
-    HUD("HUD"),
-    GAME("Game"),
-    LOOKS("Looks"),
-    CHAT("Chat"),
-    SPEED("Speed"),
-    PROFILES("Profiles"),
-    COLOURS("Colours");
+  /** Names of the numbers that glide. */
+  private static final String PAGE = "page";
 
-    private final String title;
+  private static final String SCROLL = "scroll";
 
-    Tab(String title) {
-      this.title = title;
-    }
+  /** How far a new page slides in. */
+  private static final float SLIDE = 14.0F;
 
-    private boolean shows(Feature feature) {
-      return this == ALL || this.name().equals(feature.category.name());
-    }
-
-    private boolean listsFeatures() {
-      return this != SPEED && this != PROFILES && this != COLOURS;
-    }
-  }
-
+  private static final List<Tab> TABS = List.of(Tab.values());
   private static Tab tab = Tab.ALL;
   @Nullable private final Screen parent;
   private final MenuPages pages = new MenuPages(this);
@@ -92,16 +74,28 @@ public final class MenuScreen extends PageScreen {
             (this.height - panelHeight) / 2,
             panelWidth,
             panelHeight);
+    this.popping(pen, () -> this.panel(pen));
+  }
+
+  private void panel(Pen pen) {
     Glass.thickPane(pen.g(), this.panel, EDGE, Paint.panel());
     this.sidebar(pen);
     int x = this.panel.x() + SIDE + PAD + 2;
-    int inner = panelWidth - SIDE - 2 * PAD - 8;
+    int inner = this.panel.width() - SIDE - 2 * PAD - 8;
     this.header(pen, new Box(x, this.panel.y() + 9, inner, EDGE));
-    Box list = new Box(x, this.panel.y() + TOP, inner, panelHeight - TOP - 10);
+    Box list = new Box(x, this.panel.y() + TOP, inner, this.panel.height() - TOP - 10);
     this.scroll = Math.clamp(this.scroll, 0.0, Math.max(0, this.contentHeight - list.height()));
     this.clip(pen, new Box(x, list.y(), inner + PAD, list.height()));
-    Box content = list.move(0, -(int) this.scroll);
-    this.contentHeight = this.content(pen, content) - content.y();
+    float scrolled = pen.motion().to(SCROLL, (float) this.scroll);
+    int whole = (int) scrolled;
+    Box content = list.move(0, -whole);
+    float there = pen.motion().to(PAGE, true);
+    pen.shifted(
+        0.0F,
+        whole - scrolled + (1.0F - there) * SLIDE,
+        () ->
+            Glass.faded(
+                there, () -> this.contentHeight = this.content(pen, content) - content.y()));
     this.unclip(pen);
     this.scrollBar(pen, new Box(list.right() + 3, list.y(), 2, list.height()));
   }
@@ -109,23 +103,30 @@ public final class MenuScreen extends PageScreen {
   private void sidebar(Pen pen) {
     int x = this.panel.x();
     int line = x + SIDE;
-    pen.g().fill(line, this.panel.y() + 12, line + 1, this.panel.bottom() - 12, Paint.track());
+    int down = this.panel.y() + 12;
+    pen.g().fill(line, down, line + 1, this.panel.bottom() - 12, Glass.faded(Paint.track()));
     pen.text("Thorium", x + 12, this.panel.y() + 11, Paint.text());
-    Box row = new Box(x + 4, this.panel.y() + TOP, SIDE - 8, TAB_HEIGHT);
-    for (Tab each : Tab.values()) {
-      boolean current = each == tab;
-      if (current || this.over(pen, row)) {
-        Box back = new Box(row.x() + 2, row.y(), row.width() - 4, TAB_HEIGHT - 1);
-        Glass.card(pen.g(), back, 8, current ? Paint.accent() : Paint.cardHover());
-      }
-      pen.text(each.title, x + 14, row.y() + 4, current ? Paint.WHITE : Paint.text());
-      this.click(row, () -> this.go(each, null));
-      row = row.move(0, TAB_HEIGHT);
-    }
+    this.tabs(pen, new Box(x + 4, this.panel.y() + TOP, SIDE - 8, TAB_HEIGHT));
     this.button(
         pen,
         new Box(x + 8, this.panel.bottom() - 26, SIDE - 16, 18),
         new Button("Move HUD", false, this::moveHud));
+  }
+
+  private void tabs(Pen pen, Box first) {
+    Box pill = new Box(first.x() + 2, first.y(), first.width() - 4, TAB_HEIGHT - 1);
+    float chosen = pen.motion().to("tab", TABS.indexOf(tab) * TAB_HEIGHT);
+    pen.shifted(0.0F, chosen, () -> Glass.card(pen.g(), pill, 8, Paint.accent()));
+    for (int i = 0; i < TABS.size(); i++) {
+      Tab each = TABS.get(i);
+      Box row = first.move(0, i * TAB_HEIGHT);
+      Box back = pill.move(0, i * TAB_HEIGHT);
+      boolean current = each == tab;
+      float light = pen.motion().to(each, !current && this.over(pen, row));
+      Glass.faded(light, () -> Glass.card(pen.g(), back, 8, Paint.cardHover()));
+      pen.text(each.title, first.x() + 10, row.y() + 4, current ? Paint.WHITE : Paint.text());
+      this.click(row, () -> this.go(each, null));
+    }
   }
 
   private void moveHud() {
@@ -140,12 +141,19 @@ public final class MenuScreen extends PageScreen {
     remember(next);
     this.opened = feature;
     this.typed = "";
-    this.scroll = 0.0;
+    this.turnPage();
   }
 
   private void open(Feature feature) {
     this.opened = feature;
+    this.turnPage();
+  }
+
+  /** The new page slides in from the top of its list. */
+  private void turnPage() {
     this.scroll = 0.0;
+    this.start(SCROLL);
+    this.start(PAGE);
   }
 
   private void header(Pen pen, Box area) {
@@ -154,7 +162,7 @@ public final class MenuScreen extends PageScreen {
       Box back = new Box(area.x(), area.y(), 44, area.height());
       this.button(pen, back, new Button("< Back", false, () -> this.go(tab, null)));
       pen.text(feature.name, area.x() + 52, area.y() + 4, Paint.text());
-      pen.toggle(area.right() - 28, area.y() + 3, feature.on());
+      pen.toggle(feature, new Box(area.right() - 28, area.y() + 3, 0, 0), feature.on());
       this.click(
           new Box(area.right() - 34, area.y(), 34, area.height()),
           () -> feature.set(!feature.on()));
@@ -198,27 +206,12 @@ public final class MenuScreen extends PageScreen {
       case SPEED -> this.pages.speed(pen, area, this::allSpeedSettings);
       case PROFILES -> this.pages.profiles(pen, area);
       case COLOURS -> this.pages.colours(pen, area);
-      default -> this.pages.cards(pen, area, this.found(), this::open);
+      default -> this.pages.cards(pen, area, tab.find(this.typed), this::open);
     };
   }
 
   private void allSpeedSettings() {
     this.minecraft.gui.setScreen(new ThoriumOptionsScreen(this, this.minecraft.options));
-  }
-
-  private List<Feature> found() {
-    if (this.typed.isEmpty()) {
-      return ThoriumClient.features().stream().filter(tab::shows).toList();
-    }
-    String wanted = this.typed.toLowerCase(Locale.ROOT);
-    return ThoriumClient.features().stream()
-        .filter(f -> has(f.name, wanted) || has(f.about, wanted))
-        .sorted(Comparator.comparing(f -> !has(f.name, wanted)))
-        .toList();
-  }
-
-  private static boolean has(String text, String wanted) {
-    return text.toLowerCase(Locale.ROOT).contains(wanted);
   }
 
   private void scrollBar(Pen pen, Box track) {
@@ -276,7 +269,11 @@ public final class MenuScreen extends PageScreen {
 
   @Override
   public void onClose() {
-    this.minecraft.gui.setScreen(this.parent);
+    if (this.parent == null) {
+      this.fadeAway();
+    } else {
+      this.minecraft.gui.setScreen(this.parent);
+    }
   }
 
   @Override

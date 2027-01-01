@@ -26,18 +26,6 @@ vec3 behind(vec2 uv) {
         + texture(Sampler0, uv + vec2(step.x, -step.y)).rgb + texture(Sampler0, uv - vec2(step.x, -step.y)).rgb);
 }
 
-// A wider blur, for big panes with text all over them.
-vec3 farBehind(vec2 uv) {
-    vec2 step = 1.0 / vec2(textureSize(Sampler0, 0));
-    vec3 sum = texture(Sampler0, uv).rgb;
-    for (int i = 0; i < 6; i++) {
-        float turn = float(i) * 1.0471976;
-        vec2 to = vec2(cos(turn), sin(turn));
-        sum += texture(Sampler0, uv + to * 1.6 * step).rgb + texture(Sampler0, uv + vec2(-to.y, to.x) * 3.4 * step).rgb;
-    }
-    return sum / 13.0;
-}
-
 void main() {
     float radius = float(radiusAndKind.x);
     int kind = radiusAndKind.y & 7;
@@ -71,7 +59,7 @@ void main() {
 
     if (kind == CARD) {
         float alpha = tint.a + rim * 0.22;
-        fragColor = vec4(mix(tint.rgb, vec3(1.0), rim * 0.22 / max(alpha, 0.001)), alpha * cover);
+        fragColor = vec4(mix(tint.rgb, vec3(1.0), rim * 0.22 / max(alpha, 0.001)), alpha * cover * shown);
         return;
     }
 
@@ -83,7 +71,7 @@ void main() {
         // The rounded edge bends what is behind it, like a thick piece of glass.
         vec2 bend = -normal * slope * slope * slope * 9.0 / perPixel;
         vec2 uv = (gl_FragCoord.xy + bend) / ScreenSize;
-        glass = kind == THICK_GLASS ? farBehind(uv) : behind(uv);
+        glass = kind == THICK_GLASS ? texture(Sampler0, uv).rgb : behind(uv);
         glass = max(mix(vec3(dot(glass, vec3(0.299, 0.587, 0.114))), glass, 1.35), 0.0);
         glass = mix(glass, tint.rgb, tint.a);
     } else {

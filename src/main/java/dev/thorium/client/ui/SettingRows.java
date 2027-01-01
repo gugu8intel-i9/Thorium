@@ -35,7 +35,7 @@ final class SettingRows {
   private final float[] parts = new float[COLOUR_BARS.length];
 
   /** A handle on a line, from 0 to 1. */
-  private record Bar(float value, int colour, DoubleConsumer setter) {}
+  private record Bar(Object of, float value, int colour, DoubleConsumer setter) {}
 
   SettingRows(PageScreen screen) {
     this.screen = screen;
@@ -47,7 +47,7 @@ final class SettingRows {
     for (Setting setting : settings) {
       int extra = setting.equals(this.open) ? COLOUR_BARS.length * BAR + 4 : 0;
       Box row = new Box(area.x(), y, area.width(), ROW);
-      pen.card(new Box(row.x(), y, row.width(), ROW + extra), false);
+      pen.card(new Box(row.x(), y, row.width(), ROW + extra));
       int control = Math.min(CONTROL, row.width() / 2);
       Box right = new Box(row.right() - control - SIDE, y, control, ROW);
       String name = Pen.fit(setting.name(), right.x() - row.x() - 10);
@@ -64,20 +64,20 @@ final class SettingRows {
   }
 
   private void toggle(Pen pen, Box row, Setting.Toggle toggle) {
-    pen.toggle(row.right() - 28, row.y() + 5, toggle.get());
+    pen.toggle(toggle, new Box(row.right() - 28, row.y() + 5, 0, 0), toggle.get());
     this.screen.click(row, () -> toggle.set(!toggle.get()));
   }
 
   private void slider(Pen pen, Box control, Setting.Slider slider) {
     Box line = new Box(control.x(), control.y() + 3, control.width() - NUMBER, BAR);
-    this.bar(
-        pen, line, new Bar(slider.part(), Paint.accent(), part -> slider.setPart((float) part)));
+    DoubleConsumer setter = part -> slider.setPart((float) part);
+    this.bar(pen, line, new Bar(slider, slider.part(), Paint.accent(), setter));
     String text = slider.text();
     pen.text(text, control.right() - Lettering.width(text), control.y() + SIDE, Paint.faint());
   }
 
   private void choice(Pen pen, Box control, Setting.Choice choice) {
-    pen.card(control, this.screen.over(pen, control));
+    pen.card(choice, control, this.screen.over(pen, control));
     int y = control.y() + 4;
     pen.text("<", control.x() + 5, y, Paint.faint());
     pen.text(">", control.right() - 10, y, Paint.faint());
@@ -95,8 +95,8 @@ final class SettingRows {
   private void colour(Pen pen, Box row, Setting.Colour colour) {
     Box swatch = new Box(row.right() - 36, row.y() + 4, 30, 12);
     int middle = swatch.x() + 15;
-    pen.g().fill(middle - 9, swatch.y(), middle, swatch.bottom(), Paint.WHITE);
-    pen.g().fill(middle, swatch.y(), middle + 9, swatch.bottom(), GREY);
+    pen.g().fill(middle - 9, swatch.y(), middle, swatch.bottom(), Glass.faded(Paint.WHITE));
+    pen.g().fill(middle, swatch.y(), middle + 9, swatch.bottom(), Glass.faded(GREY));
     Glass.flat(pen.g(), swatch, 6, colour.get());
     Glass.ring(pen.g(), swatch.grow(1), 7, Paint.track());
     this.screen.click(row, () -> this.toggleColour(colour));
@@ -133,6 +133,7 @@ final class SettingRows {
           default -> colour.get() | OPAQUE;
         };
     return new Bar(
+        COLOUR_BARS[part],
         this.parts[part],
         shown,
         value -> {
@@ -149,13 +150,18 @@ final class SettingRows {
 
   private void bar(Pen pen, Box line, Bar bar) {
     int room = line.width() - KNOB;
-    int at = Math.round(bar.value * room);
+    float at = pen.motion().to(new Motion.Key(bar.of, "bar"), bar.value) * room;
     Box track = new Box(line.x(), line.y() + 5, line.width(), 4);
     Glass.flat(pen.g(), track, 2, Paint.track());
-    Glass.flat(pen.g(), new Box(line.x(), track.y(), at + KNOB / 2, 4), 2, bar.colour);
-    Box knob = new Box(line.x() + at, line.y() + 2, KNOB, KNOB);
-    Glass.flat(pen.g(), knob, KNOB / 2, Paint.WHITE);
-    Glass.ring(pen.g(), knob, KNOB / 2, KNOB_EDGE);
+    Glass.flat(pen.g(), new Box(line.x(), track.y(), Math.round(at) + KNOB / 2, 4), 2, bar.colour);
+    Box knob = new Box(line.x(), line.y() + 2, KNOB, KNOB);
+    pen.shifted(
+        at,
+        0.0F,
+        () -> {
+          Glass.flat(pen.g(), knob, KNOB / 2, Paint.WHITE);
+          Glass.ring(pen.g(), knob, KNOB / 2, KNOB_EDGE);
+        });
     this.screen.drag(
         line.grow(3, 0),
         (x, y) -> bar.setter.accept(Math.clamp((x - line.x() - KNOB / 2.0) / room, 0.0, 1.0)));

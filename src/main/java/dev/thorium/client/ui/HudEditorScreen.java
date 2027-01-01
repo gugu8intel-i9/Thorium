@@ -49,8 +49,15 @@ public final class HudEditorScreen extends PageScreen {
     }
     List<HudItem> items = items();
     for (HudItem item : items) {
-      item.show(pen.g(), this.minecraft, true);
-      this.frame(pen, item);
+      int x = item.left(this.width);
+      int y = item.top(this.height);
+      pen.shifted(
+          this.behind(pen, item, "x", x),
+          this.behind(pen, item, "y", y),
+          () -> {
+            item.show(pen.g(), this.minecraft, true);
+            this.frame(pen, item);
+          });
     }
     if (this.guideX != Snap.NONE) {
       pen.g().fill(this.guideX, 0, this.guideX + 1, this.height, Paint.accent());
@@ -58,9 +65,19 @@ public final class HudEditorScreen extends PageScreen {
     if (this.guideY != Snap.NONE) {
       pen.g().fill(0, this.guideY, this.width, this.guideY + 1, Paint.accent());
     }
-    if (!this.dragging()) {
-      this.toolbar(pen, items.isEmpty());
+    float shown = pen.motion().to("toolbar", !this.dragging());
+    if (shown > 0.0F) {
+      this.popping(pen, () -> Glass.faded(shown, () -> this.toolbar(pen, items.isEmpty())));
     }
+  }
+
+  /** How far an item still is from its place. One in the player's hand keeps up with it. */
+  private float behind(Pen pen, HudItem item, String way, int place) {
+    Motion.Key key = new Motion.Key(item, way);
+    if (this.dragging() && item.equals(this.picked)) {
+      pen.motion().put(key, place);
+    }
+    return pen.motion().to(key, place) - place;
   }
 
   private Box boxOf(HudItem item) {
@@ -71,7 +88,8 @@ public final class HudEditorScreen extends PageScreen {
   private void frame(Pen pen, HudItem item) {
     Box box = this.boxOf(item);
     boolean active = item.equals(this.picked);
-    int colour = active || this.over(pen, box) ? Paint.accent() : RING;
+    float light = pen.motion().to(item, active || this.over(pen, box));
+    int colour = Paint.mix(RING, Paint.accent(), light);
     Glass.ring(pen.g(), box.grow(1), Math.round(RADIUS * item.scale()), colour);
     this.drag(box, (x, y) -> this.move(item, x, y));
     if (active) {

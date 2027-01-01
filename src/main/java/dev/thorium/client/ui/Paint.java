@@ -11,6 +11,18 @@ final class Paint {
 
   private Paint() {}
 
+  /** A colour between two others: 0 is the first, 1 the second. */
+  static int mix(int from, int to, float part) {
+    float by = Math.clamp(part, 0.0F, 1.0F);
+    int mixed = 0;
+    for (int shift = 0; shift < 32; shift += 8) {
+      int a = from >>> shift & 0xFF;
+      int b = to >>> shift & 0xFF;
+      mixed |= Math.round(a + (b - a) * by) << shift;
+    }
+    return mixed;
+  }
+
   static int accent() {
     return ACCENTS[Math.floorMod(Profiles.accent(), ACCENTS.length)];
   }

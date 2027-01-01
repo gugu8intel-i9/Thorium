@@ -26,23 +26,34 @@ public final class GlassBlur {
   /** Pixels around glass and its shadow that its blur reaches. */
   private static final int REACH = 24;
 
-  private static final RenderPipeline SHRINK =
-      RenderPipeline.builder()
-          .withLocation(ThoriumClient.id("pipeline/glass_shrink"))
-          .withVertexShader("core/screentriangle")
-          .withFragmentShader(ThoriumClient.id("core/glass_shrink"))
-          .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-          .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-          .withColorTargetState(ColorTargetState.DEFAULT)
-          .build();
+  private static final RenderPipeline SHRINK = pipeline("glass_shrink");
+  private static final RenderPipeline SOFTEN = pipeline("glass_soften");
 
   /** A quarter and an eighth of the window's width and height. */
   @Nullable private static RenderTarget quarter;
 
   @Nullable private static RenderTarget eighth;
+
+  /** The eighth once more, blurred further for big panes with text all over them. */
+  @Nullable private static RenderTarget soft;
+
   private static final List<ScreenRectangle> PANES = new ArrayList<>();
 
+  /** Where the pictures already show the world that is on screen. */
+  private static List<ScreenRectangle> ready = List.of();
+
   private GlassBlur() {}
+
+  private static RenderPipeline pipeline(String name) {
+    return RenderPipeline.builder()
+        .withLocation(ThoriumClient.id("pipeline/" + name))
+        .withVertexShader("core/screentriangle")
+        .withFragmentShader(ThoriumClient.id("core/" + name))
+        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+        .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+        .withColorTargetState(ColorTargetState.DEFAULT)
+        .build();
+  }
 
   /** Panes that share enough ground are blurred as one. */
   static void addPane(ScreenRectangle pane) {
@@ -61,13 +72,14 @@ public final class GlassBlur {
     PANES.add(pane);
   }
 
-  /** The blurred picture, as big as an eighth of the window. */
-  static GpuTextureView behind() {
+  /** The blurred picture, as big as an eighth of the window; softer for big panes. */
+  static GpuTextureView behind(boolean big) {
     int width = Math.max(1, Minecraft.getInstance().getWindow().getWidth() / 4);
     int height = Math.max(1, Minecraft.getInstance().getWindow().getHeight() / 4);
     quarter = sized(quarter, "Thorium glass 1/4", width, height);
     eighth = sized(eighth, "Thorium glass 1/8", Math.max(1, width / 2), Math.max(1, height / 2));
-    return eighth.getColorTextureView();
+    soft = sized(soft, "Thorium glass soft", eighth.width, eighth.height);
+    return (big ? soft : eighth).getColorTextureView();
   }
 
   private static RenderTarget sized(
@@ -85,11 +97,15 @@ public final class GlassBlur {
    * Blurs the finished world behind this frame's glass; called just before the interface is drawn.
    */
   public static void blur() {
-    if (PANES.isEmpty() || quarter == null || eighth == null) {
+    if (PANES.isEmpty() || quarter == null || eighth == null || soft == null) {
       return;
     }
-    shrink(Minecraft.getInstance().gameRenderer.mainRenderTarget(), quarter);
-    shrink(quarter, eighth);
+    if (!StillWorld.skipping() || !ready.equals(PANES)) {
+      draw(SHRINK, Minecraft.getInstance().gameRenderer.mainRenderTarget(), quarter);
+      draw(SHRINK, quarter, eighth);
+      draw(SOFTEN, eighth, soft);
+      ready = List.copyOf(PANES);
+    }
     PANES.clear();
   }
 
@@ -97,7 +113,7 @@ public final class GlassBlur {
     return Math.clamp((int) (at * part), 0, size);
   }
 
-  private static void shrink(RenderTarget from, RenderTarget to) {
+  private static void draw(RenderPipeline how, RenderTarget from, RenderTarget to) {
     int guiScale = Minecraft.getInstance().getWindow().getGuiScale();
     float part = to.width / (float) Minecraft.getInstance().getWindow().getWidth();
     try (RenderPass pass =
@@ -105,7 +121,7 @@ public final class GlassBlur {
             .createCommandEncoder()
             .createRenderPass(
                 () -> "Thorium glass", RenderPassLayouts.COLOR_ONLY, to.getColorTextureView())) {
-      pass.setPipeline(RenderSystem.getCompiledPipeline(SHRINK, pass.activeSubpass()));
+      pass.setPipeline(RenderSystem.getCompiledPipeline(how, pass.activeSubpass()));
       pass.setUniform(
           "Sampler0",
           from.getColorTextureView(),

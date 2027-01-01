@@ -2,6 +2,7 @@ package dev.thorium.client.ui;
 
 import dev.thorium.client.Box;
 import dev.thorium.client.Glass;
+import dev.thorium.client.StillWorld;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,8 +15,14 @@ import org.jspecify.annotations.Nullable;
  * A screen that says what is clickable while it draws, so what you see and what you can click
  * always agree.
  */
-abstract class PageScreen extends Screen {
+abstract class PageScreen extends Screen implements StillWorld.Backdrop {
   private static final int LETTER = 8;
+  private static final int VEIL = 0x38000000;
+  private static final String OPEN = "open";
+  private static final float GONE = 0.06F;
+
+  /** How small it starts when it opens. */
+  private static final float SMALL = 0.9F;
 
   /** What to do with a press at x, y; with drag, also for every move until the button is let go. */
   interface Press {
@@ -28,6 +35,9 @@ abstract class PageScreen extends Screen {
   private record Zone(Box box, boolean drag, Press press) {}
 
   private final List<Zone> zones = new ArrayList<>();
+  private final Motion motion = new Motion();
+  private long lastFrame;
+  private boolean closing;
   @Nullable private Press dragged;
   private int clipTop = Integer.MIN_VALUE;
   private int clipBottom = Integer.MAX_VALUE;
@@ -42,7 +52,8 @@ abstract class PageScreen extends Screen {
     if (this.minecraft.level == null) {
       super.extractBackground(g);
     } else {
-      g.fill(0, 0, this.width, this.height, 0x38000000);
+      float open = this.motion.to(OPEN, !this.closing);
+      Glass.faded(open, () -> g.fill(0, 0, this.width, this.height, Glass.faded(VEIL)));
     }
   }
 
@@ -51,7 +62,53 @@ abstract class PageScreen extends Screen {
   @Override
   public final void extractRenderState(GuiGraphicsExtractor g) {
     this.zones.clear();
-    this.page(new Pen(g, g.mouseX(), g.mouseY()));
+    long now = System.nanoTime();
+    this.motion.pass((now - this.lastFrame) / 1.0E9F);
+    this.lastFrame = now;
+    this.page(new Pen(g, g.mouseX(), g.mouseY(), this.motion));
+  }
+
+  /** Draws something that grows out of the middle of the screen, and back into it at the end. */
+  final void popping(Pen pen, Runnable drawing) {
+    float open = this.motion.to(OPEN, !this.closing);
+    float size = SMALL + (1.0F - SMALL) * open;
+    pen.g().pose().pushMatrix();
+    pen.g().pose().scaleAround(size, this.width * 0.5F, this.height * 0.5F);
+    Glass.faded(open, drawing);
+    pen.g().pose().popMatrix();
+  }
+
+  /** Starts a gliding number over from 0. */
+  final void start(String what) {
+    this.motion.put(what, 0.0F);
+  }
+
+  @Override
+  public void added() {
+    this.motion.clear();
+    this.motion.put(OPEN, 0.0F);
+    this.closing = false;
+    this.lastFrame = System.nanoTime();
+  }
+
+  /** Goes back to the game once it has faded away; asked twice, at once. */
+  final void fadeAway() {
+    if (this.closing) {
+      this.minecraft.gui.setScreen(null);
+    }
+    this.closing = true;
+  }
+
+  @Override
+  public void tick() {
+    if (this.closing && this.motion.to(OPEN, false) < GONE) {
+      this.minecraft.gui.setScreen(null);
+    }
+  }
+
+  @Override
+  public boolean moving() {
+    return this.motion.moving() || this.dragging();
   }
 
   /** Until {@link #unclip}, draws and takes clicks only inside this. */
@@ -93,8 +150,10 @@ abstract class PageScreen extends Screen {
   }
 
   final void button(Pen pen, Box box, Button button) {
-    int plain = this.over(pen, box) ? Paint.cardHover() : Paint.card();
-    Glass.card(pen.g(), box, box.height() / 2, button.strong ? Paint.accent() : plain);
+    float light = pen.motion().to(new Motion.Key(box, button.label), this.over(pen, box));
+    int plain = Paint.mix(Paint.card(), Paint.cardHover(), light);
+    int strong = Paint.mix(Paint.accent(), Paint.WHITE, light * 0.2F);
+    Glass.card(pen.g(), box, box.height() / 2, button.strong ? strong : plain);
     pen.middle(
         Pen.fit(button.label, box.width() - LETTER),
         box.x() + box.width() / 2,

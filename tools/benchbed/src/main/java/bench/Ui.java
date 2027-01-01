@@ -24,6 +24,7 @@ public final class Ui {
 
 	private static void tick(Minecraft mc) {
 		if (mc.gui.overlay() != null || Boolean.parseBoolean(System.getProperty("bench.uiWorld", "true")) && (mc.player == null || Bench.running() == false)) return;
+		if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.LevelLoadingScreen) return;
 		if (wait > 0) { wait--; return; }
 		if (at >= steps.size()) return;
 		String[] s = steps.get(at++).trim().split(" ");
@@ -46,6 +47,12 @@ public final class Ui {
 					var field = config.getClass().getField(s[1]);
 					if (field.getType() == boolean.class) field.setBoolean(config, Boolean.parseBoolean(s[2])); else field.setInt(config, Integer.parseInt(s[2]));
 				}
+				case "fps" -> { // fps <label>: how fast the game drew since the last one, and how steady that was
+					double[] ms = java.util.Arrays.stream(frames, 0, frameCount).mapToDouble(n -> n / 1e6).sorted().toArray();
+					double sum = java.util.Arrays.stream(ms).sum();
+					if (ms.length > 0) System.out.printf("[fps] %s %.1f fps, median %.1f ms, p95 %.1f ms, slowest %.1f ms%n", s[1], 1000 * ms.length / sum, ms[ms.length / 2], ms[ms.length * 95 / 100], ms[ms.length - 1]);
+					frameCount = 0;
+				}
 				case "prep" -> { // prep <label>: what preparing the world's models took since the last one
 					System.out.printf("[prep] %s %.1f us a frame over %d frames%n", s[1], prepNanos / 1e3 / Math.max(1, prepFrames), prepFrames);
 					prepNanos = 0; prepFrames = 0;
@@ -66,6 +73,11 @@ public final class Ui {
 			}
 		} catch (Exception e) { System.out.println("[ui] failed " + String.join(" ", s) + " " + e); }
 	}
+
+	private static final long[] frames = new long[100_000];
+	private static int frameCount;
+
+	static void frame(long nanos) { if (frameCount < frames.length) frames[frameCount++] = nanos; }
 
 	private static long prepNanos;
 	private static int prepFrames;

@@ -52,7 +52,8 @@ public final class ArmourHud extends HudItem {
         }
       }
     }
-    if (preview && found.isEmpty()) {
+    // Before the first world is loaded there are no items to show.
+    if (preview && found.isEmpty() && mc.level != null) {
       found =
           List.of(
               new ItemStack(Items.DIAMOND_HELMET),
@@ -67,18 +68,23 @@ public final class ArmourHud extends HudItem {
     return !this.items.isEmpty();
   }
 
+  /** The editor leaves room for the usual ones when there is nothing to show. */
+  private int count() {
+    return this.items.isEmpty() ? 3 : this.items.size();
+  }
+
   private int column() {
     return ICON + (this.amount.get() == 2 ? 0 : TEXT);
   }
 
   @Override
   public int width() {
-    return 10 + this.column() * (this.across.get() ? this.items.size() : 1);
+    return 10 + this.column() * (this.across.get() ? this.count() : 1);
   }
 
   @Override
   public int height() {
-    return 5 + ROW * (this.across.get() ? 1 : this.items.size());
+    return 5 + ROW * (this.across.get() ? 1 : this.count());
   }
 
   @Override

@@ -52,14 +52,14 @@ final class MenuPages {
   }
 
   private void card(Pen pen, Box box, Feature feature, Consumer<Feature> open) {
-    pen.card(box, this.screen.over(pen, box));
+    pen.card(feature, box, this.screen.over(pen, box));
     pen.text(feature.name, box.x() + 9, box.y() + 6, Paint.text());
-    pen.toggle(box.right() - 30, box.y() + 6, feature.on());
+    pen.toggle(feature, new Box(box.right() - 30, box.y() + 6, 0, 0), feature.on());
     Font font = this.screen.getFont();
     List<FormattedCharSequence> lines = font.split(Lettering.of(feature.about), box.width() - 16);
     for (int i = 0; i < Math.min(2, lines.size()); i++) {
       int y = box.y() + 18 + i * LINE;
-      pen.g().text(font, lines.get(i), box.x() + 9, y, Paint.faint(), false);
+      pen.g().text(font, lines.get(i), box.x() + 9, y, Glass.faded(Paint.faint()), false);
     }
     this.screen.click(box, () -> open.accept(feature));
     this.screen.click(new Box(box.right() - 34, box.y(), 34, 17), () -> feature.set(!feature.on()));
@@ -115,11 +115,11 @@ final class MenuPages {
   int colours(Pen pen, Box area) {
     Box row = new Box(area.x(), area.y(), area.width(), ROW);
     pen.row(row, "Light menu");
-    pen.toggle(row.right() - 28, row.y() + 6, Profiles.light());
+    pen.toggle("light", new Box(row.right() - 28, row.y() + 6, 0, 0), Profiles.light());
     this.screen.click(row, () -> Profiles.setTheme(Profiles.accent(), !Profiles.light()));
     row = row.move(0, ROW_STEP);
     pen.row(row, "Blur behind glass");
-    pen.toggle(row.right() - 28, row.y() + 6, Profiles.blur());
+    pen.toggle("blur", new Box(row.right() - 28, row.y() + 6, 0, 0), Profiles.blur());
     this.screen.click(row, () -> Profiles.setBlur(!Profiles.blur()));
     row = row.move(0, ROW_STEP);
     pen.row(new Box(row.x(), row.y(), row.width(), COLOURS), "Main colour");

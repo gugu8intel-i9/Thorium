@@ -42,6 +42,7 @@ public final class Bench implements ClientModInitializer {
 		if (measuring && lastFrame != 0 && frameCount < frameNanos.length) frameNanos[frameCount++] = now - lastFrame;
 		if (WHY && measuring) why(now - lastFrame);
 		if (Stacks.ON && measuring && lastFrame != 0) Stacks.frame(lastFrame, now);
+		if (lastFrame != 0) Ui.frame(now - lastFrame);
 		lastFrame = now;
 	}
 

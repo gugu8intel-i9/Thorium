@@ -8,7 +8,7 @@ Press **Right Shift** in the game to open the menu. You can change the key in Mi
 
 ## Move the HUD
 
-Press **Move HUD** at the bottom left of the menu.
+Press **Move HUD** at the bottom left of the menu. While it is open, the world behind it is drawn less often, so moving things stays smooth.
 
 | Do this | To |
 |---|---|

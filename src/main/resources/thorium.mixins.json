@@ -49,6 +49,7 @@
 		"misc.GameRendererProfileMixin",
 		"misc.DebugEntryFpsMixin",
 		"client.GuiAccess",
+		"client.StillWorldMixin",
 		"client.DebugTextMixin",
 		"client.FontMixin",
 		"client.GuiTextMixin",

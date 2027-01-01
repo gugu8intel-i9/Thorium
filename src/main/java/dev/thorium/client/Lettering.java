@@ -95,7 +95,10 @@ public final class Lettering {
 
   /** Draws a line of text from its top left corner. */
   public static void draw(GuiGraphicsExtractor g, int x, int y, Line line) {
-    g.text(font(), of(line.text, g.pose().m00()), x, y, line.colour, line.shadow);
+    int colour = Glass.faded(line.colour);
+    if (colour >>> 24 > 3) {
+      g.text(font(), of(line.text, g.pose().m00()), x, y, colour, line.shadow);
+    }
   }
 
   private static Font font() {

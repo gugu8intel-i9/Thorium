@@ -46,6 +46,9 @@ public final class Glass {
 
   @Nullable private static ScreenRectangle clip;
 
+  /** How much of everything drawn right now shows, from 0 to 1. */
+  private static float shown = 1.0F;
+
   /** The corners and colour of a pane that fades. */
   record Tint(int radius, int colour) {}
 
@@ -54,6 +57,14 @@ public final class Glass {
     int margin() {
       int shape = this.kind & (1 << KIND_BITS) - 1;
       return shape <= PLAIN_GLASS || shape == THICK_GLASS ? MARGIN : 0;
+    }
+
+    Look hiding(int hidden) {
+      return new Look(this.kind | hidden << KIND_BITS, this.radius, this.colour);
+    }
+
+    boolean thick() {
+      return (this.kind & (1 << KIND_BITS) - 1) == THICK_GLASS;
     }
 
     /** Without the blur, whatever is behind the menu would make its text hard to read. */
@@ -76,6 +87,22 @@ public final class Glass {
     clip = area;
   }
 
+  /** Draws something only partly there; inside another fade, they add up. */
+  public static void faded(float part, Runnable drawing) {
+    float before = shown;
+    shown = before * Math.clamp(part, 0.0F, 1.0F);
+    try {
+      drawing.run();
+    } finally {
+      shown = before;
+    }
+  }
+
+  /** A colour as it looks in the current fade. */
+  public static int faded(int colour) {
+    return Math.round((colour >>> OPACITY_SHIFT) * shown) << OPACITY_SHIFT | (colour & RGB);
+  }
+
   private static RenderPipeline shapes() {
     return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
         .withLocation(ThoriumClient.id("pipeline/glass"))
@@ -96,11 +123,8 @@ public final class Glass {
   }
 
   /** A pane that is fading: 1 shows all of it, 0 nothing. */
-  static void fadingPane(GuiGraphicsExtractor g, Box box, Tint tint, float shown) {
-    int hidden = Math.round(MOST_HIDDEN * (1.0F - Math.clamp(shown, 0.0F, 1.0F)));
-    if (hidden < MOST_HIDDEN) {
-      glass(g, box, new Look(GLASS | hidden << KIND_BITS, tint.radius, tint.colour));
-    }
+  static void fadingPane(GuiGraphicsExtractor g, Box box, Tint tint, float part) {
+    faded(part, () -> pane(g, box, tint.radius, tint.colour));
   }
 
   /** Glass with a stronger blur, for something as big as the menu. */
@@ -109,11 +133,15 @@ public final class Glass {
   }
 
   private static void glass(GuiGraphicsExtractor g, Box box, Look look) {
-    if (!Profiles.blur()) {
-      add(g, box, look.withoutBlur());
+    int hidden = Math.round(MOST_HIDDEN * (1.0F - shown));
+    if (hidden >= MOST_HIDDEN) {
       return;
     }
-    ScreenRectangle bounds = add(g, box, look);
+    if (!Profiles.blur()) {
+      add(g, box, look.withoutBlur().hiding(hidden));
+      return;
+    }
+    ScreenRectangle bounds = add(g, box, look.hiding(hidden));
     if (bounds != null) {
       GlassBlur.addPane(bounds);
     }
@@ -121,17 +149,18 @@ public final class Glass {
 
   /** A see-through shape with a lit edge, for use on top of glass. */
   public static void card(GuiGraphicsExtractor g, Box box, int radius, int colour) {
-    add(g, box, new Look(CARD, radius, colour));
+    int hidden = Math.round(MOST_HIDDEN * (1.0F - shown));
+    add(g, box, new Look(CARD, radius, colour).hiding(hidden));
   }
 
   /** A plain shape of one colour. */
   public static void flat(GuiGraphicsExtractor g, Box box, int radius, int colour) {
-    add(g, box, new Look(FLAT, radius, colour));
+    add(g, box, new Look(FLAT, radius, faded(colour)));
   }
 
   /** Only the outline, one unit thick. */
   public static void ring(GuiGraphicsExtractor g, Box box, int radius, int colour) {
-    add(g, box, new Look(RING, radius, colour));
+    add(g, box, new Look(RING, radius, faded(colour)));
   }
 
   @Nullable
@@ -147,7 +176,8 @@ public final class Glass {
     if (bounds != null && g instanceof GuiAccess access) {
       TextureSetup behind =
           TextureSetup.singleTexture(
-              GlassBlur.behind(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+              GlassBlur.behind(look.thick()),
+              RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
       access.thoriumState().addGuiElement(new Shape(pose, box, look, behind, clip, bounds));
     }
     return bounds;
