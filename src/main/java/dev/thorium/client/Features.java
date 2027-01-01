@@ -14,6 +14,7 @@ public final class Features {
    public static final LowFire LOW_FIRE = new LowFire();
    public static final Clean CLEAN = new Clean();
    public static final Feature OWN_NAME = new Feature(Category.LOOKS, "ownname", "Your own name", "See your name above you in third person", false);
+   public static final GlassBars GLASS_BARS = new GlassBars();
    public static final Chat CHAT = new Chat();
 
    private Features() {
@@ -88,6 +89,24 @@ public final class Features {
 
       Clean() {
          super(Category.LOOKS, "clean", "Hide parts", "Leave out parts of the screen you don't want", false);
+      }
+   }
+
+   public static final class GlassBars extends Feature {
+      private final Setting.Toggle hotbar = this.add(new Setting.Toggle("Hotbar", true));
+      private final Setting.Toggle chat = this.add(new Setting.Toggle("Chat", true));
+      public final Setting.Colour tint = this.add(new Setting.Colour("Glass tint", 0x73121820));
+
+      GlassBars() {
+         super(Category.LOOKS, "glassbars", "Glass hotbar and chat", "Draws Minecraft's hotbar and chat as glass too", true);
+      }
+
+      public boolean hotbar() {
+         return this.on() && this.hotbar.get();
+      }
+
+      public boolean chat() {
+         return this.on() && this.chat.get();
       }
    }
 

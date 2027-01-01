@@ -24,7 +24,8 @@ If Sodium is installed, Sodium draws the world instead.
 | Profiles, Colours | Named sets of settings; light or dark menu and its main colour |
 
 The menu and HUD are drawn as glass: the world behind them is blurred, only where there is glass. "Blur behind glass"
-in the Colours tab turns that off. The font is [Comfortaa](https://github.com/googlefonts/comfortaa) (SIL Open Font License).
+in the Colours tab turns that off. Minecraft's hotbar and chat are glass too; "Glass hotbar and chat" under
+Looks gives back the normal ones. The font is [Comfortaa](https://github.com/googlefonts/comfortaa) (SIL Open Font License).
 
 "Move HUD" drags, snaps and resizes everything on screen. Anything switched off costs nothing.
 Some servers have rules about fullbright; check before using it there.

@@ -41,6 +41,8 @@ public final class Glass {
    private static final int FLAT = 3;
    private static final int RING = 4;
    private static final int THICK_GLASS = 5;
+   /** Bits for the kind; above them is how much of a fading pane is hidden, out of 127. */
+   private static final int KIND_BITS = 3;
    /** Room around glass for its shadow. */
    private static final int MARGIN = 5;
    /** Pixels around glass and its shadow that its blur reaches. */
@@ -91,6 +93,14 @@ public final class Glass {
       pane(g, x, y, width, height, radius, GLASS, tint);
    }
 
+   /** A pane that is fading: 1 shows all of it, 0 nothing. */
+   public static void fadingPane(GuiGraphicsExtractor g, int x, int y, int width, int height, int radius, int tint, float shown) {
+      int hidden = Math.round(127.0F * (1.0F - Math.clamp(shown, 0.0F, 1.0F)));
+      if (hidden < 127) {
+         pane(g, x, y, width, height, radius, GLASS | hidden << KIND_BITS, tint);
+      }
+   }
+
    /** Glass with a stronger blur, for something as big as the menu. */
    public static void thickPane(GuiGraphicsExtractor g, int x, int y, int width, int height, int radius, int tint) {
       pane(g, x, y, width, height, radius, THICK_GLASS, tint);
@@ -105,7 +115,7 @@ public final class Glass {
       } else {
          // Without the blur, whatever is behind the menu would make its text hard to read.
          int opacity = kind == THICK_GLASS ? Math.max(tint >>> 24, 0xEC) : tint >>> 24;
-         add(g, x, y, width, height, radius, PLAIN_GLASS, opacity << 24 | tint & 0xFFFFFF);
+         add(g, x, y, width, height, radius, kind == THICK_GLASS ? PLAIN_GLASS : kind | PLAIN_GLASS, opacity << 24 | tint & 0xFFFFFF);
       }
    }
 
@@ -143,7 +153,8 @@ public final class Glass {
    @Nullable
    private static ScreenRectangle add(GuiGraphicsExtractor g, int x, int y, int width, int height, int radius, int kind, int colour) {
       Matrix3x2f pose = new Matrix3x2f(g.pose());
-      int margin = kind <= PLAIN_GLASS || kind == THICK_GLASS ? MARGIN : 0;
+      int shape = kind & (1 << KIND_BITS) - 1;
+      int margin = shape <= PLAIN_GLASS || shape == THICK_GLASS ? MARGIN : 0;
       ScreenRectangle bounds = new ScreenRectangle(x - margin, y - margin, width + 2 * margin, height + 2 * margin).transformMaxBounds(pose);
       if (clip != null) {
          bounds = clip.intersection(bounds);

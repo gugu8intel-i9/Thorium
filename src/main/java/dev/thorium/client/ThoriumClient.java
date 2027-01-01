@@ -48,7 +48,7 @@ public final class ThoriumClient {
       FEATURES.addAll(
          List.of(
             Features.ZOOM, Features.SPRINT, Features.FULLBRIGHT, Features.TIME, Features.WEATHER,
-            Features.CROSSHAIR, Features.OUTLINE, Features.LOW_FIRE, Features.CLEAN, Features.OWN_NAME, Features.CHAT
+            Features.CROSSHAIR, Features.OUTLINE, Features.LOW_FIRE, Features.CLEAN, Features.OWN_NAME, Features.GLASS_BARS, Features.CHAT
          )
       );
       Profiles.load();

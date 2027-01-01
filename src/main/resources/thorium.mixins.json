@@ -53,6 +53,11 @@
 		"client.BlockOutlineMixin",
 		"client.ScreenFireMixin",
 		"client.ChatMixin",
+		"client.HotbarGlassMixin",
+		"client.ChatGlassMixin",
+		"client.ChatInputGlassMixin",
+		"client.SuggestionsGlassMixin",
+		"client.CommandHelpGlassMixin",
 		"client.OwnNameMixin"
 	],
 	"injectors": {

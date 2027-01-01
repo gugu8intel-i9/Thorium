@@ -40,7 +40,8 @@ vec3 farBehind(vec2 uv) {
 
 void main() {
     float radius = float(radiusAndKind.x);
-    int kind = radiusAndKind.y;
+    int kind = radiusAndKind.y & 7;
+    float shown = 1.0 - float(radiusAndKind.y >> 3) / 127.0;
     // How much of the shape's own units one pixel covers.
     vec2 perPixel = vec2(dFdx(at.x), dFdy(at.y));
     float pixel = abs(perPixel.x);
@@ -95,8 +96,8 @@ void main() {
     float gap = max(length(max(abs(at - vec2(0.0, 1.0)) - halfSize + radius, 0.0)) - radius, 0.0);
     float shadow = 0.20 * pow(clamp(1.0 - gap / 4.0, 0.0, 1.0), 2.0) * (1.0 - cover);
     alpha = alpha * cover + shadow;
-    if (alpha <= 0.003) {
+    if (alpha * shown <= 0.003) {
         discard;
     }
-    fragColor = vec4(glass * (alpha - shadow) / alpha, alpha);
+    fragColor = vec4(glass * (alpha - shadow) / alpha, alpha * shown);
 }
