@@ -6,6 +6,7 @@ pub mod gpu;
 pub mod graph;
 pub mod kernels;
 pub mod mesh;
+pub mod mips;
 pub mod raster;
 pub mod shaders;
 pub mod threads;
@@ -106,6 +107,33 @@ pub unsafe extern "C" fn thorium_lz4_decompress(src: *const u8, n: i32, dst: *mu
             Ok(written) => written as i32,
             Err(_) => -1,
         }
+    })
+}
+
+/// Makes the smaller copies of a texture; `pixels` has the address of every size, biggest first.
+/// Returns 0 if it can't.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_mips(
+    pixels: *const i64,
+    count: i32,
+    width: i32,
+    height: i32,
+    strategy: i32,
+    bias: f32,
+    clean: i32,
+) -> i32 {
+    guard(0, || {
+        let Some(strategy) = mips::Strategy::from_number(strategy) else { return 0 };
+        let mut levels: Vec<mips::Image> = sl(pixels, count.max(0) as usize)
+            .iter()
+            .enumerate()
+            .map(|(i, address)| {
+                let (w, h) = (width as usize >> i, height as usize >> i);
+                mips::Image { width: w, height: h, pixels: sl_mut(*address as *mut u32, w * h) }
+            })
+            .collect();
+        mips::generate(&mut levels, strategy, bias, clean != 0);
+        1
     })
 }
 

@@ -10,8 +10,6 @@ import org.jspecify.annotations.Nullable;
 /** The Rust core, when it loads and works; everything it does has a Java version too. */
 public final class NativeCore {
   private static final int ABI_VERSION = 13;
-  @Nullable private static NativeCore instance;
-  private static boolean tried;
   private final NativeCulling culling = new NativeCulling();
 
   private NativeCore() {}
@@ -19,11 +17,12 @@ public final class NativeCore {
   /** The core, or null where it can't run. */
   @Nullable
   public static NativeCore get() {
-    if (!tried) {
-      tried = true;
-      instance = load();
-    }
-    return instance;
+    return Loaded.CORE;
+  }
+
+  /** Loads the core for whichever thread asks first. */
+  private static final class Loaded {
+    @Nullable static final NativeCore CORE = load();
   }
 
   @Nullable
