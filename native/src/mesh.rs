@@ -1,4 +1,4 @@
-//! Chunk mesh builder: a line-by-line port of MeshKernel.java (checked against it at load time).
+//! Chunk mesh builder: turns a section's blocks into faces, lit and joined.
 
 use crate::kernels::{greedy_merge_with, jround, MERGE_FACES};
 use std::sync::atomic::Ordering;
@@ -185,8 +185,14 @@ impl Kernel {
         }
     }
 
-    /// Returns the ints written, or -1 if `out` is too small.
-    pub fn run(&mut self, inp: &Inputs, cell_count: usize, fluid_count: usize, out: &mut [i32], lod: bool) -> i32 {
+    /// The materials met: a texture and a colour each, in the order of their numbers in the faces.
+    pub fn palette(&self) -> &[i32] {
+        &self.palette_out
+    }
+
+    /// Makes the faces; `lod` asks for the simpler ones for far away.
+    pub fn run(&mut self, inp: &Inputs, lod: bool) {
+        let (cell_count, fluid_count) = (inp.cells.len() / 16, inp.fluids.len() / 24);
         self.lod = lod;
         for g in self.grid.iter_mut() {
             g.clear();
@@ -220,7 +226,6 @@ impl Kernel {
             self.fluid(inp, f * 24);
         }
         self.flush_greedy();
-        self.write(out)
     }
 
     fn cell_height(inp: &Inputs, fluid: i32, px: i32, py: i32, pz: i32) -> f32 {
@@ -656,39 +661,5 @@ impl Kernel {
                 }
             }
         }
-    }
-
-    fn write(&self, out: &mut [i32]) -> i32 {
-        let total = 20
-            + self.grid.iter().map(|g| g.len()).sum::<usize>()
-            + self.free.iter().map(|f| f.len()).sum::<usize>()
-            + self.centroids.len()
-            + self.palette_out.len();
-        if total > out.len() {
-            return -1;
-        }
-        let mut p = 20usize;
-        for i in 0..12 {
-            out[i] = self.grid[i].len() as i32;
-            out[p..p + self.grid[i].len()].copy_from_slice(&self.grid[i]);
-            p += self.grid[i].len();
-        }
-        for i in 0..3 {
-            out[12 + i] = self.free[i].len() as i32;
-            out[p..p + self.free[i].len()].copy_from_slice(&self.free[i]);
-            p += self.free[i].len();
-        }
-        out[15] = self.centroids.len() as i32;
-        for c in &self.centroids {
-            out[p] = c.to_bits() as i32;
-            p += 1;
-        }
-        out[16] = (self.palette_out.len() / 2) as i32;
-        out[p..p + self.palette_out.len()].copy_from_slice(&self.palette_out);
-        p += self.palette_out.len();
-        out[17] = self.merge_input;
-        out[18] = self.merge_output;
-        out[19] = p as i32;
-        p as i32
     }
 }

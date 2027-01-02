@@ -1,5 +1,6 @@
-//! Hiding chunk pieces and boxes behind the depth pyramid (same maths as DepthPyramid.java), plus the
-//! per-group face and view checks.
+//! Hiding sections and boxes behind the depth pyramid, plus the face and view checks for each group of faces.
+
+use crate::scene::built::BuiltMesh;
 
 pub struct Pyramid<'a> {
     pub data: &'a [f32],
@@ -53,7 +54,7 @@ impl<'a> Pyramid<'a> {
         let x1 = (b[3] - ox) as f32;
         let y1 = (b[4] - oy) as f32;
         let z1 = (b[5] - oz) as f32;
-        // All eight corners at once; bit i of the index picks x, y or z. The sums keep DepthPyramid.java's order.
+        // All eight corners at once; bit i of the index picks x, y or z.
         let xs = [x0, x1, x0, x1, x0, x1, x0, x1];
         let ys = [y0, y0, y1, y1, y0, y0, y1, y1];
         let zs = [z0, z0, z0, z0, z1, z1, z1, z1];
@@ -87,16 +88,22 @@ impl<'a> Pyramid<'a> {
         }
         coarse != fine && self.hidden_at(fine, px0, py0, px1, py1, nearest)
     }
+}
 
-    /// CullParity.occludedNear: boxes the camera is close to are never hidden.
-    pub fn occluded_near(&self, p: &[f64], b: [f64; 6]) -> bool {
-        let cx = jclamp(p[3], b[0], b[3]) - p[3];
-        let cy = jclamp(p[4], b[1], b[4]) - p[4];
-        let cz = jclamp(p[5], b[2], b[5]) - p[5];
-        if cx * cx + cy * cy + cz * cz < p[6] * p[6] {
-            return false;
-        }
-        self.occluded(p[0], p[1], p[2], b)
+/// A pyramid with where it was taken from and where the camera is now.
+pub struct Window<'a> {
+    pub pyramid: Pyramid<'a>,
+    pub origin: [f64; 3],
+    pub camera: [f64; 3],
+    /// Boxes nearer to the camera than this are never hidden.
+    pub near: f64,
+}
+
+impl Window<'_> {
+    /// Whether the land hides this box.
+    pub fn hides(&self, b: [f64; 6]) -> bool {
+        let away: f64 = (0..3).map(|i| (self.camera[i].max(b[i]).min(b[i + 3]) - self.camera[i]).powi(2)).sum();
+        away >= self.near * self.near && self.pyramid.occluded(self.origin[0], self.origin[1], self.origin[2], b)
     }
 }
 
@@ -107,43 +114,6 @@ fn bounds(v: &[f32; 8]) -> (f32, f32) {
     let lo: [f32; 4] = std::array::from_fn(|i| less(v[i], v[i + 4]));
     let hi: [f32; 4] = std::array::from_fn(|i| more(v[i], v[i + 4]));
     (less(less(lo[0], lo[1]), less(lo[2], lo[3])), more(more(hi[0], hi[1]), more(hi[2], hi[3])))
-}
-
-fn jclamp(v: f64, lo: f64, hi: f64) -> f64 {
-    let a = if v.is_nan() { v } else if v > lo { v } else { lo };
-    if a.is_nan() {
-        a
-    } else if a < hi {
-        a
-    } else {
-        hi
-    }
-}
-
-pub fn face_mask(min_x: f64, min_y: f64, min_z: f64, cx: f64, cy: f64, cz: f64) -> i32 {
-    let x = cx - min_x;
-    let y = cy - min_y;
-    let z = cz - min_z;
-    let mut mask = 0;
-    if y < 15.0 {
-        mask |= 1;
-    }
-    if y > 1.0 {
-        mask |= 2;
-    }
-    if z < 15.0 {
-        mask |= 4;
-    }
-    if z > 1.0 {
-        mask |= 8;
-    }
-    if x < 15.0 {
-        mask |= 16;
-    }
-    if x > 1.0 {
-        mask |= 32;
-    }
-    mask
 }
 
 /// The six view planes of a (camera-relative) view-projection matrix, column-major.
@@ -189,97 +159,74 @@ fn box_inside(p: &[[f32; 4]; 6], min: [f32; 3], max: [f32; 3]) -> bool {
 pub const OCCLUDED: u64 = 1 << 63;
 pub const ALL_GROUPS: u64 = (1 << 48) - 1;
 
-/// Per chunk piece: bit 63 if hidden behind terrain, else one bit per face group (6 directions x 8
-/// corners of the piece) that faces the camera and is in view.
-pub fn cull_tight(
-    pyr: Option<&Pyramid>,
-    params: &[f64],
-    sections: &[i32],
-    all_boxes: &[f32],
-    group_boxes: &[u8],
-    frustum: &[f32],
-    out: &mut [i64],
-) {
-    let planes = planes(frustum);
-    let (cx, cy, cz) = (params[3], params[4], params[5]);
-    for i in 0..out.len() {
-        let ox = sections[i * 3] as f64 * 16.0;
-        let oy = sections[i * 3 + 1] as f64 * 16.0;
-        let oz = sections[i * 3 + 2] as f64 * 16.0;
-        let a = &all_boxes[i * 6..i * 6 + 6];
-        if let Some(p) = pyr {
-            if a[0] <= a[3] {
-                let b = [
-                    ox + a[0] as f64,
-                    oy + a[1] as f64,
-                    oz + a[2] as f64,
-                    ox + a[3] as f64,
-                    oy + a[4] as f64,
-                    oz + a[5] as f64,
-                ];
-                if p.occluded_near(params, b) {
-                    out[i] = OCCLUDED as i64;
-                    continue;
-                }
+/// What shows of a section: bit 63 if it is hidden behind the land, else one bit per group of faces (6 sides x 8 eighths)
+/// that faces the camera and is in view.
+pub fn section_mask(window: Option<&Window>, planes: &[[f32; 4]; 6], camera: [f64; 3], at: [i32; 3], mesh: &BuiltMesh) -> u64 {
+    let origin = at.map(|v| v as f64 * 16.0);
+    let whole: [f64; 6] = std::array::from_fn(|i| origin[i % 3] + mesh.whole[i] as f64);
+    if window.is_some_and(|w| w.hides(whole)) {
+        return OCCLUDED;
+    }
+    // A section fully in view (with a block to spare for parts that stick out) needs no view check per group.
+    let near: [f32; 3] = std::array::from_fn(|i| (origin[i] - camera[i]) as f32 - 1.0);
+    let inside = box_inside(planes, near, near.map(|v| v + 18.0));
+    let mut mask = 0u64;
+    // For each eighth: the box around its groups that face the camera and are in view.
+    let mut around = [[f64::INFINITY, f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]; 8];
+    for (group, b) in mesh.group_boxes.iter().enumerate().filter(|(_, b)| b[0] <= b[3]) {
+        let world: [f64; 6] = std::array::from_fn(|i| origin[i % 3] + b[i] as f64);
+        // A face can only be seen from the side it points to.
+        let (side, axis) = (group >> 3, [1, 1, 2, 2, 0, 0][group >> 3]);
+        let facing = if side & 1 == 0 { camera[axis] < world[axis + 3] } else { camera[axis] > world[axis] };
+        if !facing || !(inside || group_in_view(planes, camera, &world)) {
+            continue;
+        }
+        mask |= 1 << group;
+        let eighth = &mut around[group & 7];
+        for i in 0..3 {
+            eighth[i] = eighth[i].min(world[i]);
+            eighth[i + 3] = eighth[i + 3].max(world[i + 3]);
+        }
+    }
+    // Faces of a section partly in view can still be behind a hill: one test per eighth, not per group.
+    if let Some(window) = window {
+        for (eighth, b) in around.iter().enumerate() {
+            let bits = 0x0101_0101_0101u64 << eighth;
+            if mask & bits != 0 && window.hides(*b) {
+                mask &= !bits;
             }
         }
-        let g = &group_boxes[i * 288..i * 288 + 288];
-        let mut mask = 0u64;
-        // A piece fully in view (with a block to spare for parts that stick out) needs no view check per group.
-        let near = [(ox - cx) as f32 - 1.0, (oy - cy) as f32 - 1.0, (oz - cz) as f32 - 1.0];
-        let inside = box_inside(&planes, near, near.map(|v| v + 18.0));
-        // Per octant (corner region of the piece): the union of its groups that face the camera and are in view.
-        let mut oct_lo = [[f64::INFINITY; 3]; 8];
-        let mut oct_hi = [[f64::NEG_INFINITY; 3]; 8];
-        for group in 0..48 {
-            let b = &g[group * 6..group * 6 + 6];
-            if b[0] as i8 > b[3] as i8 {
-                continue; // no faces in this group
-            }
-            let lo = [b[0] as i8 as f64, b[1] as i8 as f64, b[2] as i8 as f64];
-            let hi = [b[3] as i8 as f64, b[4] as i8 as f64, b[5] as i8 as f64];
-            let wlo = [ox + lo[0], oy + lo[1], oz + lo[2]];
-            let whi = [ox + hi[0], oy + hi[1], oz + hi[2]];
-            let dir = group >> 3;
-            // A face can only be seen from the side it points to.
-            let facing = match dir {
-                0 => cy < whi[1],
-                1 => cy > wlo[1],
-                2 => cz < whi[2],
-                3 => cz > wlo[2],
-                4 => cx < whi[0],
-                _ => cx > wlo[0],
-            };
-            if !facing {
-                continue;
-            }
-            if !inside {
-                let min = [(wlo[0] - cx) as f32 - 0.01, (wlo[1] - cy) as f32 - 0.01, (wlo[2] - cz) as f32 - 0.01];
-                let max = [(whi[0] - cx) as f32 + 0.01, (whi[1] - cy) as f32 + 0.01, (whi[2] - cz) as f32 + 0.01];
-                if !box_in_planes(&planes, min, max) {
-                    continue;
-                }
-            }
-            mask |= 1 << group;
-            let o = group & 7;
-            for a in 0..3 {
-                oct_lo[o][a] = oct_lo[o][a].min(wlo[a]);
-                oct_hi[o][a] = oct_hi[o][a].max(whi[a]);
-            }
-        }
-        // Faces of a piece that is partly in view can still be behind a hill: one test per octant, not per group.
-        if let Some(p) = pyr {
-            for o in 0..8 {
-                let bits = (0..6).fold(0u64, |m, d| m | 1 << (d * 8 + o));
-                if mask & bits == 0 {
-                    continue;
-                }
-                let (l, h) = (oct_lo[o], oct_hi[o]);
-                if p.occluded_near(params, [l[0], l[1], l[2], h[0], h[1], h[2]]) {
-                    mask &= !bits;
-                }
-            }
-        }
-        out[i] = mask as i64;
+    }
+    mask
+}
+
+fn group_in_view(planes: &[[f32; 4]; 6], camera: [f64; 3], world: &[f64; 6]) -> bool {
+    let min = std::array::from_fn(|i| (world[i] - camera[i]) as f32 - 0.01);
+    let max = std::array::from_fn(|i| (world[i + 3] - camera[i]) as f32 + 0.01);
+    box_in_planes(planes, min, max)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::built::tests::{header, mesh};
+
+    const OPEN: [[f32; 4]; 6] = [[0.0, 0.0, 0.0, 1.0]; 6];
+
+    #[test]
+    fn only_faces_turned_to_the_camera_show() {
+        // One face up and one down, in the lowest eighth.
+        let m = mesh(&[header([1, 2, 3], 0, 1, 1), header([1, 2, 3], 1, 1, 1)]);
+        assert_eq!(section_mask(None, &OPEN, [8.0, 20.0, 8.0], [0; 3], &m), 1 << 8);
+        assert_eq!(section_mask(None, &OPEN, [8.0, -20.0, 8.0], [0; 3], &m), 1);
+    }
+
+    #[test]
+    fn groups_out_of_view_are_left_out() {
+        // Only what has x above 4 (from the camera) is in view.
+        let mut planes = OPEN;
+        planes[0] = [1.0, 0.0, 0.0, -4.0];
+        let m = mesh(&[header([1, 2, 3], 1, 1, 1), header([14, 2, 3], 1, 1, 1)]);
+        assert_eq!(section_mask(None, &planes, [8.0, 20.0, 8.0], [0; 3], &m), 1 << 9);
     }
 }

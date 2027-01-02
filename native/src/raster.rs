@@ -15,13 +15,13 @@ pub struct Target<'a> {
     pub zero_to_one: bool,
 }
 
-/// `starts` holds count + 1 offsets into `faces` (the first word of each grid quad), one range per section.
-pub fn draw(t: &mut Target, m: &[f32], camera: [f64; 3], sections: &[i32], starts: &[i32], faces: &[u32]) -> i32 {
+/// Draws the faces (the first word of each grid quad) of every section.
+pub fn draw<'a>(t: &mut Target, m: &[f32], camera: [f64; 3], sections: impl Iterator<Item = ([i32; 3], &'a [u32])>) -> i32 {
     t.depth[..t.width * t.height].fill(0.0);
     let mut drawn = 0;
-    for (s, range) in starts.windows(2).enumerate() {
-        let origin: [f32; 3] = std::array::from_fn(|a| (sections[s * 3 + a] as f64 * 16.0 - camera[a]) as f32);
-        for &q in &faces[range[0] as usize..range[1] as usize] {
+    for (at, faces) in sections {
+        let origin: [f32; 3] = std::array::from_fn(|a| (at[a] as f64 * 16.0 - camera[a]) as f32);
+        for &q in faces {
             let dir = ((q >> 12) & 7) as usize;
             if dir > 5 || (q >> 27) & 1 != 0 {
                 continue;
@@ -157,7 +157,7 @@ mod tests {
         // South face (dir 3, looking towards +z) of 16 x 16 blocks in the section from z = -16 to 0, at z = 5 (+1).
         let q = (5 << 8) | (3 << 12) | (15 << 15) | (15 << 19);
         let mut t = Target { depth: &mut depth, width: 64, height: 64, zero_to_one: true };
-        assert_eq!(draw(&mut t, &m, [8.0, 8.0, 0.0], &[0, 0, -1], &[0, 1], &[q]), 1);
+        assert_eq!(draw(&mut t, &m, [8.0, 8.0, 0.0], [([0, 0, -1], &[q][..])].into_iter()), 1);
         // z = -10: 8 of 10 blocks to each side, so 80 % of the picture each way.
         let inside = depth.iter().filter(|&&d| d > 0.0).count();
         assert!((50 * 50..=52 * 52).contains(&inside), "{inside}");
@@ -165,7 +165,7 @@ mod tests {
         assert_eq!(depth[0], 0.0);
         // The same face from behind.
         let mut t = Target { depth: &mut depth, width: 64, height: 64, zero_to_one: true };
-        assert_eq!(draw(&mut t, &m, [8.0, 8.0, -14.0], &[0, 0, -1], &[0, 1], &[q]), 0);
+        assert_eq!(draw(&mut t, &m, [8.0, 8.0, -14.0], [([0, 0, -1], &[q][..])].into_iter()), 0);
     }
 
     /// A floor under the camera reaches behind it and must be cut, not dropped.
@@ -175,7 +175,7 @@ mod tests {
         let mut depth = vec![0.0; 64 * 64];
         let q = (1 << 12) | (15 << 15) | (15 << 19);
         let mut t = Target { depth: &mut depth, width: 64, height: 64, zero_to_one: true };
-        assert_eq!(draw(&mut t, &m, [8.0, 3.0, 8.0], &[0, 0, 0], &[0, 1], &[q]), 1);
+        assert_eq!(draw(&mut t, &m, [8.0, 3.0, 8.0], [([0, 0, 0], &[q][..])].into_iter()), 1);
         assert!(depth[5 * 64 + 32] > 0.0);
         assert!(depth[40 * 64 + 32] == 0.0);
     }

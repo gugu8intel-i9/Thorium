@@ -1,103 +1,123 @@
-//! Chunk visibility walk (same order and result as SectionGraph.walkJava).
-//!
-//! Node, 48 bytes: x, y, z (i32), alive (i32), visibility (u64, 6x6 face links), neighbour slots (6 x i32, -1 none).
-//! Scratch, 8 bytes per node: visited frame (i32), entry face (i8), travelled directions (u8).
+//! Finds the sections in view, near to far, by going from one to the next through the sides that can see each other.
 
 use crate::cull::box_in_planes;
+use crate::scene::place::View;
 
-#[inline]
-unsafe fn rd_i32(p: *const u8, off: usize) -> i32 {
-    (p.add(off) as *const i32).read_unaligned()
+pub const NO_NODE: i32 = -1;
+
+/// A section as this walk needs it; kept small, because a walk reads thousands.
+#[derive(Clone, Copy)]
+pub struct Node {
+    pub at: [i32; 3],
+    pub alive: bool,
+    /// A bit for each pair of sides that see each other: from * 6 + to.
+    pub visibility: u64,
+    /// The sections next to it, by side.
+    pub near: [i32; 6],
 }
 
-#[inline]
-unsafe fn rd_u64(p: *const u8, off: usize) -> u64 {
-    (p.add(off) as *const u64).read_unaligned()
+/// How the walk came to a section.
+#[derive(Clone, Copy, Default)]
+struct Mark {
+    walk: u32,
+    /// The side it came in by, or 6 for the first.
+    entry: u8,
+    /// A bit for each direction gone on the way.
+    gone: u8,
 }
 
-pub unsafe fn walk(
-    nodes: *const u8,
-    scratch: *mut u8,
-    used: i32,
-    planes_in: *const f32,
-    start: i32,
-    frame: i32,
-    cam_section: *const i32,
-    cam_pos: *const f64,
-    render_distance: i32,
-    cave_culling: bool,
-    out: *mut i32,
-    out_capacity: i32,
-) -> i32 {
-    if start < 0 || start >= used {
-        return 0;
+const FIRST: u8 = 6;
+
+#[derive(Default)]
+pub struct Walker {
+    marks: Vec<Mark>,
+    walk: u32,
+}
+
+/// What can be seen from where.
+pub struct Look<'a> {
+    pub view: &'a View,
+    pub planes: [[f32; 4]; 6],
+    pub cave_culling: bool,
+}
+
+impl Look<'_> {
+    /// Whether any of a section can be in the picture.
+    pub fn sees(&self, at: [i32; 3]) -> bool {
+        let min: [f32; 3] = std::array::from_fn(|i| ((at[i] * 16) as f64 - self.view.camera[i]) as f32);
+        self.view.in_reach(at) && box_in_planes(&self.planes, min, min.map(|v| v + 16.0))
     }
-    let mut planes = [[0.0f32; 4]; 6];
-    for p in 0..6 {
-        for c in 0..4 {
-            planes[p][c] = *planes_in.add(p * 4 + c);
+}
+
+impl Walker {
+    /// Puts the numbers of the sections in view into `out`.
+    pub fn walk(&mut self, nodes: &[Node], start: i32, look: &Look, out: &mut Vec<i32>) {
+        out.clear();
+        self.marks.resize(nodes.len(), Mark::default());
+        self.walk = self.walk.wrapping_add(1);
+        self.marks[start as usize] = Mark { walk: self.walk, entry: FIRST, gone: 0 };
+        out.push(start);
+        let mut head = 0;
+        while head < out.len() {
+            let slot = out[head] as usize;
+            head += 1;
+            let (node, mark) = (&nodes[slot], self.marks[slot]);
+            for (side, &next) in node.near.iter().enumerate() {
+                if next == NO_NODE || self.marks[next as usize].walk == self.walk {
+                    continue;
+                }
+                // Never back the way it came, and only through sides that can see each other.
+                let back = mark.gone & 1 << (side ^ 1) != 0;
+                let open = mark.entry == FIRST || node.visibility >> (mark.entry as usize * 6 + side) & 1 != 0;
+                if back || (look.cave_culling && !open) || !look.sees(nodes[next as usize].at) {
+                    continue;
+                }
+                self.marks[next as usize] = Mark { walk: self.walk, entry: side as u8 ^ 1, gone: mark.gone | 1 << side };
+                out.push(next);
+            }
         }
     }
-    let cam_x = *cam_section;
-    let cam_z = *cam_section.add(2);
-    let (px, py, pz) = (*cam_pos, *cam_pos.add(1), *cam_pos.add(2));
-    let rd1 = (render_distance + 1) * (render_distance + 1);
+}
 
-    let visited = |slot: i32| -> *mut i32 { scratch.add(slot as usize * 8) as *mut i32 };
-    let entry = |slot: i32| -> *mut i8 { scratch.add(slot as usize * 8 + 4) as *mut i8 };
-    let travel = |slot: i32| -> *mut u8 { scratch.add(slot as usize * 8 + 5) };
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::built::ALL_VISIBLE;
+    use crate::scene::sections::Sections;
 
-    visited(start).write_unaligned(frame);
-    *travel(start) = 0;
-    *entry(start) = -1;
-    let mut count = 0i32;
-    *out = start;
-    count += 1;
-    let mut head = 0i32;
-    while head < count {
-        let slot = *out.add(head as usize);
-        head += 1;
-        let base = nodes.add(slot as usize * 48);
-        let vis = rd_u64(base, 16);
-        let dirs = *travel(slot);
-        let ent = *entry(slot) as i32;
-        for d in 0..6 {
-            let next = rd_i32(base, 24 + d * 4);
-            if next < 0 || next >= used || visited(next).read_unaligned() == frame {
-                continue;
-            }
-            let opposite = d ^ 1;
-            if dirs & (1 << opposite) != 0 {
-                continue;
-            }
-            if cave_culling && ent >= 0 && (vis >> (ent as usize * 6 + d)) & 1 == 0 {
-                continue;
-            }
-            let nb = nodes.add(next as usize * 48);
-            let (sx, sy, sz) = (rd_i32(nb, 0), rd_i32(nb, 4), rd_i32(nb, 8));
-            let dx = sx - cam_x;
-            let dz = sz - cam_z;
-            if dx * dx + dz * dz > rd1 {
-                continue;
-            }
-            let min = [
-                ((sx * 16) as f64 - px) as f32,
-                ((sy * 16) as f64 - py) as f32,
-                ((sz * 16) as f64 - pz) as f32,
-            ];
-            let max = [min[0] + 16.0, min[1] + 16.0, min[2] + 16.0];
-            if !box_in_planes(&planes, min, max) {
-                continue;
-            }
-            if count >= out_capacity {
-                return count;
-            }
-            visited(next).write_unaligned(frame);
-            *entry(next) = opposite as i8;
-            *travel(next) = dirs | (1 << d);
-            *out.add(count as usize) = next;
-            count += 1;
-        }
+    /// Planes that let everything through.
+    const OPEN: [[f32; 4]; 6] = [[0.0, 0.0, 0.0, 1.0]; 6];
+
+    fn walk(sections: &Sections, cave_culling: bool) -> Vec<i32> {
+        let view = View::new([8.0, 8.0, 8.0], 4);
+        let look = Look { view: &view, planes: OPEN, cave_culling };
+        let mut out = Vec::new();
+        Walker::default().walk(&sections.nodes, sections.find([0, 0, 0]).unwrap(), &look, &mut out);
+        out
     }
-    count
+
+    #[test]
+    fn goes_from_near_to_far() {
+        let mut s = Sections::default();
+        let slots = [2, 0, 1].map(|x| s.add([x, 0, 0]));
+        assert_eq!(walk(&s, true), [slots[1], slots[2], slots[0]]);
+    }
+
+    #[test]
+    fn stops_at_closed_sides_unless_told_not_to() {
+        let mut s = Sections::default();
+        let slots = [0, 1, 2].map(|x| s.add([x, 0, 0]));
+        s.nodes[slots[1] as usize].visibility = ALL_VISIBLE & !(1 << (4 * 6 + 5));
+        assert_eq!(walk(&s, true), slots[..2]);
+        assert_eq!(walk(&s, false), slots);
+    }
+
+    #[test]
+    fn stays_within_the_distance() {
+        let mut s = Sections::default();
+        for x in 0..9 {
+            s.add([x, 0, 0]);
+        }
+        assert_eq!(walk(&s, true).len(), 6);
+    }
 }

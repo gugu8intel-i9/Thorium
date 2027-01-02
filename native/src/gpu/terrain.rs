@@ -1,8 +1,9 @@
 //! Terrain draws. Tier B: quads pulled from buffer textures, one indirect multi-draw per segment.
 //! Tier C (macOS / OpenGL 3.3): plain vertex arrays, glMultiDrawElementsBaseVertex per segment.
-//! Tier A (GPU culling) isn't in this build; Java falls back to tier B.
 
 use super::gl::*;
+use super::kept::Target;
+use super::tiles::Atlas;
 use super::{ms_since, Gpu, SavedState};
 use crate::shaders;
 use std::collections::HashMap;
@@ -14,40 +15,63 @@ const FOG_BINDING: u32 = 10;
 const PROJECTION_BINDING: u32 = 11;
 const UNITS: usize = 6; // and one more when water has to stay out of boats
 
-// Indices into the ints block (TerrainPipeline.java).
-const I_TRANSLUCENT: usize = 0;
-const I_TIER: usize = 1;
-const I_COLOR: usize = 3;
-const I_DEPTH: usize = 4;
-const I_WIDTH: usize = 5;
-const I_HEIGHT: usize = 6;
-const I_FOG: usize = 7;
-const I_PROJECTION: usize = 10;
-const I_ATLAS: usize = 13;
-const I_ATLAS_W: usize = 14;
-const I_ATLAS_H: usize = 15;
-const I_LIGHTMAP: usize = 16;
-const I_MATERIALS: usize = 17;
-const I_FAST: usize = 18;
-const I_RGSS: usize = 19;
-const I_ANISOTROPY: usize = 20;
-const I_SAMPLE_MODE: usize = 21;
-const I_INDEX_BUFFER: usize = 23;
-const I_CAMERA_BLOCK: usize = 27;
-const I_TIME: usize = 30;
-const I_QUAD_TEX: usize = 31;
-const I_PAGE_TEX: usize = 36;
-const I_RANGE_START: usize = 41;
-const I_RANGE_COUNT: usize = 46;
-const I_SEGMENT_FIRST: usize = 51;
-const I_SEGMENT_COUNT: usize = 56;
-const I_ATTRIBUTES: usize = 63;
-const I_VERTEX_BUFFER: usize = 64;
-const I_PIECE_QUADS: usize = 69;
-const I_SKY: usize = 70;
-const I_WATER_MASK: usize = 71;
-const I_TILES: usize = 62;
-const I_TILE_SIZE: usize = 72;
+/// A stretch of one of Minecraft's own buffers.
+#[derive(Clone, Copy, Default)]
+pub struct Stretch {
+    pub buffer: u32,
+    pub from: isize,
+    pub bytes: isize,
+}
+
+/// How the textures are read.
+#[derive(Clone, Copy, Default)]
+pub struct Sampling {
+    /// 0 smooth filtering in the shader, 1 nearest texels with blended sizes, 2 the nearest size.
+    pub fast: i32,
+    pub smooth: bool,
+    pub anisotropy: i32,
+    pub simple_mip: bool,
+}
+
+/// Where one kind of face is, and which of it to draw.
+#[derive(Clone, Copy, Default)]
+pub struct KindDraws {
+    /// Plain vertices, or the textures with the faces and with whose the pages are.
+    pub buffers: [u32; 3],
+    /// First command and how many.
+    pub span: (i32, i32),
+    /// First segment and how many.
+    pub segments: (i32, i32),
+}
+
+/// Everything about one pass of the land, solid or see-through.
+#[derive(Default)]
+pub struct Pass {
+    pub translucent: bool,
+    /// Plain vertices for old cards.
+    pub plain: bool,
+    pub target: Target,
+    pub fog: Stretch,
+    pub projection: Stretch,
+    pub atlas: Atlas,
+    pub lightmap: u32,
+    pub materials: u32,
+    pub sampling: Sampling,
+    pub index_buffer: u32,
+    pub tiles: (u32, i32),
+    /// Hand the driver this many faces at a time, or 0 for all at once.
+    pub piece_quads: usize,
+    /// The sky the land fades into, or 0 for plain fog.
+    pub sky: u32,
+    /// The depths water must stay behind (inside boats), or 0 without any.
+    pub water_mask: u32,
+    pub view: [f32; 16],
+    pub camera_block: [i32; 3],
+    pub camera_fraction: [f32; 3],
+    pub time: i32,
+    pub fade_ms: f32,
+    pub kinds: [KindDraws; 5],
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Key {
@@ -80,7 +104,7 @@ pub struct Terrain {
     shared_indices: GLuint,
     commands: GLuint,
     command_bytes: isize,
-    /// For the atlas, by I_FAST, and the same again for the tiles, which repeat.
+    /// For the atlas, by Sampling::fast, and the same again for the tiles, which repeat.
     atlas_samplers: [GLuint; 6],
     sampler_lightmap: GLuint,
     anisotropy: i32,
@@ -270,37 +294,39 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
     g.terrain.as_ref()?.programs.get(&key)?.as_ref()
 }
 
-pub unsafe fn upload_commands(g: &mut Gpu, data: *const i32, ints: i32) {
+pub unsafe fn upload_commands(g: &mut Gpu, commands: &[i32]) {
     let t0 = Instant::now();
     let Some(t) = g.terrain.as_mut() else { return };
     let gl = &g.gl;
-    let bytes = ints as isize * 4;
+    let bytes = std::mem::size_of_val(commands) as isize;
     (gl.glBindBuffer)(COPY_WRITE_BUFFER, t.commands);
     if bytes > t.command_bytes {
         t.command_bytes = (bytes * 3 / 2).max(1 << 16);
         (gl.glBufferData)(COPY_WRITE_BUFFER, t.command_bytes, std::ptr::null(), STREAM_DRAW);
     }
     if bytes > 0 {
-        (gl.glBufferSubData)(COPY_WRITE_BUFFER, 0, bytes, data as *const c_void);
+        (gl.glBufferSubData)(COPY_WRITE_BUFFER, 0, bytes, commands.as_ptr() as *const c_void);
     }
     (gl.glBindBuffer)(COPY_WRITE_BUFFER, 0);
     g.timings[1] += ms_since(t0);
 }
 
 /// Draws one pass (opaque kinds 0-3, or translucent kind 4). Returns 0, or -1 with the error set.
-pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, command_ints: i32, segments: &[i32]) -> i32 {
+pub unsafe fn render(g: &mut Gpu, p: &Pass, commands: &[i32], segments: &[i32]) -> i32 {
+    let command_ints = commands.len() as i32;
+    let commands = commands.as_ptr();
     let t0 = Instant::now();
     if g.terrain.is_none() {
         g.error = "terrain not created".into();
         return -1;
     }
-    let translucent = p[I_TRANSLUCENT] != 0;
-    let tier_c = p[I_TIER] == 2 || p[I_ATTRIBUTES] != 0;
+    let translucent = p.translucent;
+    let tier_c = p.plain;
     if !tier_c && !g.has_indirect {
         g.error = "indirect draws unavailable".into();
         return -1;
     }
-    let fast = p[I_FAST] != 0;
+    let fast = p.sampling.fast != 0;
     let kinds: &[usize] = if translucent { &[4] } else { &[0, 1, 2, 3] };
 
     // Build any programs this pass needs before touching state.
@@ -318,7 +344,7 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
                 (false, true) => 0,
                 (false, false) => 1,
             };
-            (kind, Key { stage, cutout, two_sided: tier_c && kind == 4, fast, sample_lod: p[I_SAMPLE_MODE] == 1, sky_fog: p[I_SKY] > 0, water_mask: kind == 4 && p[I_WATER_MASK] > 0, rgss: !fast && p[I_RGSS] != 0 })
+            (kind, Key { stage, cutout, two_sided: tier_c && kind == 4, fast, sample_lod: p.sampling.simple_mip, sky_fog: p.sky > 0, water_mask: kind == 4 && p.water_mask > 0, rgss: !fast && p.sampling.smooth })
         })
         .collect();
     for &(_, k) in &keys {
@@ -327,14 +353,14 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         }
     }
 
-    let units = UNITS + (p[I_WATER_MASK] > 0) as usize;
+    let units = UNITS + (p.water_mask > 0) as usize;
     let saved = SavedState::save(g, units, !tier_c);
     let gl = &g.gl;
     let t = g.terrain.as_mut().unwrap();
 
     // Target: Minecraft's colour and depth textures. When the framebuffer Minecraft has bound already holds them,
     // draw into it: switching framebuffers makes some drivers finish or split their queued work.
-    let (color, depth) = (p[I_COLOR] as u32, p[I_DEPTH] as u32);
+    let (color, depth) = (p.target.color, p.target.depth);
     let current = saved.draw_fbo() as u32;
     let mut reuse = false;
     if current != 0 && current != t.fbo {
@@ -354,7 +380,7 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         t.fbo_color = color;
         t.fbo_depth = depth;
     }
-    (gl.glViewport)(0, 0, p[I_WIDTH], p[I_HEIGHT]);
+    (gl.glViewport)(0, 0, p.target.width, p.target.height);
     (gl.glEnable)(DEPTH_TEST);
     (gl.glDepthFunc)(GEQUAL); // Minecraft draws with reversed depth
     (gl.glDepthMask)(1);
@@ -367,18 +393,17 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
     } else {
         (gl.glDisable)(BLEND);
     }
-    (gl.glBindBufferRange)(UNIFORM_BUFFER, FOG_BINDING, p[I_FOG] as u32, p[I_FOG + 1] as isize, p[I_FOG + 2] as isize);
+    (gl.glBindBufferRange)(UNIFORM_BUFFER, FOG_BINDING, p.fog.buffer, p.fog.from, p.fog.bytes);
     (gl.glBindBufferRange)(
         UNIFORM_BUFFER,
         PROJECTION_BINDING,
-        p[I_PROJECTION] as u32,
-        p[I_PROJECTION + 1] as isize,
-        p[I_PROJECTION + 2] as isize,
+        p.projection.buffer,
+        p.projection.from,
+        p.projection.bytes,
     );
 
-    let anisotropy = p[I_ANISOTROPY].max(1);
-    // I_FAST: 0 smooth filtering in the shader, 1 hardware nearest texels with blended mip levels, 2 nearest mip level.
-    let filter = p[I_FAST].clamp(0, 2) as usize;
+    let anisotropy = p.sampling.anisotropy.max(1);
+    let filter = p.sampling.fast.clamp(0, 2) as usize;
     if anisotropy != t.anisotropy {
         for s in t.atlas_samplers {
             (gl.glSamplerParameterf)(s, TEXTURE_MAX_ANISOTROPY, anisotropy as f32);
@@ -386,25 +411,25 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         t.anisotropy = anisotropy;
     }
     (gl.glActiveTexture)(TEXTURE0);
-    (gl.glBindTexture)(TEXTURE_2D, p[I_ATLAS] as u32);
+    (gl.glBindTexture)(TEXTURE_2D, p.atlas.texture);
     let atlas_samplers = [t.atlas_samplers[filter], t.atlas_samplers[filter + 3]];
-    (gl.glBindTexture)(TEXTURE_2D_ARRAY, p[I_TILES] as u32);
+    (gl.glBindTexture)(TEXTURE_2D_ARRAY, p.tiles.0);
     (gl.glActiveTexture)(TEXTURE0 + 1);
-    (gl.glBindTexture)(TEXTURE_2D, p[I_LIGHTMAP] as u32);
+    (gl.glBindTexture)(TEXTURE_2D, p.lightmap);
     (gl.glBindSampler)(1, t.sampler_lightmap);
     for u in 2..UNITS as u32 {
         (gl.glBindSampler)(u, 0);
     }
     (gl.glActiveTexture)(TEXTURE0 + 4);
-    (gl.glBindTexture)(TEXTURE_BUFFER, p[I_MATERIALS] as u32);
-    if p[I_SKY] > 0 {
+    (gl.glBindTexture)(TEXTURE_BUFFER, p.materials);
+    if p.sky > 0 {
         (gl.glActiveTexture)(TEXTURE0 + 5);
-        (gl.glBindTexture)(TEXTURE_2D, p[I_SKY] as u32);
+        (gl.glBindTexture)(TEXTURE_2D, p.sky);
         (gl.glBindSampler)(5, t.sampler_lightmap); // no mip levels: keeps the texture complete for texelFetch
     }
-    if p[I_WATER_MASK] > 0 {
+    if p.water_mask > 0 {
         (gl.glActiveTexture)(TEXTURE0 + 6);
-        (gl.glBindTexture)(TEXTURE_2D, p[I_WATER_MASK] as u32);
+        (gl.glBindTexture)(TEXTURE_2D, p.water_mask);
         (gl.glBindSampler)(6, t.sampler_lightmap);
     }
 
@@ -418,15 +443,14 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
     let mut draw_ms = 0.0;
 
     for &(kind, key) in &keys {
-        let start = p[I_RANGE_START + kind];
-        let count = p[I_RANGE_COUNT + kind];
+        let draws = &p.kinds[kind];
+        let (start, count) = draws.span;
         if count <= 0 {
             continue;
         }
         // Command ranges for this kind: its segments, or the whole range when it has none.
         let mut ranges: Vec<(i32, i32)> = Vec::new();
-        let first_seg = p[I_SEGMENT_FIRST + kind];
-        let seg_count = if kind < 4 { p[I_SEGMENT_COUNT + kind] } else { 0 };
+        let (first_seg, seg_count) = draws.segments;
         if seg_count > 0 {
             let mut from = start;
             for s in 0..seg_count {
@@ -446,17 +470,17 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
 
         let prog = t_program(&g.terrain, key);
         (gl.glUseProgram)(prog.id);
-        (gl.glUniformMatrix4fv)(prog.view, 1, 0, f.as_ptr());
-        (gl.glUniform3i)(prog.cam_block, p[I_CAMERA_BLOCK], p[I_CAMERA_BLOCK + 1], p[I_CAMERA_BLOCK + 2]);
-        (gl.glUniform3f)(prog.cam_frac, f[16], f[17], f[18]);
-        (gl.glUniform1i)(prog.time, p[I_TIME]);
-        (gl.glUniform1f)(prog.fade, f[19]);
-        (gl.glUniform2f)(prog.atlas_size, p[I_ATLAS_W] as f32, p[I_ATLAS_H] as f32);
-        (gl.glUniform2f)(prog.pixel_size, 1.0 / p[I_ATLAS_W] as f32, 1.0 / p[I_ATLAS_H] as f32);
-        (gl.glUniform1f)(prog.tile_size, p[I_TILE_SIZE] as f32);
+        (gl.glUniformMatrix4fv)(prog.view, 1, 0, p.view.as_ptr());
+        (gl.glUniform3i)(prog.cam_block, p.camera_block[0], p.camera_block[1], p.camera_block[2]);
+        (gl.glUniform3f)(prog.cam_frac, p.camera_fraction[0], p.camera_fraction[1], p.camera_fraction[2]);
+        (gl.glUniform1i)(prog.time, p.time);
+        (gl.glUniform1f)(prog.fade, p.fade_ms);
+        (gl.glUniform2f)(prog.atlas_size, p.atlas.width as f32, p.atlas.height as f32);
+        (gl.glUniform2f)(prog.pixel_size, 1.0 / p.atlas.width as f32, 1.0 / p.atlas.height as f32);
+        (gl.glUniform1f)(prog.tile_size, p.tiles.1 as f32);
 
         (gl.glBindSampler)(0, atlas_samplers[(kind <= 1) as usize]);
-        let elements = if kind == 4 { p[I_INDEX_BUFFER] as u32 } else { g.terrain.as_ref().unwrap().shared_indices };
+        let elements = if kind == 4 { p.index_buffer } else { g.terrain.as_ref().unwrap().shared_indices };
         (gl.glBindBuffer)(ELEMENT_ARRAY_BUFFER, elements);
         if tier_c {
             if kind == 4 {
@@ -464,7 +488,7 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
             } else {
                 (gl.glEnable)(CULL_FACE);
             }
-            let vbo = p[I_VERTEX_BUFFER + kind] as u32;
+            let vbo = draws.buffers[0];
             if vbo == 0 {
                 continue;
             }
@@ -481,9 +505,9 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         } else {
             (gl.glEnable)(CULL_FACE);
             (gl.glActiveTexture)(TEXTURE0 + 2);
-            (gl.glBindTexture)(TEXTURE_BUFFER, p[I_QUAD_TEX + kind] as u32);
+            (gl.glBindTexture)(TEXTURE_BUFFER, draws.buffers[1]);
             (gl.glActiveTexture)(TEXTURE0 + 3);
-            (gl.glBindTexture)(TEXTURE_BUFFER, p[I_PAGE_TEX + kind] as u32);
+            (gl.glBindTexture)(TEXTURE_BUFFER, draws.buffers[2]);
         }
 
         let td = Instant::now();
@@ -518,7 +542,7 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
                 }
                 // Pieces, each handed to the driver at once: a renderer that works on the processor can draw one
                 // piece while this thread prepares the next (one big draw keeps it idle until the end).
-                let piece = if t.flush_quads > 0 { t.flush_quads } else { p[I_PIECE_QUADS].max(0) as usize } * 6;
+                let piece = if t.flush_quads > 0 { t.flush_quads } else { p.piece_quads } * 6;
                 if piece > 0 {
                     let mut at = 0usize;
                     while at < n {

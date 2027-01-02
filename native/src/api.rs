@@ -1,0 +1,334 @@
+//! The C functions for the land. All but those of the builders are called by Minecraft's render thread only.
+
+use crate::gpu::kept::{Moment, Target};
+use crate::gpu::terrain::{Pass, Sampling, Stretch};
+use crate::gpu::tiles::{Atlas, NO_TILE};
+use crate::gpu::{self, Gpu};
+use crate::mesh::Inputs;
+use crate::scene::land::{Frame, Land, Opening, STATS};
+use crate::scene::occlusion::{Eye, Occlusion, Wishes};
+use crate::scene::place::View;
+use crate::scene::plan::Style;
+use crate::scene::workshop;
+use crate::{copy_str, guard, sl, sl_mut};
+use std::cell::UnsafeCell;
+use std::time::Duration;
+
+/// What only the render thread touches.
+struct Own<T>(UnsafeCell<Option<T>>);
+
+unsafe impl<T> Sync for Own<T> {}
+
+static LAND: Own<Land> = Own(UnsafeCell::new(None));
+static OCCLUSION: Own<Occlusion> = Own(UnsafeCell::new(None));
+
+unsafe fn land() -> Option<(&'static mut Gpu, &'static mut Land)> {
+    gpu::get().zip((*LAND.0.get()).as_mut())
+}
+
+unsafe fn occlusion() -> &'static mut Occlusion {
+    (*OCCLUSION.0.get()).get_or_insert_with(Occlusion::default)
+}
+
+/// As many of these as fit, one after the other; returns how many.
+unsafe fn hand_over<const N: usize>(rows: &[[i32; N]], out: *mut i32, most: i32) -> i32 {
+    let n = rows.len().min(most.max(0) as usize);
+    sl_mut(out, n * N).copy_from_slice(rows[..n].as_flattened());
+    n as i32
+}
+
+// ------------------------------------------------------------------ what hides what
+
+/// A new frame, seen like this.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_occlusion_begin(matrix: *const f32, camera: *const f64, wishes: i32) {
+    guard((), || {
+        let wish = |bit: i32| wishes >> bit & 1 != 0;
+        let (m, c) = (sl(matrix, 16), sl(camera, 3));
+        let eye = Eye { matrix: std::array::from_fn(|i| m[i]), camera: [c[0], c[1], c[2]], zero_to_one: wish(3) };
+        occlusion().begin(gpu::get(), eye, Wishes { enabled: wish(0), raster: wish(1), comparing: wish(2) });
+    })
+}
+
+/// Whether the land hides the box from (x, y, z) to (x, y, z).
+#[no_mangle]
+pub unsafe extern "C" fn thorium_occlusion_hides(corners: *const f64) -> i32 {
+    guard(0, || {
+        let c = sl(corners, 6);
+        occlusion().window().is_some_and(|w| w.hides(std::array::from_fn(|i| c[i]))) as i32
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_occlusion_capture(depth: i32, width: i32, height: i32) -> i32 {
+    guard(-1, || gpu::get().map_or(0, |g| if occlusion().capture(g, depth as u32, width, height) { 0 } else { -1 }))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_occlusion_reset() {
+    guard((), || occlusion().reset(gpu::get()))
+}
+
+// ------------------------------------------------------------------ the land
+
+/// Called once. `plain` is for old cards; `budget` is how much of the card's memory to use. Returns below 0 if the card
+/// refused.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_create(plain: i32, budget: i64, distance: i32) -> i32 {
+    guard(-1, || {
+        let Some(g) = gpu::get() else { return -1 };
+        if gpu::terrain::create(g) < 0 {
+            return -1;
+        }
+        let nothing = Opening { heights: (0, -1), builders: 1, cache_bytes: 0, tile_size: 1 };
+        *LAND.0.get() = Some(Land::new(g, plain != 0, budget, distance, &nothing));
+        0
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_open(lowest: i32, highest: i32, builders: i32, cache_bytes: i64, tile_size: i32) {
+    guard((), || {
+        if let Some((g, land)) = land() {
+            land.open(g, &Opening { heights: (lowest, highest), builders, cache_bytes: cache_bytes.max(0) as usize, tile_size });
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_close() {
+    guard((), || {
+        if let Some((g, land)) = land() {
+            land.close(g);
+        }
+    })
+}
+
+/// What happened to a chunk: 0 it came without its light, 1 it came with it, 2 its light came, 3 it is gone.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_chunk(x: i32, z: i32, what: i32, now: i64) {
+    guard((), || {
+        if let Some((g, land)) = land() {
+            match what {
+                0 | 1 => land.chunk_loaded(x, z, what == 1, now),
+                2 => land.chunk_lit(x, z),
+                _ => land.chunk_gone(g, x, z),
+            }
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_changed(x: i32, y: i32, z: i32, edited: i32) {
+    guard((), || {
+        if let Some((_, land)) = land() {
+            land.changed([x, y, z], edited != 0);
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_is_built(x: i32, y: i32, z: i32) -> i32 {
+    guard(0, || land().is_some_and(|(_, land)| land.is_built([x, y, z])) as i32)
+}
+
+/// The numbers come as: camera (3), view distance in chunks, Minecraft's clock, cave culling, distance of the simpler
+/// mesh, occlusion, milliseconds for chunk work, gap, regions, face culling, plant distance, ends of the fog (2).
+unsafe fn frame(numbers: *const f64, matrix: *const f32, plain: bool) -> Frame {
+    let (n, m) = (sl(numbers, 15), sl(matrix, 16));
+    let style = Style {
+        gap: n[9] as i64,
+        exact: plain,
+        regions: n[10] != 0.0,
+        face_culling: n[11] != 0.0,
+        detail: n[12] as i32,
+        fog_edge: n[13] as f32,
+        fog_around: n[14] as f32,
+    };
+    Frame {
+        view: View::new([n[0], n[1], n[2]], n[3] as i32),
+        now: n[4] as i64,
+        matrix: std::array::from_fn(|i| m[i]),
+        cave_culling: n[5] != 0.0,
+        far: n[6] as i32,
+        occlusion: n[7] != 0.0,
+        budget: Duration::from_secs_f64((n[8] / 1000.0).clamp(0.0, 1.0)),
+        style,
+    }
+}
+
+/// Takes in what changed and was built. `taken` gets (job, section, whether it is drawn) of every job that came back,
+/// `found` (section, x, y, z, edited) of what to build next, both at most `most` times. `counts` gets how many of each,
+/// and how many builders may be sent.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_update(
+    numbers: *const f64,
+    matrix: *const f32,
+    taken: *mut i32,
+    found: *mut i32,
+    most: i32,
+    counts: *mut i32,
+) {
+    guard((), || {
+        let Some((g, land)) = land() else { return };
+        let frame = frame(numbers, matrix, land.is_plain());
+        let mut back = Vec::new();
+        let batch = land.update(g, frame, (&mut back, most.max(0) as usize));
+        let rows: Vec<[i32; 5]> = batch.slots.iter().take(most.max(0) as usize).map(|&slot| land.candidate(slot)).collect();
+        let n = [hand_over(&back, taken, most), hand_over(&rows, found, most), batch.limit];
+        sl_mut(counts, 3).copy_from_slice(&n);
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_is_air(section: i32) {
+    guard((), || {
+        if let Some((g, land)) = land() {
+            land.is_air(g, section);
+        }
+    })
+}
+
+/// Returns the number of the job.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_send_builder(section: i32, entities: i32) -> i32 {
+    guard(0, || land().map_or(0, |(_, land)| land.send_builder(section, entities != 0)))
+}
+
+/// Finds out what shows. `sprites` gets the animated textures in view, `entities` the sections in view with chests and
+/// the like, both at most `most`; `counts` how many of each.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_look(sprites: *mut i32, entities: *mut i32, most: i32, counts: *mut i32) {
+    guard((), || {
+        let Some((g, land)) = land() else { return };
+        land.look(g, occlusion());
+        let seen: Vec<[i32; 1]> = land.sprites_in_view().into_iter().map(|s| [s]).collect();
+        let with: Vec<[i32; 1]> = land.with_entities().map(|s| [s]).collect();
+        sl_mut(counts, 2).copy_from_slice(&[hand_over(&seen, sprites, most), hand_over(&with, entities, most)]);
+    })
+}
+
+const DRAW_INTS: usize = 27;
+
+/// Draws one pass. The order of the numbers is FrameBlock.java's.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_draw(ints: *const i32, floats: *const f32) -> i32 {
+    guard(-1, || {
+        let Some((g, land)) = land() else { return 0 };
+        let (p, f) = (sl(ints, DRAW_INTS), sl(floats, 17));
+        let stretch = |at: usize| Stretch { buffer: p[at] as u32, from: p[at + 1] as isize, bytes: p[at + 2] as isize };
+        let target = Target { color: p[1] as u32, depth: p[2] as u32, width: p[3], height: p[4] };
+        let pass = Pass {
+            translucent: p[0] != 0,
+            target,
+            sky: p[5].max(0) as u32,
+            fog: stretch(6),
+            projection: stretch(9),
+            lightmap: p[16] as u32,
+            sampling: Sampling { fast: p[17], smooth: p[18] != 0, anisotropy: p[19], simple_mip: p[20] != 0 },
+            water_mask: p[21].max(0) as u32,
+            piece_quads: p[22].max(0) as usize,
+            time: p[23],
+            view: std::array::from_fn(|i| f[i]),
+            fade_ms: f[16],
+            ..Pass::default()
+        };
+        let atlas = Atlas { texture: p[12] as u32, width: p[13], height: p[14], levels: p[15] };
+        let moment = Moment { target, sky: pass.sky, view: pass.view, tick: p[25], variant: p[26], ..Moment::default() };
+        land.draw(g, pass, atlas, (p[24] != 0).then_some(moment))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_stats(out: *mut i64) {
+    guard((), || {
+        if let Some((_, land)) = land() {
+            sl_mut(out, STATS).copy_from_slice(&land.stats());
+        }
+    })
+}
+
+/// What the log should say, a line each.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_land_notes(out: *mut u8, cap: i32) -> i32 {
+    guard(0, || gpu::get().map_or(0, |g| copy_str(&g.take_notes(), out, cap)))
+}
+
+// ------------------------------------------------------------------ the builders, on any thread
+
+/// A texture got a number. Those that stand still and have the usual size also get a tile, which comes from this place in
+/// the atlas.
+#[no_mangle]
+pub extern "C" fn thorium_land_texture(number: i32, repeats: i32, u: f32, v: f32) {
+    guard((), || {
+        if let Some(shop) = workshop::lock().as_mut() {
+            let tile = if repeats != 0 { shop.tiles.add([u, v]) } else { NO_TILE };
+            shop.materials.set_tile(number.max(0) as usize, tile);
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn thorium_build_begin() {
+    guard((), workshop::begin)
+}
+
+/// Whether the job is done already, with a mesh made before from the same blocks.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_build_reuse(job: i32, ids: *const i32, light: *const u8) -> i32 {
+    guard(0, || workshop::reuse(job, sl(ids, 5832), sl(light, 5832)) as i32)
+}
+
+/// A section whose building goes wrong shows nothing.
+fn or_fail(job: i32, work: impl FnOnce()) {
+    let fine = guard(false, || {
+        work();
+        true
+    });
+    if !fine {
+        thorium_build_fail(job);
+    }
+}
+
+/// Nothing to draw, but the section still has to say which of its sides see each other.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_build_empty(job: i32, free: *const i32) {
+    or_fail(job, || workshop::build(job, sl(free, 256), &[], None))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_build_run(
+    job: i32,
+    free: *const i32,
+    animated: *const i32,
+    counts: *const i32,
+    cells: *const i32,
+    quads: *const i32,
+    fluids: *const i32,
+    flags: *const i32,
+    light: *const u8,
+    shade: *const f32,
+    fluid_group: *const i32,
+    fluid_height: *const f32,
+) {
+    or_fail(job, || {
+        let n = sl(counts, 4);
+        let inputs = Inputs {
+            cells: sl(cells, n[1].max(0) as usize * 16),
+            quads: sl(quads, n[2].max(0) as usize * 32),
+            fluids: sl(fluids, n[3].max(0) as usize * 24),
+            flags: sl(flags, 5832),
+            light: sl(light, 5832),
+            shade: sl(shade, 6),
+            group: sl(fluid_group, 5832),
+            height: sl(fluid_height, 5832),
+        };
+        workshop::build(job, sl(free, 256), sl(animated, n[0].max(0) as usize), Some(&inputs));
+    })
+}
+
+/// The section's blocks could not be read.
+#[no_mangle]
+pub extern "C" fn thorium_build_fail(job: i32) {
+    guard((), || workshop::fail(job))
+}

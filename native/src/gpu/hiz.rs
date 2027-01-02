@@ -10,7 +10,7 @@ use super::{ms_since, Gpu, SavedState};
 use crate::shaders;
 use std::time::Instant;
 
-const SLOTS: usize = 3;
+pub const SLOTS: usize = 3;
 const TARGET_WIDTH: i32 = 480;
 
 #[derive(Default, Clone, Copy, PartialEq)]

@@ -5,9 +5,11 @@
 
 pub mod gl;
 pub mod hiz;
+pub mod kept;
 pub mod mirror;
 pub mod profiler;
 pub mod terrain;
+pub mod tiles;
 
 use gl::*;
 use std::cell::UnsafeCell;
@@ -33,9 +35,9 @@ pub struct Gpu {
     pub gl: Gl,
     pub has_indirect: bool,
     pub error: String,
+    /// What the log should say; Java fetches it.
+    notes: Vec<String>,
     pub arenas: Vec<Option<Arena>>,
-    /// Reused between vertex uploads.
-    pub vertex_scratch: Vec<u32>,
     /// CPU ms inside our calls since the last read: state, chunk list, draws, uploads, depth copy.
     pub timings: [f64; 5],
     pub profiler: profiler::Profiler,
@@ -71,8 +73,8 @@ pub unsafe fn init(addresses: &[usize]) -> i32 {
                 gl,
                 has_indirect,
                 error: String::new(),
+                notes: Vec::new(),
                 arenas: Vec::new(),
-                vertex_scratch: Vec::new(),
                 timings: [0.0; 5],
                 profiler: profiler::Profiler::default(),
                 hiz: hiz::Hiz::default(),
@@ -88,6 +90,15 @@ pub fn ms_since(t: Instant) -> f64 {
 }
 
 impl Gpu {
+    pub fn note(&mut self, text: String) {
+        self.notes.push(text);
+    }
+
+    /// The notes so far, a line each.
+    pub fn take_notes(&mut self) -> String {
+        std::mem::take(&mut self.notes).join("\n")
+    }
+
     pub unsafe fn get_int(&self, pname: GLenum) -> GLint {
         let mut v = [0i32; 4];
         (self.gl.glGetIntegerv)(pname, v.as_mut_ptr());

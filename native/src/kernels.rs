@@ -1,6 +1,6 @@
-//! Small CPU routines. Each one gives exactly the same result as its Java twin (checked at load time).
+//! Small CPU routines.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 
 pub static MERGE_FACES: AtomicBool = AtomicBool::new(true);
 
@@ -127,10 +127,6 @@ pub fn visgraph(free_in: &[i32]) -> u64 {
 // ---------------------------------------------------------------- greedy face merging
 
 /// Merges one 16x16 slice. Calls `sink(u, v, w, h, cell)` per rectangle, `cell` = u + v * 16 of its first cell.
-pub fn greedy_merge(keys: &[i64], sink: impl FnMut(i32, i32, i32, i32, usize)) {
-    greedy_merge_with(keys, MERGE_FACES.load(Ordering::Relaxed), sink)
-}
-
 pub fn greedy_merge_with(keys: &[i64], merge: bool, mut sink: impl FnMut(i32, i32, i32, i32, usize)) {
     if !merge {
         for cell in 0..256 {
@@ -261,23 +257,6 @@ pub fn jmin(a: f32, b: f32) -> f32 {
     }
 }
 
-pub fn jmax(a: f32, b: f32) -> f32 {
-    if a.is_nan() {
-        return a;
-    }
-    if b.is_nan() {
-        return b;
-    }
-    if a == 0.0 && b == 0.0 {
-        return if a.is_sign_negative() { b } else { a };
-    }
-    if a >= b {
-        a
-    } else {
-        b
-    }
-}
-
 /// Java's Math.round(float).
 pub fn jround(x: f32) -> i32 {
     if x.is_nan() {
@@ -286,4 +265,62 @@ pub fn jround(x: f32) -> i32 {
     let f = x.floor();
     let r = if x - f >= 0.5 { f + 1.0 } else { f };
     r as i32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn merged(keys: &[i64; 256], merge: bool) -> Vec<(i32, i32, i32, i32)> {
+        let mut out = Vec::new();
+        greedy_merge_with(keys, merge, |u, v, w, h, _| out.push((u, v, w, h)));
+        out
+    }
+
+    #[test]
+    fn a_whole_slice_becomes_one_face() {
+        assert_eq!(merged(&[7; 256], true), [(0, 0, 16, 16)]);
+        assert_eq!(merged(&[7; 256], false).len(), 256);
+    }
+
+    #[test]
+    fn joins_only_equal_faces_and_covers_each_once() {
+        let keys: [i64; 256] = std::array::from_fn(|i| (i as i64 * 31 / 7) % 3);
+        let mut covered = [0; 256];
+        for (u, v, w, h) in merged(&keys, true) {
+            for cell in (v..v + h).flat_map(|y| (u..u + w).map(move |x| (x + y * 16) as usize)) {
+                covered[cell] += 1;
+                assert_eq!(keys[cell], keys[(u + v * 16) as usize]);
+            }
+        }
+        assert!((0..256).all(|i| covered[i] == (keys[i] != 0) as i32));
+    }
+
+    #[test]
+    fn open_space_connects_every_side_and_stone_none() {
+        assert_eq!(visgraph(&[0xFFFF; 256]), (1 << 36) - 1);
+        assert_eq!(visgraph(&[0; 256]), 0);
+    }
+
+    #[test]
+    fn a_tunnel_connects_its_two_ends() {
+        let mut rows = [0; 256];
+        rows[8 * 16 + 8] = 0xFFFF;
+        let between = |a: u32, b: u32| 1u64 << (a * 6 + b);
+        assert_eq!(visgraph(&rows), between(4, 4) | between(4, 5) | between(5, 4) | between(5, 5));
+    }
+
+    #[test]
+    fn sorts_the_largest_first_and_keeps_ties_in_order() {
+        let mut order = [0; 5];
+        radix_sort_desc(&[1.0, 5.5, 0.0, 5.5, 300.0], &mut order);
+        assert_eq!(order, [4, 1, 3, 0, 2]);
+    }
+
+    #[test]
+    fn smaller_depth_pictures_keep_the_farthest() {
+        let mut data = [0.9, 0.4, 0.8, 0.7, 0.0];
+        pyramid_build(&mut data, &[2, 1], &[2, 1], &[0, 4]);
+        assert_eq!(data[4], 0.4);
+    }
 }

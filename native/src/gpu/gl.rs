@@ -102,6 +102,17 @@ pub const CONDITION_SATISFIED: GLenum = 0x911C;
 pub const COLOR_BUFFER_BIT: u32 = 0x4000;
 pub const FRAMEBUFFER_COMPLETE: GLenum = 0x8CD5;
 
+pub const DEPTH_BUFFER_BIT: u32 = 0x100;
+pub const MAX_TEXTURE_BUFFER_SIZE: GLenum = 0x8C2B;
+pub const MAX_ARRAY_TEXTURE_LAYERS: GLenum = 0x88FF;
+pub const TEXTURE_MAX_LEVEL: GLenum = 0x813D;
+pub const TEXTURE_INTERNAL_FORMAT: GLenum = 0x1003;
+pub const FLOAT: GLenum = 0x1406;
+pub const DEPTH_COMPONENT: GLenum = 0x1902;
+pub const RGBA32F: GLenum = 0x8814;
+pub const RGBA32UI: GLenum = 0x8D70;
+pub const RGBA32I: GLenum = 0x8D82;
+
 macro_rules! gl_table {
     ($( $req:literal $name:ident : fn($($arg:ty),*) $(-> $ret:ty)? ; )*) => {
         pub struct Gl { $( pub $name: unsafe extern "system" fn($($arg),*) $(-> $ret)?, )* }
@@ -195,6 +206,10 @@ gl_table! {
     true glFramebufferTexture2D: fn(GLenum, GLenum, GLenum, GLuint, GLint);
     true glCheckFramebufferStatus: fn(GLenum) -> GLenum;
     true glGetFramebufferAttachmentParameteriv: fn(GLenum, GLenum, GLenum, *mut GLint);
+    true glBlitFramebuffer: fn(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, u32, GLenum);
+    true glGetTexLevelParameteriv: fn(GLenum, GLint, GLenum, *mut GLint);
+    true glTexImage3D: fn(GLenum, GLint, GLint, GLsizei, GLsizei, GLsizei, GLint, GLenum, GLenum, *const c_void);
+    true glCopyTexSubImage3D: fn(GLenum, GLint, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei);
     true glDrawArrays: fn(GLenum, GLint, GLsizei);
     true glFlush: fn();
     true glFinish: fn();
