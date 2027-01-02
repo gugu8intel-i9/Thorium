@@ -60,10 +60,8 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
         toggle("terrainRenderer", c.terrainRenderer, v -> c.terrainRenderer = v),
         toggle("faceCulling", c.faceCulling, v -> c.faceCulling = v),
         toggle("smartLeaves", c.smartLeaves, v -> c.smartLeaves = v),
-        toggle("gpuCulling", c.gpuCulling, v -> c.gpuCulling = v),
         toggle("fastTextureFiltering", c.fastTextureFiltering, v -> c.fastTextureFiltering = v),
         toggle("latencyControl", c.latencyControl, v -> c.latencyControl = v),
-        toggle("nativeCore", c.nativeCore, v -> c.nativeCore = v),
         toggle("fastRedstone", c.fastRedstone, v -> c.fastRedstone = v),
         toggle("soundOptimiser", c.soundOptimiser, v -> c.soundOptimiser = v),
         toggle("autoTune", c.autoTune, v -> c.autoTune = v));

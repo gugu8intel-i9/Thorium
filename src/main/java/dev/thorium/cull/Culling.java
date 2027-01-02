@@ -85,9 +85,7 @@ public final class Culling {
   }
 
   private static boolean isHidden(AABB box) {
-    return ThoriumConfig.get().entityOcclusion
-        && HiZ.INSTANCE.hasData()
-        && HiZ.INSTANCE.isOccluded(box);
+    return ThoriumConfig.get().entityOcclusion && HiZ.INSTANCE.isOccluded(box);
   }
 
   /** Whether a creature or thing can be left out of the picture. */

@@ -1,70 +1,52 @@
 package dev.thorium.render;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import dev.thorium.config.ThoriumConfig;
 import dev.thorium.gpu.GlIds;
-import dev.thorium.gpu.TerrainDrawing;
 import dev.thorium.misc.PartCosts;
+import dev.thorium.nativebridge.Land;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.TextureFilteringMethod;
-import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /** The numbers the Rust core needs to draw terrain, at the places it looks for them. */
 final class FrameBlock {
   private static final int TRANSLUCENT = 0;
-  private static final int TIER = 1;
-  private static final int GPU_LISTED = 2;
-  private static final int COLOR = 3;
-  private static final int DEPTH = 4;
-  private static final int WIDTH = 5;
-  private static final int HEIGHT = 6;
-  private static final int FOG = 7;
-  private static final int PROJECTION = 10;
-  private static final int ATLAS = 13;
-  private static final int ATLAS_WIDTH = 14;
-  private static final int ATLAS_HEIGHT = 15;
+  private static final int COLOR = 1;
+  private static final int DEPTH = 2;
+  private static final int WIDTH = 3;
+  private static final int HEIGHT = 4;
+  private static final int SKY = 5;
+  private static final int FOG = 6;
+  private static final int PROJECTION = 9;
+  private static final int ATLAS = 12;
+  private static final int ATLAS_WIDTH = 13;
+  private static final int ATLAS_HEIGHT = 14;
+  private static final int ATLAS_LEVELS = 15;
   private static final int LIGHTMAP = 16;
-  private static final int MATERIALS = 17;
-  private static final int FAST_SAMPLING = 18;
-  private static final int SMOOTH_SAMPLING = 19;
-  private static final int ANISOTROPY = 20;
-  private static final int SIMPLE_MIP = 21;
-  private static final int DUMMY_ATTRIBUTE = 22;
-  private static final int INDEX_BUFFER = 23;
-  private static final int FACE_CULLING = 25;
-  private static final int ZERO_TO_ONE = 26;
-  private static final int CAMERA_BLOCK = 27;
-  private static final int TIME = 30;
-  private static final int QUAD_TEXTURES = 31;
-  private static final int PAGE_TEXTURES = 36;
-  private static final int FIRST_COMMAND = 41;
-  private static final int COMMAND_COUNT = 46;
-  private static final int FIRST_SEGMENT = 51;
-  private static final int SEGMENT_COUNT = 56;
-  private static final int FLAT = 61;
-  private static final int TILES = 62;
-  private static final int PLAIN_VERTICES = 63;
-  private static final int VERTEX_BUFFERS = 64;
-  private static final int PIECE_QUADS = 69;
-  private static final int SKY = 70;
-  private static final int WATER_MASK = 71;
-  private static final int TILE_SIZE = 72;
-  private static final int INTS = 73;
+  private static final int FAST_SAMPLING = 17;
+  private static final int SMOOTH_SAMPLING = 18;
+  private static final int ANISOTROPY = 19;
+  private static final int SIMPLE_MIP = 20;
+  private static final int WATER_MASK = 21;
+  private static final int PIECE_QUADS = 22;
+  private static final int TIME = 23;
+  private static final int MAY_KEEP = 24;
+  private static final int TICK = 25;
+  private static final int VARIANT = 26;
+  private static final int INTS = 27;
   private static final int MATRIX_FLOATS = 16;
-  private static final int FADE = 19;
-  private static final int FLOATS = 20;
+  private static final int FADE = 16;
+  private static final int FLOATS = 17;
   private static final int QUADS_IN_A_PIECE = 4096;
   private static final double MILLIS = 1000.0;
-  private final MemorySegment ints = TerrainDrawing.ints(INTS);
-  private final MemorySegment floats = TerrainDrawing.floats(FLOATS);
+  private final MemorySegment ints = Land.memory(ValueLayout.JAVA_INT, INTS);
+  private final MemorySegment floats = Land.memory(ValueLayout.JAVA_FLOAT, FLOATS);
   private final float[] matrix = new float[MATRIX_FLOATS];
 
   MemorySegment ints() {
@@ -89,10 +71,6 @@ final class FrameBlock {
     this.set(index + 2, (int) buffer.length());
   }
 
-  private void set(int index, float value) {
-    this.floats.setAtIndex(ValueLayout.JAVA_FLOAT, index, value);
-  }
-
   void target(DrawTarget target, GpuBufferSlice fog, GpuBufferSlice projection) {
     this.set(COLOR, target.color());
     this.set(DEPTH, target.depth());
@@ -101,39 +79,35 @@ final class FrameBlock {
     this.set(SKY, target.sky());
     this.set(FOG, fog);
     this.set(PROJECTION, projection);
-    this.set(ZERO_TO_ONE, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne());
+  }
+
+  void view(Matrix4f viewProjection) {
+    viewProjection.get(this.matrix);
+    MemorySegment.copy(this.matrix, 0, this.floats, ValueLayout.JAVA_FLOAT, 0L, MATRIX_FLOATS);
+    double fadeSeconds = Minecraft.getInstance().options.chunkSectionFadeInTime().get();
+    this.floats.setAtIndex(ValueLayout.JAVA_FLOAT, FADE, (float) (fadeSeconds * MILLIS));
     this.set(TIME, (int) Util.getMillis());
   }
 
-  void camera(Vec3 position, Matrix4f viewProjection) {
-    int x = Mth.floor(position.x);
-    int y = Mth.floor(position.y);
-    int z = Mth.floor(position.z);
-    this.set(CAMERA_BLOCK, x);
-    this.set(CAMERA_BLOCK + 1, y);
-    this.set(CAMERA_BLOCK + 2, z);
-    viewProjection.get(this.matrix);
-    MemorySegment.copy(this.matrix, 0, this.floats, ValueLayout.JAVA_FLOAT, 0L, MATRIX_FLOATS);
-    this.set(MATRIX_FLOATS, (float) (position.x - x));
-    this.set(MATRIX_FLOATS + 1, (float) (position.y - y));
-    this.set(MATRIX_FLOATS + 2, (float) (position.z - z));
-    double fadeSeconds = Minecraft.getInstance().options.chunkSectionFadeInTime().get();
-    this.set(FADE, (float) (fadeSeconds * MILLIS));
-  }
-
-  void textures(MaterialTable materials, int sampling) {
+  void textures(int sampling) {
     this.atlas(
         Minecraft.getInstance()
             .getTextureManager()
             .getTexture(SpriteAnimation.BLOCK_ATLAS)
             .textureView()
-            .texture(),
-        materials.tiles());
-    this.set(TILES, materials.tiles().texture());
-    this.set(TILE_SIZE, materials.tiles().size());
+            .texture());
     this.set(LIGHTMAP, GlIds.texture(Minecraft.getInstance().gameRenderer.lightmap().texture()));
-    Options options = Minecraft.getInstance().options;
-    this.set(MATERIALS, materials.texture());
+    this.filtering(Minecraft.getInstance().options, sampling);
+  }
+
+  private void atlas(GpuTexture atlas) {
+    this.set(ATLAS, GlIds.texture(atlas));
+    this.set(ATLAS_WIDTH, atlas.getWidth(0));
+    this.set(ATLAS_HEIGHT, atlas.getHeight(0));
+    this.set(ATLAS_LEVELS, atlas.getMipLevels());
+  }
+
+  private void filtering(Options options, int sampling) {
     TextureFilteringMethod filtering = options.textureFiltering().get();
     boolean smooth =
         filtering == TextureFilteringMethod.RGSS
@@ -149,45 +123,17 @@ final class FrameBlock {
     this.set(SIMPLE_MIP, sampling == TerrainVariant.SIMPLE_MIP);
   }
 
-  private void atlas(GpuTexture texture, TileStack tiles) {
-    this.set(ATLAS, GlIds.texture(texture));
-    this.set(ATLAS_WIDTH, texture.getWidth(0));
-    this.set(ATLAS_HEIGHT, texture.getHeight(0));
-    tiles.sync(texture);
-  }
-
-  /** How to draw; {@code inPieces} hands each kind to the driver bit by bit. */
-  void style(DrawTier tier, TerrainVariant variant, boolean inPieces) {
-    this.set(TIER, tier.code());
-    this.set(DUMMY_ATTRIBUTE, variant.dummyAttribute());
-    this.set(FLAT, variant.flatFor(tier));
-    this.set(FACE_CULLING, ThoriumConfig.get().faceCulling);
+  /** {@code inPieces} hands each kind to the driver bit by bit. */
+  void pass(boolean translucent, int waterMask, boolean inPieces) {
+    this.set(TRANSLUCENT, translucent);
+    this.set(WATER_MASK, translucent ? waterMask : 0);
     this.set(PIECE_QUADS, inPieces ? QUADS_IN_A_PIECE : 0);
   }
 
-  void pass(boolean translucent, int waterMask) {
-    this.set(TRANSLUCENT, translucent);
-    this.set(WATER_MASK, translucent ? waterMask : 0);
-  }
-
-  void buffers(TerrainStorage storage) {
-    TerrainArenas arenas = storage.arenas();
-    this.set(INDEX_BUFFER, storage.indexBuffer());
-    this.set(PLAIN_VERTICES, arenas.plainVertices());
-    for (int kind = 0; kind < Kind.COUNT; kind++) {
-      this.set(QUAD_TEXTURES + kind, arenas.quadTexture(kind));
-      this.set(PAGE_TEXTURES + kind, arenas.pageTexture(kind));
-      this.set(VERTEX_BUFFERS + kind, arenas.vertexBuffer(kind));
-    }
-  }
-
-  void commands(DrawCommands commands, boolean listedByGpu) {
-    this.set(GPU_LISTED, listedByGpu);
-    for (int kind = 0; kind < Kind.COUNT; kind++) {
-      this.set(FIRST_COMMAND + kind, commands.start(kind));
-      this.set(COMMAND_COUNT + kind, commands.count(kind));
-      this.set(FIRST_SEGMENT + kind, commands.firstSegment(kind));
-      this.set(SEGMENT_COUNT + kind, commands.segments(kind));
-    }
+  /** Whether a picture of the land kept since this tick may be shown instead. */
+  void keeping(boolean mayKeep, TerrainVariant variant) {
+    this.set(MAY_KEEP, mayKeep);
+    this.set(TICK, SpriteAnimation.ticks());
+    this.set(VARIANT, variant.hashCode());
   }
 }

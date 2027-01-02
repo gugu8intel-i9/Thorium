@@ -9,17 +9,18 @@ import dev.thorium.cull.HiZ;
 import dev.thorium.gpu.GlIds;
 import dev.thorium.gpu.Gpu;
 import dev.thorium.mesh.BlockStateTable;
-import dev.thorium.mesh.MaterialRegistry;
 import dev.thorium.mesh.SpriteRegistry;
 import dev.thorium.mesh.ThoriumMesher;
+import dev.thorium.nativebridge.Builds;
+import dev.thorium.nativebridge.Land;
+import dev.thorium.nativebridge.LandFrame;
 import dev.thorium.render.DrawTarget;
 import dev.thorium.render.ProjectionCapture;
+import dev.thorium.render.SpriteAnimation;
 import dev.thorium.render.TerrainPipeline;
-import dev.thorium.render.TerrainStorage;
 import dev.thorium.render.TerrainTuner;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -29,22 +30,24 @@ import net.minecraft.client.renderer.state.level.ChunkLoadingRenderState;
 import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import net.minecraft.util.profiling.Profiler;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
 /** Thorium's side of the world being played: its sections and what draws them. */
 public final class ThoriumWorld {
   public static final ThoriumWorld INSTANCE = new ThoriumWorld();
+  private static final Identifier USUAL = Identifier.withDefaultNamespace("block/stone");
   @Nullable private Boolean active;
-  @Nullable private TerrainStorage storage;
   @Nullable private TerrainPipeline pipeline;
-  private final SectionCuller culler = new SectionCuller();
   @Nullable private SectionManager manager;
-  private final SectionGraph graph = new SectionGraph();
   private final Matrix4f viewProjection = new Matrix4f();
 
   private ThoriumWorld() {}
@@ -94,28 +97,25 @@ public final class ThoriumWorld {
     return Optional.ofNullable(this.pipeline);
   }
 
-  /** Null until the first world. */
-  @Nullable TerrainStorage storage() {
-    return this.storage;
-  }
-
-  /** The sections in view this frame, nearest first. */
-  public List<ThoriumSection> visibleSections() {
-    return this.graph.visible();
-  }
-
   /** Starts from nothing, for a new world or settings. */
   public void reset(ClientLevel level, Options options) {
     this.closeLevel();
-    if (this.storage == null) {
+    if (this.pipeline == null) {
       this.pipeline = new TerrainPipeline();
-      this.storage = this.pipeline.storage();
       TerrainTuner.INSTANCE.applySaved(this.pipeline);
     }
-
     LeavesBlock.setCutoutLeaves(options.cutoutLeaves().get());
     final long start = System.nanoTime();
-    this.manager = new SectionManager(level, mesher(options, this.storage), this.storage);
+    Land land = this.pipeline.land();
+    int tileSize = tileSize();
+    land.open(
+        new Land.Opening(
+            level.getMinSectionY(),
+            level.getMaxSectionY(),
+            BuilderThreads.COUNT,
+            ThoriumConfig.get().ramCacheBytes(),
+            tileSize));
+    this.manager = new SectionManager(level, mesher(options, tileSize), land);
     this.manager.scanLoadedChunks(
         Minecraft.getInstance().gameRenderer.mainCamera().position(),
         options.getEffectiveRenderDistance());
@@ -124,7 +124,17 @@ public final class ThoriumWorld {
     Thorium.LOGGER.info("Thorium terrain reset in {} ms", took);
   }
 
-  private static ThoriumMesher mesher(Options options, TerrainStorage storage) {
+  /** Repeating copies are made of textures as large as that of stone. */
+  private static int tileSize() {
+    return Minecraft.getInstance()
+        .getAtlasManager()
+        .getAtlasOrThrow(AtlasIds.BLOCKS)
+        .getSprite(USUAL)
+        .contents()
+        .width();
+  }
+
+  private static ThoriumMesher mesher(Options options, int tileSize) {
     ModelManager models = Minecraft.getInstance().getModelManager();
     ThoriumMesher.Looks looks =
         new ThoriumMesher.Looks(
@@ -132,10 +142,7 @@ public final class ThoriumWorld {
             Minecraft.getInstance().getBlockColors(),
             models.getFluidStateModelSet(),
             options.ambientOcclusion().get());
-    SpriteRegistry sprites = new SpriteRegistry(storage.tileLimits());
-    MaterialRegistry materials = new MaterialRegistry();
-    storage.useMaterials(materials, sprites);
-    return new ThoriumMesher(looks, new ThoriumMesher.Registries(sprites, materials));
+    return new ThoriumMesher(looks, new SpriteRegistry(tileSize, Builds::texture));
   }
 
   /** Drops the world that was left. */
@@ -144,14 +151,12 @@ public final class ThoriumWorld {
       this.manager.close();
       this.manager = null;
     }
-
-    this.graph.visible().clear();
   }
 
   /** Has a section built again because something in it changed. */
   public void markDirty(int sx, int sy, int sz, boolean playerChanged) {
     if (this.manager != null) {
-      this.manager.markDirty(sx, sy, sz, playerChanged);
+      this.manager.markDirty(SectionPos.of(sx, sy, sz), playerChanged);
     }
   }
 
@@ -179,21 +184,30 @@ public final class ThoriumWorld {
       return;
     }
     applyChunkChanges(this.manager, chunks);
-    View view = View.of(camera.pos, Minecraft.getInstance().options.getEffectiveRenderDistance());
-    List<ThoriumSection> visible = this.graph.visible();
+    ProjectionCapture.viewProjection(camera, this.viewProjection);
     ProfilerFiller profiler = Profiler.get();
     profiler.push("thorium_chunk_updates");
-    this.manager.update(view, visible);
+    this.manager.update(frame(camera.pos, this.pipeline.style()), this.viewProjection);
     profiler.popPush("thorium_visibility");
-    ProjectionCapture.viewProjection(camera, this.viewProjection);
-    this.graph.update(
-        this.manager, new Look(view, this.viewProjection, Minecraft.getInstance().smartCull));
-    profiler.popPush("thorium_residency");
-    this.pipeline.storage().beginFrame(visible, camera.pos);
-    profiler.popPush("thorium_draw_lists");
-    this.culler.cull(visible, this.viewProjection);
-    this.pipeline.prepare(visible, camera.pos, camera.viewRotationMatrix, this.viewProjection);
+    SpriteAnimation.nextFrame();
+    this.manager.look();
+    this.pipeline.prepare(camera.viewRotationMatrix, this.viewProjection);
     profiler.pop();
+    String notes = this.pipeline.land().notes();
+    if (!notes.isEmpty()) {
+      notes.lines().forEach(Thorium.LOGGER::info);
+    }
+  }
+
+  private static LandFrame frame(Vec3 camera, LandFrame.Style style) {
+    ThoriumConfig config = ThoriumConfig.get();
+    LandFrame.Limits limits =
+        new LandFrame.Limits(
+            Minecraft.getInstance().options.getEffectiveRenderDistance(),
+            Minecraft.getInstance().smartCull,
+            config.lodDistance,
+            config.sectionOcclusion);
+    return new LandFrame(camera, limits, style, SectionManager.budgetMs(), Util.getMillis());
   }
 
   /** Called when the frame is done. */
@@ -226,23 +240,11 @@ public final class ThoriumWorld {
 
   /** Whether the section around a block has been drawn yet. */
   public boolean isSectionReady(BlockPos pos) {
-    SectionManager manager = this.manager;
-    if (manager == null) {
-      return false;
-    }
-
-    ThoriumSection section =
-        manager
-            .sections()
-            .get(
-                SectionPos.blockToSectionCoord(pos.getX()),
-                SectionPos.blockToSectionCoord(pos.getY()),
-                SectionPos.blockToSectionCoord(pos.getZ()));
-    return section != null && section.built;
+    return this.manager != null && this.manager.isBuilt(SectionPos.of(pos));
   }
 
   /** Whether nothing is left to build. */
   public boolean allBuilt() {
-    return this.manager == null || this.manager.pendingBuilds() == 0;
+    return this.manager == null || this.manager.stats().pendingBuilds() == 0;
   }
 }

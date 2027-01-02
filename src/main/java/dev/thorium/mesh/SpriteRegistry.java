@@ -1,5 +1,6 @@
 package dev.thorium.mesh;
 
+import dev.thorium.render.SpriteAnimation;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import java.util.ArrayList;
@@ -12,56 +13,59 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
  * also get a tile: a copy that repeats by itself, for whole block faces.
  */
 public final class SpriteRegistry {
-  static final int NO_TILE = -1;
-  private final Tiles limits;
+  private final int tileSize;
+  private final Tiles tiles;
   private final Reference2IntMap<TextureAtlasSprite> ids = new Reference2IntOpenHashMap<>();
-  private final List<Integer> tiles = new ArrayList<>();
-  private final List<Place> places = new ArrayList<>();
+  private final List<Entry> entries = new ArrayList<>();
+  private boolean closed;
 
-  /** How large tiles are, in pixels each way, and how many there may be. */
-  public record Tiles(int size, int most) {}
+  /** Where tiles come from. */
+  @FunctionalInterface
+  public interface Tiles {
+    /** Takes note of a texture's number and place, and returns whether it has a tile now. */
+    boolean note(int number, boolean repeats, float u, float v);
+  }
 
-  /** Where the texture of a tile is in the atlas, from 0 to 1. */
-  public record Place(float u, float v) {}
+  private record Entry(SpriteContents texture, boolean hasTile) {}
 
   /** An empty one. */
-  public SpriteRegistry(Tiles limits) {
-    this.limits = limits;
+  public SpriteRegistry(int tileSize, Tiles tiles) {
+    this.tileSize = tileSize;
+    this.tiles = tiles;
     this.ids.defaultReturnValue(-1);
   }
 
   synchronized int id(TextureAtlasSprite sprite) {
     int id = this.ids.getInt(sprite);
     if (id < 0) {
-      id = this.tiles.size();
+      id = this.entries.size();
       this.ids.put(sprite, id);
-      this.tiles.add(this.fits(sprite.contents()) ? this.places.size() : NO_TILE);
-      if (this.tiles.get(id) != NO_TILE) {
-        this.places.add(new Place(sprite.getU0(), sprite.getV0()));
-      }
+      boolean tile =
+          !this.closed && this.tiles.note(id, this.repeats(sprite), sprite.getU0(), sprite.getV0());
+      this.entries.add(new Entry(sprite.contents(), tile));
     }
     return id;
   }
 
-  private boolean fits(SpriteContents texture) {
-    return !texture.isAnimated()
-        && texture.width() == this.limits.size
-        && texture.height() == this.limits.size
-        && this.places.size() < this.limits.most;
+  private boolean repeats(TextureAtlasSprite sprite) {
+    return !sprite.contents().isAnimated()
+        && sprite.contents().width() == this.tileSize
+        && sprite.contents().height() == this.tileSize;
   }
 
-  /** How large tiles are and how many there may be. */
-  public Tiles limits() {
-    return this.limits;
+  synchronized boolean hasTile(int id) {
+    return this.entries.get(id).hasTile;
   }
 
-  /** The tile of a texture, or {@link #NO_TILE}. */
-  public synchronized int tile(int id) {
-    return this.tiles.get(id);
+  /** This texture is in view. */
+  public synchronized void see(int id) {
+    if (this.entries.get(id).texture instanceof SpriteAnimation.Seen sprite) {
+      SpriteAnimation.see(sprite);
+    }
   }
 
-  /** Where the tiles from a number on come from. */
-  public synchronized List<Place> places(int from) {
-    return List.copyOf(this.places.subList(from, this.places.size()));
+  /** The world is gone; builders still at work must not change the next one's tiles. */
+  public synchronized void close() {
+    this.closed = true;
   }
 }

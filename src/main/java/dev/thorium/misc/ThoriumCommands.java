@@ -90,9 +90,7 @@ public final class ThoriumCommands {
     if (pipeline == null) {
       return "vanilla terrain";
     }
-    return "tier "
-        + pipeline.tier()
-        + (pipeline.gpuCullingActive() ? "" : ", " + pipeline.variant().describe());
+    return "tier " + pipeline.tier() + ", " + pipeline.variant().describe();
   }
 
   private static int tune(CommandContext<FabricClientCommandSource> context) {

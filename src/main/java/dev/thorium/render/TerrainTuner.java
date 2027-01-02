@@ -5,6 +5,7 @@ import dev.thorium.config.ThoriumConfig;
 import dev.thorium.gpu.Gpu;
 import dev.thorium.misc.GpuTimes;
 import dev.thorium.misc.PartCosts;
+import dev.thorium.nativebridge.LandStats;
 import dev.thorium.world.SectionManager;
 import dev.thorium.world.ThoriumWorld;
 import java.util.Arrays;
@@ -72,10 +73,6 @@ public final class TerrainTuner {
       return false;
     }
     this.output = listener;
-    if (pipeline.gpuCullingActive()) {
-      this.say("Thorium: this GPU draws terrain itself (tier A); nothing to tune.");
-      return false;
-    }
     TerrainVariant first = pipeline.variant().complete(pipeline.tier());
     this.search = new VariantSearch(first, pipeline.tier() == DrawTier.C);
     this.apply(pipeline, first);
@@ -97,7 +94,7 @@ public final class TerrainTuner {
       this.worldSince = now;
     }
     if (this.search == null) {
-      this.maybeAutoStart(now, pipeline);
+      this.maybeAutoStart(now);
     } else if (Minecraft.getInstance().isPaused() || !Minecraft.getInstance().isWindowActive()) {
       this.nextPhase(now);
     } else if (this.rebuilding) {
@@ -126,10 +123,9 @@ public final class TerrainTuner {
 
   private void awaitRebuild(long now) {
     SectionManager manager = ThoriumWorld.INSTANCE.manager().orElse(null);
+    LandStats stats = manager == null ? null : manager.stats();
     boolean done =
-        manager != null
-            && manager.activeBuilds() == 0
-            && ThoriumWorld.INSTANCE.visibleSections().stream().allMatch(section -> section.built);
+        stats != null && stats.activeBuilds() == 0 && stats.get(LandStats.Count.UNBUILT) == 0;
     if (done || now - this.phaseStart > REBUILD) {
       this.rebuilding = false;
       this.phaseStart = now;
@@ -193,7 +189,7 @@ public final class TerrainTuner {
     }
   }
 
-  private void maybeAutoStart(long now, TerrainPipeline pipeline) {
+  private void maybeAutoStart(long now) {
     ThoriumConfig config = ThoriumConfig.get();
     SectionManager manager = ThoriumWorld.INSTANCE.manager().orElse(null);
     long inWorld = now - this.worldSince;
@@ -204,12 +200,12 @@ public final class TerrainTuner {
         || PartCosts.INSTANCE.running()) {
       return;
     }
-    if (manager.activeBuilds() > BUSY_BUILDS && inWorld < AUTO_DEADLINE) {
+    if (manager.stats().activeBuilds() > BUSY_BUILDS && inWorld < AUTO_DEADLINE) {
       return;
     }
     this.autoChecked = true;
     boolean known = renderer().equals(config.tunedRenderer) && config.tunedChecks >= CHECKS;
-    if (!known && !pipeline.gpuCullingActive()) {
+    if (!known) {
       this.start(line -> {});
     }
   }

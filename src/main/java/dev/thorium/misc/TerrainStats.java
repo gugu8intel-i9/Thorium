@@ -1,12 +1,11 @@
 package dev.thorium.misc;
 
 import dev.thorium.cull.Culling;
-import dev.thorium.mesh.MeshCache;
-import dev.thorium.render.TerrainPipeline;
-import dev.thorium.render.TerrainStorage;
-import dev.thorium.world.BuildStats;
+import dev.thorium.nativebridge.LandStats;
+import dev.thorium.nativebridge.LandStats.Count;
 import dev.thorium.world.SectionManager;
 import dev.thorium.world.ThoriumWorld;
+import java.util.EnumSet;
 import java.util.Locale;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
@@ -20,69 +19,61 @@ final class TerrainStats {
   private TerrainStats() {}
 
   static String line() {
-    ThoriumWorld world = ThoriumWorld.INSTANCE;
     String fps = Minecraft.getInstance().getFps() + " fps";
-    TerrainPipeline pipeline = world.pipeline().orElse(null);
-    SectionManager manager = world.manager().orElse(null);
-    if (pipeline == null || manager == null) {
+    LandStats stats = ThoriumWorld.INSTANCE.manager().map(SectionManager::stats).orElse(null);
+    if (stats == null) {
       return fps + " | Thorium terrain off | " + culled();
     }
-    return String.join(
-        " | ",
-        fps,
-        drawing(world, pipeline),
-        building(manager),
-        memory(pipeline.storage(), manager.cacheUse()),
-        culled());
+    return String.join(" | ", fps, drawing(stats), building(stats), memory(stats), culled());
   }
 
-  private static String drawing(ThoriumWorld world, TerrainPipeline pipeline) {
-    TerrainPipeline.DrawStats stats = pipeline.stats();
+  private static String drawing(LandStats stats) {
     String byKind =
-        stats.quads().mapToObj(quads -> quads / THOUSAND + "k").collect(Collectors.joining(" "));
+        EnumSet.range(Count.SOLID_BLOCKS, Count.TRANSLUCENT).stream()
+            .map(kind -> stats.get(kind) / THOUSAND + "k")
+            .collect(Collectors.joining(" "));
     return String.format(
         Locale.ROOT,
         "visible sections %d (%d not built yet), draws %d (%d before merging), quads %dk (%s),"
             + " face groups skipped %d, water gaps %d",
-        world.visibleSections().size(),
-        world.visibleSections().stream().filter(section -> !section.built).count(),
-        stats.draws(),
-        stats.ranges(),
-        stats.opaqueQuads() / THOUSAND,
+        stats.get(Count.VISIBLE),
+        stats.get(Count.UNBUILT),
+        stats.get(Count.DRAWS),
+        stats.get(Count.RUNS),
+        stats.get(Count.OPAQUE_FACES) / THOUSAND,
         byKind,
-        stats.left().groupsSkipped(),
-        stats.left().translucentMissing());
+        stats.get(Count.GROUPS_SKIPPED),
+        stats.get(Count.WATER_MISSING));
   }
 
-  private static String building(SectionManager manager) {
-    BuildStats stats = manager.stats();
+  private static String building(LandStats stats) {
     long built = Math.max(1L, stats.built());
     return String.format(
         Locale.ROOT,
         "builds pending %d, built %d (%d early), %.0f us/section, %d quads/section,"
             + " greedy %d->%d faces",
-        manager.pendingBuilds(),
+        stats.pendingBuilds(),
         stats.built(),
-        stats.builtEarly(),
-        stats.nanos() / NANOS_PER_MICRO / built,
-        stats.quads() / built,
-        stats.mergeInput(),
-        stats.mergeOutput());
+        stats.get(Count.BUILT_EARLY),
+        stats.get(Count.BUILD_NANOS) / NANOS_PER_MICRO / built,
+        stats.get(Count.BUILT_FACES) / built,
+        stats.get(Count.FACES_BEFORE_JOINING),
+        stats.get(Count.FACES_AFTER_JOINING));
   }
 
-  private static String memory(TerrainStorage storage, MeshCache.Use cache) {
+  private static String memory(LandStats stats) {
     return String.format(
         Locale.ROOT,
         "VRAM %d/%d MB, %d sections only in RAM, %d evictions, %d restores,"
             + " RAM cache %d MB (%d reused, %d built)",
-        storage.usedBytes() / MEGABYTE,
-        storage.budgetBytes() / MEGABYTE,
-        storage.evictedCount(),
-        storage.evictedTotal(),
-        storage.restoredTotal(),
-        cache.bytes() / MEGABYTE,
-        cache.hits(),
-        cache.misses());
+        stats.get(Count.USED_BYTES) / MEGABYTE,
+        stats.get(Count.BUDGET_BYTES) / MEGABYTE,
+        stats.get(Count.ONLY_IN_MEMORY),
+        stats.get(Count.EVICTED),
+        stats.get(Count.RESTORED),
+        stats.get(Count.CACHE_BYTES) / MEGABYTE,
+        stats.get(Count.CACHE_HITS),
+        stats.get(Count.CACHE_MISSES));
   }
 
   private static String culled() {

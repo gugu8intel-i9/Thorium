@@ -124,7 +124,7 @@ macro_rules! gl_table {
                 $(
                     let a = addresses[i];
                     if a == 0 && $req { return Err(i); }
-                    let $name = if a == 0 { missing as usize } else { a };
+                    let $name = if a == 0 { missing as *const () as usize } else { a };
                     i += 1;
                 )*
                 let _ = i;

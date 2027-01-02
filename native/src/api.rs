@@ -257,14 +257,15 @@ pub unsafe extern "C" fn thorium_land_notes(out: *mut u8, cap: i32) -> i32 {
 // ------------------------------------------------------------------ the builders, on any thread
 
 /// A texture got a number. Those that stand still and have the usual size also get a tile, which comes from this place in
-/// the atlas.
+/// the atlas. Returns whether it has one.
 #[no_mangle]
-pub extern "C" fn thorium_land_texture(number: i32, repeats: i32, u: f32, v: f32) {
-    guard((), || {
-        if let Some(shop) = workshop::lock().as_mut() {
+pub extern "C" fn thorium_land_texture(number: i32, repeats: i32, u: f32, v: f32) -> i32 {
+    guard(0, || {
+        workshop::lock().as_mut().map_or(0, |shop| {
             let tile = if repeats != 0 { shop.tiles.add([u, v]) } else { NO_TILE };
             shop.materials.set_tile(number.max(0) as usize, tile);
-        }
+            (tile != NO_TILE) as i32
+        })
     })
 }
 
@@ -273,10 +274,11 @@ pub extern "C" fn thorium_build_begin() {
     guard((), workshop::begin)
 }
 
-/// Whether the job is done already, with a mesh made before from the same blocks.
+/// What is left to do: 0 nothing, as there was a mesh made before from the same blocks; 1 a whole mesh; 2 the simpler one
+/// for far away.
 #[no_mangle]
 pub unsafe extern "C" fn thorium_build_reuse(job: i32, ids: *const i32, light: *const u8) -> i32 {
-    guard(0, || workshop::reuse(job, sl(ids, 5832), sl(light, 5832)) as i32)
+    guard(0, || workshop::reuse(job, sl(ids, 5832), sl(light, 5832)))
 }
 
 /// A section whose building goes wrong shows nothing.

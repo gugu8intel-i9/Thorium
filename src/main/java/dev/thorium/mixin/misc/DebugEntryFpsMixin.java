@@ -3,6 +3,7 @@ package dev.thorium.mixin.misc;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.thorium.compat.Shaders;
 import dev.thorium.misc.FrameReport;
+import dev.thorium.nativebridge.LandStats;
 import dev.thorium.render.TerrainPipeline;
 import dev.thorium.world.ThoriumWorld;
 import net.fabricmc.loader.api.FabricLoader;
@@ -43,17 +44,17 @@ class DebugEntryFpsMixin {
     ThoriumWorld world = ThoriumWorld.INSTANCE;
     TerrainPipeline pipeline = world.pipeline().orElse(null);
     if (world.isActive() && pipeline != null) {
-      String how = pipeline.gpuCullingActive() ? "GPU culling" : pipeline.variant().describe();
+      LandStats stats = pipeline.stats();
       return "Terrain: Thorium "
           + THORIUM_VERSION
           + " renderer, tier "
           + pipeline.tier()
           + " ("
-          + how
+          + pipeline.variant().describe()
           + "), "
-          + pipeline.stats().opaqueQuads() / 1000L
+          + stats.get(LandStats.Count.OPAQUE_FACES) / 1000L
           + "k quads, "
-          + pipeline.stats().draws()
+          + stats.get(LandStats.Count.DRAWS)
           + " draws";
     }
 

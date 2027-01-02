@@ -1,8 +1,11 @@
 package dev.thorium.mesh;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -14,7 +17,12 @@ class SpriteRegistryTest {
   private static final int SIZE = 16;
   private static final int ATLAS = 64;
   private static final Identifier NAME = Identifier.withDefaultNamespace("test");
-  private final SpriteRegistry registry = new SpriteRegistry(new SpriteRegistry.Tiles(SIZE, 2));
+  private final List<Float> places = new ArrayList<>();
+  private final SpriteRegistry registry = new SpriteRegistry(SIZE, this::note);
+
+  private boolean note(int unusedNumber, boolean repeats, float u, float unusedV) {
+    return repeats && this.places.add(u);
+  }
 
   /** A texture at a place in an atlas of 64 x 64. */
   private static final class Sprite extends TextureAtlasSprite {
@@ -30,26 +38,28 @@ class SpriteRegistryTest {
     }
   }
 
-  private int tile(TextureAtlasSprite sprite) {
-    return this.registry.tile(this.registry.id(sprite));
+  private boolean hasTile(TextureAtlasSprite sprite) {
+    return this.registry.hasTile(this.registry.id(sprite));
   }
 
   @Test
-  void numbersTilesInTheOrderTheyComeUp() {
-    assertEquals(0, this.tile(new Sprite(SIZE, 0)));
-    assertEquals(1, this.tile(new Sprite(SIZE, SIZE)));
-    assertEquals(List.of(new SpriteRegistry.Place(0.25F, 0.0F)), this.registry.places(1));
+  void asksOnceForEachTexture() {
+    try (Sprite sprite = new Sprite(SIZE, SIZE)) {
+      assertTrue(this.hasTile(sprite));
+      assertTrue(this.hasTile(sprite));
+    }
+    assertEquals(List.of(0.25F), this.places);
   }
 
   @Test
-  void givesNoTileToAnotherSize() {
-    assertEquals(SpriteRegistry.NO_TILE, this.tile(new Sprite(SIZE * 2, 0)));
+  void givesNoTileToOtherSizes() {
+    assertFalse(this.hasTile(new Sprite(SIZE * 2, 0)));
   }
 
   @Test
-  void givesNoTileOnceFull() {
-    this.tile(new Sprite(SIZE, 0));
-    this.tile(new Sprite(SIZE, 0));
-    assertEquals(SpriteRegistry.NO_TILE, this.tile(new Sprite(SIZE, 0)));
+  void leavesTheNextWorldAloneOnceClosed() {
+    this.registry.close();
+    assertFalse(this.hasTile(new Sprite(SIZE, 0)));
+    assertEquals(List.of(), this.places);
   }
 }

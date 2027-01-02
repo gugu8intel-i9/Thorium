@@ -38,15 +38,14 @@ public final class SpriteAnimation {
     void thoriumSetSprite(Seen sprite);
   }
 
-  static void nextFrame() {
+  /** A new frame begins. */
+  public static void nextFrame() {
     frame++;
   }
 
-  /** These textures are in view. */
-  public static void see(Seen[] sprites) {
-    for (Seen sprite : sprites) {
-      sprite.thoriumSee(frame);
-    }
+  /** This texture is in view. */
+  public static void see(Seen sprite) {
+    sprite.thoriumSee(frame);
   }
 
   /** Called before Minecraft moves the textures of an atlas on. */

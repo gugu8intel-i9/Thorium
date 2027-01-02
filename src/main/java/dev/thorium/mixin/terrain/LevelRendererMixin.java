@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import dev.thorium.cull.HiZ;
 import dev.thorium.misc.FrameProfiler;
+import dev.thorium.nativebridge.LandFrame;
 import dev.thorium.render.TerrainPipeline;
 import dev.thorium.world.ThoriumWorld;
 import java.util.EnumMap;
@@ -54,8 +55,10 @@ abstract class LevelRendererMixin {
       // Only with improved fog does complete fog equal the sky behind it.
       boolean sky = this.optionsRenderState.improvedFog;
       pipeline.setFogEnds(
-          sky ? cameraState.fogData.renderDistanceEnd : Float.MAX_VALUE,
-          sky ? cameraState.fogData.environmentalEnd : Float.MAX_VALUE);
+          sky
+              ? new LandFrame.FogEnds(
+                  cameraState.fogData.renderDistanceEnd, cameraState.fogData.environmentalEnd)
+              : LandFrame.FogEnds.NONE);
     }
     FrameProfiler.begin(FrameProfiler.Phase.TERRAIN);
     ThoriumWorld.INSTANCE.beginFrame(cameraState, this.levelRenderState.chunkLoadingRenderState);

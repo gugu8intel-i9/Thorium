@@ -9,7 +9,6 @@ public final class ThoriumConfig {
   private static final ThoriumConfig INSTANCE = ConfigFile.read();
   public boolean terrainRenderer = true;
   public boolean faceCulling = true;
-  public boolean gpuCulling = true;
   public String forceTier = "";
   public boolean sectionOcclusion = true;
   public boolean entityOcclusion = true;
@@ -65,7 +64,6 @@ public final class ThoriumConfig {
   public boolean latencyControl = true;
   public boolean smoothFrames = true;
   public boolean keepStillLand = true;
-  public boolean nativeCore = true;
   public boolean soundOptimiser = true;
   public int pingTargetMs = 40;
   public int unfocusedFps = 30;

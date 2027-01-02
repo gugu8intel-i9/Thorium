@@ -141,26 +141,4 @@ public final class Gpu {
   public String renderer() {
     return text(GpuFunctions.RENDERER, RENDERER_BYTES);
   }
-
-  /** Starts reading back how far away everything is; returns which reading it is, or below 0. */
-  public int hizCapture(int depthTexture, int width, int height) {
-    return NativeLibrary.call(
-        () -> (int) GpuFunctions.HIZ_CAPTURE.invokeExact(depthTexture, width, height));
-  }
-
-  /** Takes a finished reading, if there is one. */
-  public boolean hizPoll(float[] out, int[] info) {
-    return NativeLibrary.call(() ->
-        (int)
-            GpuFunctions.HIZ_POLL.invokeExact(
-                MemorySegment.ofArray(out), out.length, MemorySegment.ofArray(info)))
-        != 0;
-  }
-
-  /** Forgets every reading under way. */
-  public void hizReset() {
-    NativeLibrary.run(() -> {
-      GpuFunctions.HIZ_RESET.invokeExact();
-    });
-  }
 }

@@ -4,12 +4,12 @@ import dev.thorium.world.SectionSnapshot;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.block.FluidStateModelSet;
-import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,6 +31,7 @@ final class FluidGatherer {
   private final IntBuilder records = new IntBuilder();
   private final int[] groups = new int[Grid.VOLUME];
   private final float[] heights = new float[Grid.VOLUME];
+  private final Set<TextureAtlasSprite> noted = new ReferenceOpenHashSet<>();
   private SectionSnapshot snapshot;
   private SectionScan scan;
   private boolean tableReady;
@@ -53,6 +54,7 @@ final class FluidGatherer {
     this.scan = scanned;
     this.tableReady = false;
     this.records.clear();
+    this.noted.clear();
   }
 
   IntBuilder records() {
@@ -67,14 +69,14 @@ final class FluidGatherer {
     return this.heights;
   }
 
-  void add(SectionScan.BlockPlace place, BlockPos pos, Set<SpriteContents> animated) {
+  void add(SectionScan.BlockPlace place, BlockPos pos, IntBuilder animated) {
     if (!this.tableReady) {
       this.fillTable();
     }
     BlockState state = this.snapshot.state(place.index());
     Look look = this.look(state.getFluidState());
-    ModelEncoder.noteAnimated(look.still, animated);
-    ModelEncoder.noteAnimated(look.flowing, animated);
+    this.note(look.still, animated);
+    this.note(look.flowing, animated);
     int above = Grid.index(place.x(), place.y() + 1, place.z());
     final boolean top =
         this.groups[above] != look.group && (this.scan.flags[above] & BlockStateTable.OPAQUE) == 0;
@@ -96,6 +98,13 @@ final class FluidGatherer {
     }
   }
 
+  private void note(TextureAtlasSprite sprite, IntBuilder animated) {
+    if (sprite.contents().isAnimated() && !this.noted.contains(sprite)) {
+      this.noted.add(sprite);
+      animated.add(this.sprites.spriteId(sprite));
+    }
+  }
+
   private void area(TextureAtlasSprite sprite) {
     this.records.add(Float.floatToRawIntBits(sprite.getU0()));
     this.records.add(Float.floatToRawIntBits(sprite.getV0()));
@@ -109,7 +118,7 @@ final class FluidGatherer {
     float angle = (float) Math.atan2(flow.z, flow.x) - (float) (Math.PI / 2);
     float sin = (float) Math.sin(angle) * QUARTER;
     float cos = (float) Math.cos(angle) * QUARTER;
-    for (int k = 0; k < CornerLighting.CORNERS; k++) {
+    for (int k = 0; k < MeshInput.CORNERS; k++) {
       float u = CORNER_U[k];
       float v = CORNER_V[k];
       if (!still) {
@@ -150,7 +159,7 @@ final class FluidGatherer {
         fluid.getType() instanceof FlowingFluid flow ? flow.getSource().getType() : fluid.getType();
     int group = this.groupIds.computeIfAbsent(kind, added -> this.groupIds.size() + 1);
     return new Look(
-        ThoriumMesh.layer(model.layer()),
+        ModelEncoder.layer(model.layer()),
         still,
         flowing,
         model.tintSource(),

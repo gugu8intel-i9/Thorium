@@ -14,6 +14,10 @@ import net.minecraft.world.level.block.state.BlockState;
 final class SectionScan {
   private static final Direction[] DIRECTIONS = Direction.values();
   private static final int SIDES = DIRECTIONS.length;
+
+  /** Blocks along each side of a section itself, without the edge around it. */
+  private static final int INSIDE = 16;
+
   private static final int INTERIOR = 0x1FFFE;
   private static final int CACHE = 4096;
   private static final int CACHE_SHIFT = 52;
@@ -28,7 +32,7 @@ final class SectionScan {
   private final int[] cullOnlyRows = new int[Grid.ROWS];
   private final int[] opaqueRows = new int[Grid.ROWS];
   private final int[] hidden = new int[SIDES];
-  private final int[] freeRows = new int[BitVisGraph.ROWS];
+  private final int[] freeRows = new int[INSIDE * INSIDE];
   private final long[] faceKeys = new long[CACHE];
   private final boolean[] faceVisible = new boolean[CACHE];
 
@@ -94,7 +98,7 @@ final class SectionScan {
    */
   int[] freeRows() {
     for (int i = 0; i < this.freeRows.length; i++) {
-      int row = Grid.row(i / BitVisGraph.SIZE + 1, i % BitVisGraph.SIZE + 1);
+      int row = Grid.row(i / INSIDE + 1, i % INSIDE + 1);
       this.freeRows[i] = (~this.opaqueRows[row] & INTERIOR) >> 1;
     }
     return this.freeRows;

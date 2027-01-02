@@ -1,16 +1,16 @@
 package dev.thorium.mesh;
 
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.geometry.BakedQuad.MaterialInfo;
@@ -46,7 +46,7 @@ final class ModelEncoder {
   static final class Variant {
     private final IntBuilder quads = new IntBuilder();
     private final int[] slotTint = new int[MeshInput.TINT_SLOTS];
-    private final Set<SpriteContents> animated = new ReferenceOpenHashSet<>(0);
+    private final IntSet animated = new IntOpenHashSet(0);
     private int slots;
     private int stamp = -1;
     private int first;
@@ -71,8 +71,8 @@ final class ModelEncoder {
       return this.slotTint[slot];
     }
 
-    Set<SpriteContents> animated() {
-      return this.animated;
+    int[] animated() {
+      return this.animated.toIntArray();
     }
 
     /**
@@ -123,10 +123,13 @@ final class ModelEncoder {
     return id;
   }
 
-  static void noteAnimated(TextureAtlasSprite sprite, Set<SpriteContents> into) {
-    if (sprite.contents().isAnimated()) {
-      into.add(sprite.contents());
-    }
+  /** The number of one of Minecraft's layers in the core. */
+  static int layer(ChunkSectionLayer layer) {
+    return switch (layer) {
+      case SOLID -> 0;
+      case CUTOUT -> 1;
+      case TRANSLUCENT -> 2;
+    };
   }
 
   private Variant encode(List<BlockStateModelPart> parts, boolean emissive) {
@@ -137,7 +140,9 @@ final class ModelEncoder {
       for (int side = 0; side <= MeshInput.NO_CULL; side++) {
         for (BakedQuad quad : part.getQuads(side == MeshInput.NO_CULL ? null : DIRECTIONS[side])) {
           this.encodeQuad(variant, quad, side, smooth);
-          noteAnimated(quad.materialInfo().sprite(), variant.animated);
+          if (quad.materialInfo().sprite().contents().isAnimated()) {
+            variant.animated.add(this.spriteId(quad.materialInfo().sprite()));
+          }
         }
       }
     }
@@ -152,7 +157,7 @@ final class ModelEncoder {
     final int end = out.size + MeshInput.QUAD_INTS;
     out.add(cull);
     out.add(dir);
-    out.add(ThoriumMesh.layer(material.layer()));
+    out.add(layer(material.layer()));
     out.add(
         smooth
             | (aligned(quad, Dir.axis(dir)) ? MeshInput.ALIGNED : 0)
@@ -170,20 +175,20 @@ final class ModelEncoder {
   }
 
   private static void encodeCorners(IntBuilder out, BakedQuad quad) {
-    for (int k = 0; k < CornerLighting.CORNERS; k++) {
+    for (int k = 0; k < MeshInput.CORNERS; k++) {
       Vector3fc corner = quad.position(k);
       out.add(Float.floatToRawIntBits(corner.x()));
       out.add(Float.floatToRawIntBits(corner.y()));
       out.add(Float.floatToRawIntBits(corner.z()));
     }
-    for (int k = 0; k < CornerLighting.CORNERS; k++) {
+    for (int k = 0; k < MeshInput.CORNERS; k++) {
       out.add(Float.floatToRawIntBits(UVPair.unpackU(quad.packedUV(k))));
       out.add(Float.floatToRawIntBits(UVPair.unpackV(quad.packedUV(k))));
     }
   }
 
   private static boolean aligned(BakedQuad quad, int axis) {
-    for (int k = 1; k < CornerLighting.CORNERS; k++) {
+    for (int k = 1; k < MeshInput.CORNERS; k++) {
       if (Math.abs(quad.position(k).get(axis) - quad.position(0).get(axis)) > EPS) {
         return false;
       }
@@ -196,12 +201,12 @@ final class ModelEncoder {
    * whole block face or its texture has no tile.
    */
   private int transform(BakedQuad quad, TextureAtlasSprite sprite, int dir) {
-    if (this.sprites.tile(this.spriteId(sprite)) == SpriteRegistry.NO_TILE) {
+    if (!this.sprites.hasTile(this.spriteId(sprite))) {
       return -1;
     }
     int corners = 0;
     int transforms = ALL_TRANSFORMS;
-    for (int k = 0; k < CornerLighting.CORNERS; k++) {
+    for (int k = 0; k < MeshInput.CORNERS; k++) {
       int corner = corner(quad.position(k), dir);
       if (corner < 0) {
         return -1;

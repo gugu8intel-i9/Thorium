@@ -2,7 +2,8 @@ package dev.thorium.mixin.cull;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.thorium.cull.Culling;
-import dev.thorium.world.ThoriumSection;
+import dev.thorium.nativebridge.LandStats;
+import dev.thorium.world.SectionManager;
 import dev.thorium.world.ThoriumWorld;
 import java.util.SortedSet;
 import net.minecraft.client.Camera;
@@ -50,15 +51,11 @@ class LevelExtractorTerrainMixin {
       cancellable = true)
   void thoriumCountSections(CallbackInfoReturnable<Integer> cir) {
     if (ThoriumWorld.INSTANCE.isActive()) {
-      int count = 0;
-
-      for (ThoriumSection section : ThoriumWorld.INSTANCE.visibleSections()) {
-        if (section.hasGeometry()) {
-          count++;
-        }
-      }
-
-      cir.setReturnValue(count);
+      cir.setReturnValue(
+          ThoriumWorld.INSTANCE
+              .manager()
+              .map(manager -> (int) manager.stats().get(LandStats.Count.DRAWABLE))
+              .orElse(0));
     }
   }
 
@@ -71,19 +68,17 @@ class LevelExtractorTerrainMixin {
       return;
     }
     BlockEntityRenderDispatcher dispatcher = this.levelRenderer.blockEntityRenderDispatcher();
-    for (ThoriumSection section : ThoriumWorld.INSTANCE.visibleSections()) {
-      for (BlockEntity blockEntity : section.blockEntities()) {
-        if (blockEntity.isRemoved() || Culling.isBlockEntityHidden(blockEntity)) {
-          continue;
-        }
-        CrumblingOverlay cracks = thoriumCracks(this.level, blockEntity, camera.position());
-        BlockEntityRenderState state =
-            dispatcher.tryExtractRenderState(blockEntity, partialTick, cracks, false);
-        if (state != null) {
-          levelRenderState.blockEntityRenderStates.add(state);
-        }
-      }
-    }
+    ThoriumWorld.INSTANCE.manager().stream()
+        .flatMap(SectionManager::blockEntitiesInView)
+        .filter(shown -> !shown.isRemoved() && !Culling.isBlockEntityHidden(shown))
+        .forEach(shown -> {
+          CrumblingOverlay cracks = thoriumCracks(this.level, shown, camera.position());
+          BlockEntityRenderState state =
+              dispatcher.tryExtractRenderState(shown, partialTick, cracks, false);
+          if (state != null) {
+            levelRenderState.blockEntityRenderStates.add(state);
+          }
+        });
   }
 
   /** The cracks of a block that is being broken. */

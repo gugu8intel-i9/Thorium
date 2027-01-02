@@ -3,17 +3,30 @@ package dev.thorium.mesh;
 import java.lang.foreign.MemorySegment;
 
 /**
- * Everything the mesh kernels, in Rust and in Java, need to know about one section. Cells are the
- * blocks to draw, each pointing at its model's quads; quads and fluids are shared lists. Flags,
- * light and fluid tables cover the section and one block around it, by {@link Grid#index}.
+ * Everything the mesh kernel needs to know about one section. Cells are the blocks to draw, each
+ * pointing at its model's quads; quads and fluids are shared lists. Flags, light and fluid tables
+ * cover the section and one block around it, by {@link Grid#index}.
  */
 public final class MeshInput {
+  static final int TINT_SLOTS = 8;
+  static final int CORNERS = 4;
+
+  /** The side of a quad that no neighbour can hide. */
+  static final int NO_CULL = 6;
+
+  static final int ALIGNED = 1;
+  static final int SMOOTH = 2;
+  static final int SHADED = 4;
+  static final int TINTED = 8;
+  static final int QUAD_INTS = 32;
+  static final int FLUID_INTS = 24;
+  private static final int CELL_INTS = 16;
   private final Items items;
   private final Around around;
   private final float[] shade;
 
-  /** What to draw: blocks, their models' quads, and water and lava. */
-  record Items(IntBuilder cells, IntBuilder quads, IntBuilder fluids) {}
+  /** What to draw: blocks, their models' quads, water and lava, and which textures move. */
+  record Items(IntBuilder cells, IntBuilder quads, IntBuilder fluids, IntBuilder animated) {}
 
   /** What each cell of the section and the one block around it is like. */
   static final class Around {
@@ -35,6 +48,16 @@ public final class MeshInput {
     this.items = items;
     this.around = around;
     this.shade = shade;
+  }
+
+  /** The numbers of the textures that move, {@link #animatedCount} of them. */
+  public int[] animated() {
+    return this.items.animated.data;
+  }
+
+  /** How many textures move. */
+  public int animatedCount() {
+    return this.items.animated.size;
   }
 
   /** The whole blocks, {@code CELL_INTS} each. */
@@ -77,11 +100,6 @@ public final class MeshInput {
     return this.around.light;
   }
 
-  /** How bright one of the six directions is. */
-  float shade(int dir) {
-    return this.shade[dir];
-  }
-
   /** How bright each of the six directions is. */
   public MemorySegment shades() {
     return MemorySegment.ofArray(this.shade);
@@ -96,44 +114,4 @@ public final class MeshInput {
   public float[] fluidHeight() {
     return this.around.fluidHeight;
   }
-
-  static final int CELL_INTS = 16;
-  static final int CELL_VISIBLE = 1;
-  static final int CELL_FIRST = 2;
-  static final int CELL_COUNT = 3;
-  static final int CELL_SOLID = 4;
-  static final int CELL_OFFSET = 5;
-  static final int CELL_TINTS = 8;
-  static final int TINT_SLOTS = 8;
-
-  static final int QUAD_INTS = 32;
-  static final int QUAD_DIR = 1;
-  static final int QUAD_LAYER = 2;
-  static final int QUAD_FLAGS = 3;
-  static final int QUAD_TINT = 4;
-  static final int QUAD_SPRITE = 5;
-  static final int QUAD_TRANSFORM = 6;
-  static final int QUAD_EMISSION = 7;
-  static final int QUAD_PLANE = 8;
-  static final int QUAD_POSITIONS = 9;
-  static final int QUAD_UVS = 21;
-
-  /** The side of a quad that no neighbour can hide. */
-  static final int NO_CULL = 6;
-
-  static final int ALIGNED = 1;
-  static final int SMOOTH = 2;
-  static final int SHADED = 4;
-  static final int TINTED = 8;
-
-  static final int FLUID_INTS = 24;
-  static final int FLUID_LAYER = 1;
-  static final int FLUID_COLOUR = 2;
-  static final int FLUID_GROUP = 3;
-  static final int FLUID_HEIGHT = 4;
-  static final int FLUID_STILL = 5;
-  static final int FLUID_FLOWING = 9;
-  static final int FLUID_TOP_UVS = 13;
-  static final int FLUID_TOP = 21;
-  static final int FLUID_QUADS = 6;
 }

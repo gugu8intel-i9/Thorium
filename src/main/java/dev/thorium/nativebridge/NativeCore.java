@@ -1,16 +1,13 @@
 package dev.thorium.nativebridge;
 
 import dev.thorium.Thorium;
-import dev.thorium.config.ThoriumConfig;
-import dev.thorium.mesh.MeshInput;
 import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
 import org.jspecify.annotations.Nullable;
 
-/** The Rust core, when it loads and works; everything it does has a Java version too. */
+/** The Rust core, where it loads; without it Minecraft draws the land itself. */
 public final class NativeCore {
-  private static final int ABI_VERSION = 13;
-  private final NativeCulling culling = new NativeCulling();
+  private static final int ABI_VERSION = 14;
 
   private NativeCore() {}
 
@@ -27,33 +24,17 @@ public final class NativeCore {
 
   @Nullable
   private static NativeCore load() {
-    if (!ThoriumConfig.get().nativeCore) {
-      Thorium.LOGGER.info("Thorium native core off, using Java code");
-      return null;
-    }
     try {
       int version = NativeLibrary.call(() -> (int) CoreFunctions.ABI_VERSION.invokeExact());
       if (version != ABI_VERSION) {
         throw new IllegalStateException("native core ABI " + version + ", expected " + ABI_VERSION);
       }
-      NativeCore core = new NativeCore();
-      String problem = NativeSelfTest.run(core);
-      if (problem != null) {
-        Thorium.LOGGER.warn(
-            "Thorium native core gave different results than Java ({}), using Java code", problem);
-        return null;
-      }
       Thorium.LOGGER.info("Thorium native core loaded ({})", NativeLibrary.PLATFORM);
-      return core;
+      return new NativeCore();
     } catch (IllegalStateException | LinkageError e) {
-      Thorium.LOGGER.warn("Thorium native core could not be loaded, using Java code", e);
+      Thorium.LOGGER.warn("Thorium native core could not be loaded", e);
       return null;
     }
-  }
-
-  /** Its search for what is hidden. */
-  public NativeCulling culling() {
-    return this.culling;
   }
 
   /**
@@ -74,54 +55,11 @@ public final class NativeCore {
     return NativeLibrary.call(() -> (int) CoreFunctions.CALM_THREADS.invokeExact());
   }
 
-  /** Which sides of a section can see each other; {@code free} has a bit for each open block. */
-  public long visgraph(int[] free) {
-    return NativeLibrary.call(
-        () -> (long) CoreFunctions.VISGRAPH.invokeExact(MemorySegment.ofArray(free)));
-  }
-
-  /** Joins faces; returns how many are left in {@code out}. */
-  public int greedyMerge(long[] keys, int[] out) {
-    return NativeLibrary.call(() ->
-        (int)
-            CoreFunctions.GREEDY_MERGE.invokeExact(
-                MemorySegment.ofArray(keys), MemorySegment.ofArray(out)));
-  }
-
-  /** Whether the joining does anything. */
+  /** Whether equal faces next to each other are joined into one. */
   public void mergeFaces(boolean merge) {
     NativeLibrary.run(() -> {
       CoreFunctions.SET_MERGE_FACES.invokeExact(merge ? 1 : 0);
     });
-  }
-
-  /** Writes the order of the first {@code n} keys, biggest first. */
-  public void radixSortDescending(float[] keys, int n, int[] out) {
-    NativeLibrary.run(() -> {
-      CoreFunctions.RADIX_SORT.invokeExact(
-          MemorySegment.ofArray(keys), n, MemorySegment.ofArray(out));
-    });
-  }
-
-  /** Returns how much of {@code out} it filled, or less than 0 if it can't do this section. */
-  public int meshBlocks(MeshInput in, int[] out, boolean lod) {
-    return NativeLibrary.call(() ->
-        (int)
-            CoreFunctions.MESH_BLOCKS.invokeExact(
-                MemorySegment.ofArray(in.cells()),
-                in.cellCount(),
-                MemorySegment.ofArray(in.quads()),
-                in.quadCount(),
-                MemorySegment.ofArray(in.flags()),
-                MemorySegment.ofArray(in.light()),
-                in.shades(),
-                MemorySegment.ofArray(in.fluids()),
-                in.fluidCount(),
-                MemorySegment.ofArray(in.fluidGroup()),
-                MemorySegment.ofArray(in.fluidHeight()),
-                MemorySegment.ofArray(out),
-                out.length,
-                lod ? 1 : 0));
   }
 
   /** Packs the first {@code length} bytes; the result is empty if that isn't possible. */

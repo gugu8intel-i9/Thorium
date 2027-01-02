@@ -171,10 +171,10 @@ pub fn begin() {
     BENCH.with(|b| b.borrow_mut().started = Instant::now());
 }
 
-/// Finishes the job with a mesh made before from the same blocks, if there is one. Also true if nobody waits for the
-/// job any more.
-pub fn reuse(number: i32, ids: &[i32], light: &[u8]) -> bool {
-    let Some(job) = lock().as_ref().and_then(|w| w.jobs.get(&number).cloned()) else { return true };
+/// Finishes the job with a mesh made before from the same blocks, if there is one, and returns 0; also if nobody waits
+/// for the job any more. Otherwise 1 if a whole mesh is needed, 2 for the simpler one for far away.
+pub fn reuse(number: i32, ids: &[i32], light: &[u8]) -> i32 {
+    let Some(job) = lock().as_ref().and_then(|w| w.jobs.get(&number).cloned()) else { return 0 };
     let hash = cache::hash(ids, light, job.far);
     let found = lock().as_mut().and_then(|w| w.cache.get(section_key(job.at[0], job.at[1], job.at[2]), hash));
     let started = BENCH.with(|b| {
@@ -182,9 +182,9 @@ pub fn reuse(number: i32, ids: &[i32], light: &[u8]) -> bool {
         bench.hash = hash;
         bench.started
     });
-    let Some(mesh) = found else { return false };
+    let Some(mesh) = found else { return 1 + job.far as i32 };
     hand_in(number, &job, mesh, started);
-    true
+    0
 }
 
 /// Builds the job's mesh. `free` has a bit for each block that can be seen through, by rows.

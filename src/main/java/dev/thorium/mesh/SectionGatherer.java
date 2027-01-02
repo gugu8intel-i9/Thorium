@@ -1,17 +1,12 @@
 package dev.thorium.mesh;
 
-import dev.thorium.render.SpriteAnimation;
 import dev.thorium.world.SectionSnapshot;
-import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.color.block.BlockTintSource;
-import net.minecraft.client.renderer.block.FluidStateModelSet;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -20,7 +15,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/** Collects what the mesh kernels need from Minecraft's world and models. Used by one thread. */
+/** Collects what the mesh kernel needs from Minecraft's world and models. Used by one thread. */
 final class SectionGatherer {
   private static final Direction[] DIRECTIONS = Direction.values();
   final SectionScan scan = new SectionScan();
@@ -32,24 +27,19 @@ final class SectionGatherer {
   private final IntBuilder cells = new IntBuilder();
   private final IntBuilder quads = new IntBuilder();
   private final float[] shade = new float[DIRECTIONS.length];
-  private final Set<SpriteContents> animated = new ReferenceOpenHashSet<>();
+  private final IntBuilder animated = new IntBuilder();
   private final List<BlockStateModelPart> parts = new ArrayList<>();
   private final RandomSource random = RandomSource.create();
   private final MutableBlockPos pos = new MutableBlockPos();
   private SectionSnapshot snapshot;
   private boolean solidLeaves;
   private int build;
-  private int quadsToEmit;
 
-  SectionGatherer(
-      BlockStateTable table,
-      BlockColors colors,
-      FluidStateModelSet fluidModels,
-      ModelEncoder models) {
-    this.table = table;
-    this.colors = colors;
+  SectionGatherer(ThoriumMesher.Looks looks, ModelEncoder models) {
+    this.table = looks.table();
+    this.colors = looks.colors();
     this.models = models;
-    this.fluids = new FluidGatherer(fluidModels, models);
+    this.fluids = new FluidGatherer(looks.fluids(), models);
   }
 
   /** Reads which blocks there are, and returns whether any can be drawn. */
@@ -66,7 +56,6 @@ final class SectionGatherer {
   MeshInput gather(int leaves) {
     this.solidLeaves = leaves == ThoriumMesher.OUTER_LEAVES_ONLY;
     this.build++;
-    this.quadsToEmit = 0;
     this.cells.clear();
     this.quads.clear();
     this.animated.clear();
@@ -77,22 +66,10 @@ final class SectionGatherer {
     }
     this.scan.visit(this.snapshot, leaves, this::block);
     return new MeshInput(
-        new MeshInput.Items(this.cells, this.quads, this.fluids.records()),
+        new MeshInput.Items(this.cells, this.quads, this.fluids.records(), this.animated),
         new MeshInput.Around(
             this.scan.flags, this.light, this.fluids.groups(), this.fluids.heights()),
         this.shade);
-  }
-
-  /** The most quads that the last gathered input can turn into. */
-  int quadBound() {
-    return this.quadsToEmit
-        + this.fluids.records().size / MeshInput.FLUID_INTS * MeshInput.FLUID_QUADS;
-  }
-
-  SpriteAnimation.Seen[] animatedSprites() {
-    return this.animated.isEmpty()
-        ? ThoriumMesh.NO_SPRITES
-        : this.animated.toArray(SpriteAnimation.Seen[]::new);
   }
 
   private void block(SectionScan.BlockPlace place, int visible) {
@@ -125,9 +102,8 @@ final class SectionGatherer {
     if (!variant.addedTo(this.build)) {
       variant.addTo(this.build, this.quads.size / MeshInput.QUAD_INTS);
       this.quads.addAll(variant.quads(), 0, variant.quadInts());
-      this.animated.addAll(variant.animated());
+      this.animated.addAll(variant.animated(), 0, variant.animated().length);
     }
-    this.quadsToEmit += variant.quadCount();
     this.cell(index, visible, variant);
   }
 
