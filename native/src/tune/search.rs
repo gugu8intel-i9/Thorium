@@ -12,6 +12,7 @@ pub struct Search {
     /// Whole-frame times drift while the game warms up, so each setting takes turns with the best one so far: best,
     /// new, best, new. It wins only if it was faster both times.
     pub in_pairs: bool,
+    pub start: Variant,
     settings: VecDeque<Setting>,
     queue: VecDeque<Variant>,
     rows: Vec<String>,
@@ -31,6 +32,7 @@ impl Search {
             if plain { &[regions, samplings, pieces] } else { &[flat, gaps, regions, samplings, merging] };
         Search {
             in_pairs: plain,
+            start,
             settings: settings.iter().copied().collect(),
             queue: VecDeque::new(),
             rows: Vec::new(),

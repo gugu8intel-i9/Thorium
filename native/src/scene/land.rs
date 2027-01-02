@@ -436,10 +436,10 @@ impl Land {
         result
     }
 
-    /// Whether nothing in view is left to build.
+    /// Whether nothing is being built or could be. Sections at the edge wait for neighbours that may never come.
     pub fn all_built(&self) -> bool {
         let idle = workshop::lock().as_ref().is_none_or(|shop| shop.in_flight() == 0);
-        idle && self.visible.iter().all(|&slot| self.world.sections[slot].built)
+        idle && self.world.queue.ready() == 0
     }
 
     /// In the order LandStats.java names them.

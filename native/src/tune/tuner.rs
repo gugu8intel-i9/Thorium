@@ -8,6 +8,8 @@ use std::sync::atomic::Ordering;
 
 const SECOND: i64 = 1_000_000_000;
 const REBUILD: i64 = 40 * SECOND;
+/// It takes a moment until the first builders are sent.
+const START: i64 = SECOND;
 const SETTLE: i64 = 3 * SECOND / 2;
 const SETTLE_PAIR: i64 = SECOND / 2;
 const MEASURE: i64 = 2 * SECOND;
@@ -20,7 +22,7 @@ pub struct Tick {
     pub now: i64,
     /// The game is paused or in the background.
     pub held: bool,
-    /// Every section in view is built.
+    /// Nothing is being built or waits for a builder.
     pub all_built: bool,
     /// How long the card took to draw the land, in milliseconds, where the driver tells it.
     pub card_ms: Option<f64>,
@@ -38,7 +40,8 @@ struct Run {
     hiding: Option<Trial>,
     phase: Phase,
     phase_start: i64,
-    card_timed: bool,
+    /// Whether the card's own times are compared, or those of whole frames; None until the first measurement.
+    card_timed: Option<bool>,
     samples: Vec<f64>,
 }
 
@@ -85,7 +88,7 @@ impl Tuner {
             hiding: None,
             phase: Phase::Settling,
             phase_start: now,
-            card_timed: false,
+            card_timed: None,
             samples: Vec::new(),
         });
         self.set(first);
@@ -115,9 +118,19 @@ impl Tuner {
             (run.phase, run.phase_start) = (Phase::Settling, tick.now);
             return;
         }
+        let by_card = run.hiding.is_none() && run.card_timed == Some(true);
+        if by_card && tick.card_ms.is_none() {
+            // The driver's times turned out to be wrong: those so far are worth nothing.
+            run.search = Search::new(run.search.start, self.plain);
+            run.card_timed = Some(false);
+            let first = run.search.start;
+            (run.phase, run.phase_start) = (Phase::Settling, tick.now);
+            self.try_out(first);
+            return;
+        }
         match run.phase {
             Phase::Rebuilding => {
-                if tick.all_built || passed > REBUILD {
+                if tick.all_built && passed > START || passed > REBUILD {
                     (run.phase, run.phase_start) = (Phase::Settling, tick.now);
                 }
             }
@@ -125,13 +138,14 @@ impl Tuner {
                 if passed >= if in_pairs { SETTLE_PAIR } else { SETTLE } {
                     (run.phase, run.phase_start) = (Phase::Measuring, tick.now);
                     run.samples.clear();
-                    // Drivers that need plain vertices also get timers wrong; whole frames are what the player feels. So
-                    // are they for hiding, which costs processor time and saves drawing.
-                    run.card_timed = run.hiding.is_none() && !self.plain && tick.card_ms.is_some();
+                    // Drivers that need plain vertices also get timers wrong; whole frames are what the player feels.
+                    let usable = !self.plain && tick.card_ms.is_some();
+                    run.card_timed.get_or_insert(usable);
                 }
             }
             Phase::Measuring => {
-                let card = tick.card_ms.filter(|_| run.card_timed);
+                // Whole frames for hiding as well: it costs processor time and saves drawing.
+                let card = tick.card_ms.filter(|_| by_card);
                 let sample = card.map_or(interval as f64 / 1e6, |ms| ms.max(drawing_ms));
                 if run.samples.len() < MOST_SAMPLES {
                     run.samples.push(sample);
@@ -271,6 +285,38 @@ mod tests {
         tuner.stop();
         assert_eq!(tuner.way, Some(Way::Card));
         assert!(!tuner.running());
+    }
+
+    #[test]
+    fn starts_over_when_the_cards_times_turn_out_wrong() {
+        let mut tuner = Tuner::new(false);
+        let mut now = SECOND;
+        tuner.start(now);
+        while tuner.running() {
+            now += if tuner.variant.regions { FRAME / 2 } else { FRAME };
+            let card_ms = (now < 10 * SECOND).then_some(0.1);
+            tuner.frame(Tick { now, all_built: true, card_ms, ..Tick::default() }, false);
+        }
+        assert!(tuner.variant.regions);
+        assert!(tuner.last_table[1..].iter().all(|row| !row.starts_with("    0.10")), "{:?}", tuner.last_table);
+    }
+
+    #[test]
+    fn waits_for_a_rebuilt_world() {
+        let mut tuner = Tuner::new(false);
+        let mut now = SECOND;
+        tuner.start(now);
+        while !std::mem::take(&mut tuner.rebuild) {
+            now += FRAME;
+            tuner.frame(Tick { now, ..Tick::default() }, false);
+        }
+        let changed = now;
+        let single = tuner.variant;
+        while tuner.variant == single && tuner.running() {
+            now += FRAME;
+            tuner.frame(Tick { now, all_built: now - changed > 5 * SECOND, ..Tick::default() }, false);
+        }
+        assert!((8 * SECOND..10 * SECOND).contains(&(now - changed)), "{}", now - changed);
     }
 
     #[test]
