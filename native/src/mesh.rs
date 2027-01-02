@@ -146,9 +146,9 @@ pub struct Inputs<'a> {
 }
 
 pub struct Kernel {
-    grid: [Vec<i32>; 12],
-    free: [Vec<i32>; 3],
-    centroids: Vec<f32>,
+    pub grid: [Vec<i32>; 12],
+    pub free: [Vec<i32>; 3],
+    pub centroids: Vec<f32>,
     keys: Vec<i64>, // 12 x 4096
     touched: [u32; 12],
     palette: HashMap<i64, i32>,
@@ -158,8 +158,8 @@ pub struct Kernel {
     vx: [f32; 4],
     vy: [f32; 4],
     vz: [f32; 4],
-    merge_input: i32,
-    merge_output: i32,
+    pub merge_input: i32,
+    pub merge_output: i32,
     /// Simple far mesh: flat shading per face, tints rounded, faces always merged.
     lod: bool,
 }

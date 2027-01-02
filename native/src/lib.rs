@@ -8,6 +8,7 @@ pub mod kernels;
 pub mod mesh;
 pub mod mips;
 pub mod raster;
+pub mod scene;
 pub mod shaders;
 pub mod threads;
 
