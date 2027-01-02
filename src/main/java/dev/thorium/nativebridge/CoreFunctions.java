@@ -14,8 +14,6 @@ final class CoreFunctions {
       NativeLibrary.link("thorium_background_thread", FunctionDescriptor.ofVoid());
   static final MethodHandle CALM_THREADS =
       NativeLibrary.link("thorium_calm_threads", FunctionDescriptor.of(INT));
-  static final MethodHandle SET_MERGE_FACES =
-      NativeLibrary.link("thorium_set_merge_faces", FunctionDescriptor.ofVoid(INT));
   static final MethodHandle LZ4_COMPRESS =
       NativeLibrary.linkHeap(
           "thorium_lz4_compress", FunctionDescriptor.of(INT, ADDR, INT, ADDR, INT));

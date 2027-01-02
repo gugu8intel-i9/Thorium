@@ -1,6 +1,7 @@
 //! A picture of the land, shown again instead of drawing the land while nothing in it has changed: between two game
 //! ticks, as long as the player neither moves nor looks around.
 
+use crate::tune::variant::Variant;
 use super::gl::*;
 use super::Gpu;
 use std::time::{Duration, Instant};
@@ -28,7 +29,7 @@ pub struct Moment {
     /// How many meshes had been sent to the card.
     pub uploads: u64,
     /// The way it is drawn.
-    pub variant: i32,
+    pub variant: Variant,
 }
 
 #[derive(Default)]

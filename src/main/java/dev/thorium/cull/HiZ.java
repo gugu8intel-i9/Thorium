@@ -9,7 +9,6 @@ import dev.thorium.gpu.Gpu;
 import dev.thorium.nativebridge.Land;
 import dev.thorium.nativebridge.NativeLibrary;
 import dev.thorium.render.ProjectionCapture;
-import dev.thorium.render.TerrainTuner;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
@@ -24,8 +23,7 @@ public final class HiZ {
   private static final int MATRIX_FLOATS = 16;
   private static final int ENABLED = 1;
   private static final int ON_PROCESSOR = 2;
-  private static final int COMPARING = 4;
-  private static final int ZERO_TO_ONE = 8;
+  private static final int ZERO_TO_ONE = 4;
 
   private HiZ() {}
 
@@ -53,7 +51,6 @@ public final class HiZ {
   private static int wishes() {
     return (enabled() ? ENABLED : 0)
         | (ThoriumConfig.get().rasterOcclusion ? ON_PROCESSOR : 0)
-        | (TerrainTuner.INSTANCE.running() ? COMPARING : 0)
         | (RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? ZERO_TO_ONE : 0);
   }
 

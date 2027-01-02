@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 /** The Rust core, where it loads; without it Minecraft draws the land itself. */
 public final class NativeCore {
-  private static final int ABI_VERSION = 14;
+  private static final int ABI_VERSION = 15;
 
   private NativeCore() {}
 
@@ -53,13 +53,6 @@ public final class NativeCore {
    */
   public int calmThreads() {
     return NativeLibrary.call(() -> (int) CoreFunctions.CALM_THREADS.invokeExact());
-  }
-
-  /** Whether equal faces next to each other are joined into one. */
-  public void mergeFaces(boolean merge) {
-    NativeLibrary.run(() -> {
-      CoreFunctions.SET_MERGE_FACES.invokeExact(merge ? 1 : 0);
-    });
   }
 
   /** Packs the first {@code length} bytes; the result is empty if that isn't possible. */

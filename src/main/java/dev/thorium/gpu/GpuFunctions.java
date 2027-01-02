@@ -21,8 +21,8 @@ final class GpuFunctions {
       NativeLibrary.link("thorium_gpu_profiler_begin_frame", FunctionDescriptor.of(INT, ADDR));
   static final MethodHandle PROFILER_MARK =
       NativeLibrary.link("thorium_gpu_profiler_mark", FunctionDescriptor.ofVoid(INT));
-  static final MethodHandle FLUSH =
-      NativeLibrary.link("thorium_gpu_flush", FunctionDescriptor.ofVoid());
+  static final MethodHandle PART_DONE =
+      NativeLibrary.link("thorium_gpu_part_done", FunctionDescriptor.ofVoid());
   static final MethodHandle GET_INTEGERS =
       NativeLibrary.linkHeap("thorium_gpu_get_integers", FunctionDescriptor.ofVoid(INT, ADDR, INT));
   static final MethodHandle RENDERER =

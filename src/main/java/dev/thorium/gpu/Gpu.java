@@ -115,9 +115,9 @@ public final class Gpu {
   }
 
   /** Has the driver start on what it was given. */
-  public void flush() {
+  public void partDone() {
     NativeLibrary.run(() -> {
-      GpuFunctions.FLUSH.invokeExact();
+      GpuFunctions.PART_DONE.invokeExact();
     });
   }
 

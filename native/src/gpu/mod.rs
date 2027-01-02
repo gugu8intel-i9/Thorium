@@ -43,6 +43,9 @@ pub struct Gpu {
     pub profiler: profiler::Profiler,
     pub hiz: hiz::Hiz,
     pub terrain: Option<terrain::Terrain>,
+    /// Renderers that run on the processor start on a batch only once it is handed over: this keeps them busy.
+    pub hand_over: bool,
+    pub on_processor: bool,
 }
 
 struct Slot(UnsafeCell<Option<Gpu>>);
@@ -79,6 +82,8 @@ pub unsafe fn init(addresses: &[usize]) -> i32 {
                 profiler: profiler::Profiler::default(),
                 hiz: hiz::Hiz::default(),
                 terrain: None,
+                hand_over: false,
+            on_processor: false,
             });
             0
         }
@@ -90,6 +95,15 @@ pub fn ms_since(t: Instant) -> f64 {
 }
 
 impl Gpu {
+    /// The name of the graphics card.
+    pub fn renderer(&self) -> String {
+        let name = unsafe { (self.gl.glGetString)(gl::RENDERER) };
+        if name.is_null() {
+            return String::new();
+        }
+        unsafe { std::ffi::CStr::from_ptr(name as *const std::ffi::c_char) }.to_string_lossy().into_owned()
+    }
+
     pub fn note(&mut self, text: String) {
         self.notes.push(text);
     }

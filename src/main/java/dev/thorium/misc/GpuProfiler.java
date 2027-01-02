@@ -24,7 +24,6 @@ public final class GpuProfiler implements ProfilerFiller {
   private int depth;
   private @Nullable Gpu gpu;
   private boolean timing;
-  private boolean handOver;
   private long timeUntil;
 
   private GpuProfiler() {}
@@ -45,14 +44,6 @@ public final class GpuProfiler implements ProfilerFiller {
     // Waiting slows those frames down: only for someone looking at the numbers, never while
     // comparing settings.
     return GpuTimes.byWaiting() ? watched && !comparing : watched || comparing;
-  }
-
-  /**
-   * Software renderers draw a batch only once it is handed over; handing over each part of the
-   * frame keeps them busy.
-   */
-  public void handOverEachPart(boolean value) {
-    this.handOver = value;
   }
 
   /** Starts timing a frame. */
@@ -109,8 +100,8 @@ public final class GpuProfiler implements ProfilerFiller {
     this.depth++;
     if (own != parent) {
       this.begin(own);
-      if (this.handOver && this.gpu != null) {
-        this.gpu.flush();
+      if (this.gpu != null) {
+        this.gpu.partDone();
       }
     }
   }

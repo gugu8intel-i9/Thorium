@@ -32,18 +32,14 @@ final class FrameBlock {
   private static final int FAST_SAMPLING = 17;
   private static final int SMOOTH_SAMPLING = 18;
   private static final int ANISOTROPY = 19;
-  private static final int SIMPLE_MIP = 20;
-  private static final int WATER_MASK = 21;
-  private static final int PIECE_QUADS = 22;
-  private static final int TIME = 23;
-  private static final int MAY_KEEP = 24;
-  private static final int TICK = 25;
-  private static final int VARIANT = 26;
-  private static final int INTS = 27;
+  private static final int WATER_MASK = 20;
+  private static final int TIME = 21;
+  private static final int MAY_KEEP = 22;
+  private static final int TICK = 23;
+  private static final int INTS = 24;
   private static final int MATRIX_FLOATS = 16;
   private static final int FADE = 16;
   private static final int FLOATS = 17;
-  private static final int QUADS_IN_A_PIECE = 4096;
   private static final double MILLIS = 1000.0;
   private final MemorySegment ints = Land.memory(ValueLayout.JAVA_INT, INTS);
   private final MemorySegment floats = Land.memory(ValueLayout.JAVA_FLOAT, FLOATS);
@@ -89,7 +85,7 @@ final class FrameBlock {
     this.set(TIME, (int) Util.getMillis());
   }
 
-  void textures(int sampling) {
+  void textures() {
     this.atlas(
         Minecraft.getInstance()
             .getTextureManager()
@@ -97,7 +93,7 @@ final class FrameBlock {
             .textureView()
             .texture());
     this.set(LIGHTMAP, GlIds.texture(Minecraft.getInstance().gameRenderer.lightmap().texture()));
-    this.filtering(Minecraft.getInstance().options, sampling);
+    this.filtering(Minecraft.getInstance().options);
   }
 
   private void atlas(GpuTexture atlas) {
@@ -107,33 +103,25 @@ final class FrameBlock {
     this.set(ATLAS_LEVELS, atlas.getMipLevels());
   }
 
-  private void filtering(Options options, int sampling) {
+  private void filtering(Options options) {
     TextureFilteringMethod filtering = options.textureFiltering().get();
     boolean smooth =
         filtering == TextureFilteringMethod.RGSS
             && !PartCosts.skips(PartCosts.Part.SMOOTH_TEXTURES);
-    boolean fast = ThoriumConfig.get().fastTextureFiltering && !smooth;
-    int fastKind = sampling == TerrainVariant.NEAREST_MIP ? 2 : 1;
-    this.set(FAST_SAMPLING, fast ? fastKind : 0);
+    this.set(FAST_SAMPLING, ThoriumConfig.get().fastTextureFiltering && !smooth);
     this.set(SMOOTH_SAMPLING, smooth);
-    boolean anisotropic =
-        filtering == TextureFilteringMethod.ANISOTROPIC
-            && sampling == TerrainVariant.NORMAL_SAMPLING;
+    boolean anisotropic = filtering == TextureFilteringMethod.ANISOTROPIC;
     this.set(ANISOTROPY, anisotropic ? options.maxAnisotropyValue() : 1);
-    this.set(SIMPLE_MIP, sampling == TerrainVariant.SIMPLE_MIP);
   }
 
-  /** {@code inPieces} hands each kind to the driver bit by bit. */
-  void pass(boolean translucent, int waterMask, boolean inPieces) {
+  void pass(boolean translucent, int waterMask) {
     this.set(TRANSLUCENT, translucent);
     this.set(WATER_MASK, translucent ? waterMask : 0);
-    this.set(PIECE_QUADS, inPieces ? QUADS_IN_A_PIECE : 0);
   }
 
   /** Whether a picture of the land kept since this tick may be shown instead. */
-  void keeping(boolean mayKeep, TerrainVariant variant) {
+  void keeping(boolean mayKeep) {
     this.set(MAY_KEEP, mayKeep);
     this.set(TICK, SpriteAnimation.ticks());
-    this.set(VARIANT, variant.hashCode());
   }
 }

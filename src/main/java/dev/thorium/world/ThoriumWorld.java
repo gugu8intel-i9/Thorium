@@ -102,7 +102,7 @@ public final class ThoriumWorld {
     this.closeLevel();
     if (this.pipeline == null) {
       this.pipeline = new TerrainPipeline();
-      TerrainTuner.INSTANCE.applySaved(this.pipeline);
+      TerrainTuner.applySaved();
     }
     LeavesBlock.setCutoutLeaves(options.cutoutLeaves().get());
     final long start = System.nanoTime();
@@ -187,7 +187,7 @@ public final class ThoriumWorld {
     ProjectionCapture.viewProjection(camera, this.viewProjection);
     ProfilerFiller profiler = Profiler.get();
     profiler.push("thorium_chunk_updates");
-    this.manager.update(frame(camera.pos, this.pipeline.style()), this.viewProjection);
+    this.manager.update(frame(camera.pos, this.pipeline.leftOut()), this.viewProjection);
     profiler.popPush("thorium_visibility");
     SpriteAnimation.nextFrame();
     this.manager.look();

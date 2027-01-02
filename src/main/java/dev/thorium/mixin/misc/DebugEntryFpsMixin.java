@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import dev.thorium.compat.Shaders;
 import dev.thorium.misc.FrameReport;
 import dev.thorium.nativebridge.LandStats;
+import dev.thorium.nativebridge.Tuning;
 import dev.thorium.render.TerrainPipeline;
 import dev.thorium.world.ThoriumWorld;
 import net.fabricmc.loader.api.FabricLoader;
@@ -50,7 +51,7 @@ class DebugEntryFpsMixin {
           + " renderer, tier "
           + pipeline.tier()
           + " ("
-          + pipeline.variant().describe()
+          + Tuning.read(Tuning.Text.WORDS)
           + "), "
           + stats.get(LandStats.Count.OPAQUE_FACES) / 1000L
           + "k quads, "

@@ -436,7 +436,13 @@ impl Land {
         result
     }
 
-    /// In the order TerrainStats.java names them.
+    /// Whether nothing in view is left to build.
+    pub fn all_built(&self) -> bool {
+        let idle = workshop::lock().as_ref().is_none_or(|shop| shop.in_flight() == 0);
+        idle && self.visible.iter().all(|&slot| self.world.sections[slot].built)
+    }
+
+    /// In the order LandStats.java names them.
     pub fn stats(&self) -> [i64; STATS] {
         let mut out = [0; STATS];
         let sections = &self.world.sections;

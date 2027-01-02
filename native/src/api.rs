@@ -12,7 +12,11 @@ use crate::scene::plan::Style;
 use crate::scene::workshop;
 use crate::{copy_str, guard, sl, sl_mut};
 use std::cell::UnsafeCell;
-use std::time::Duration;
+use crate::clouds::{Clouds, Cone, Map, Spot, FACE_BYTES};
+use crate::tune::hiding::Way;
+use crate::tune::tuner::{Tick, Tuner};
+use crate::tune::variant::{self, Variant};
+use std::time::{Duration, Instant};
 
 /// What only the render thread touches.
 struct Own<T>(UnsafeCell<Option<T>>);
@@ -21,6 +25,8 @@ unsafe impl<T> Sync for Own<T> {}
 
 static LAND: Own<Land> = Own(UnsafeCell::new(None));
 static OCCLUSION: Own<Occlusion> = Own(UnsafeCell::new(None));
+static TUNER: Own<Tuner> = Own(UnsafeCell::new(None));
+static CLOUDS: Own<(Cone, Clouds)> = Own(UnsafeCell::new(None));
 
 unsafe fn land() -> Option<(&'static mut Gpu, &'static mut Land)> {
     gpu::get().zip((*LAND.0.get()).as_mut())
@@ -28,6 +34,14 @@ unsafe fn land() -> Option<(&'static mut Gpu, &'static mut Land)> {
 
 unsafe fn occlusion() -> &'static mut Occlusion {
     (*OCCLUSION.0.get()).get_or_insert_with(Occlusion::default)
+}
+
+unsafe fn tuner() -> &'static mut Tuner {
+    (*TUNER.0.get()).get_or_insert_with(Tuner::default)
+}
+
+unsafe fn clouds() -> &'static mut (Cone, Clouds) {
+    (*CLOUDS.0.get()).get_or_insert_with(|| (Cone::ALL, Clouds::default()))
 }
 
 /// As many of these as fit, one after the other; returns how many.
@@ -44,9 +58,10 @@ unsafe fn hand_over<const N: usize>(rows: &[[i32; N]], out: *mut i32, most: i32)
 pub unsafe extern "C" fn thorium_occlusion_begin(matrix: *const f32, camera: *const f64, wishes: i32) {
     guard((), || {
         let wish = |bit: i32| wishes >> bit & 1 != 0;
+        let comparing = tuner().running();
         let (m, c) = (sl(matrix, 16), sl(camera, 3));
-        let eye = Eye { matrix: std::array::from_fn(|i| m[i]), camera: [c[0], c[1], c[2]], zero_to_one: wish(3) };
-        occlusion().begin(gpu::get(), eye, Wishes { enabled: wish(0), raster: wish(1), comparing: wish(2) });
+        let eye = Eye { matrix: std::array::from_fn(|i| m[i]), camera: [c[0], c[1], c[2]], zero_to_one: wish(2) };
+        occlusion().begin(gpu::get(), eye, Wishes { enabled: wish(0), raster: wish(1), comparing });
     })
 }
 
@@ -81,6 +96,9 @@ pub unsafe extern "C" fn thorium_land_create(plain: i32, budget: i64, distance: 
             return -1;
         }
         let nothing = Opening { heights: (0, -1), builders: 1, cache_bytes: 0, tile_size: 1 };
+        let name = g.renderer().to_lowercase();
+        g.on_processor = ["llvmpipe", "softpipe", "software"].iter().any(|known| name.contains(known));
+        *TUNER.0.get() = Some(Tuner::new(plain != 0));
         *LAND.0.get() = Some(Land::new(g, plain != 0, budget, distance, &nothing));
         0
     })
@@ -133,17 +151,17 @@ pub unsafe extern "C" fn thorium_land_is_built(x: i32, y: i32, z: i32) -> i32 {
 }
 
 /// The numbers come as: camera (3), view distance in chunks, Minecraft's clock, cave culling, distance of the simpler
-/// mesh, occlusion, milliseconds for chunk work, gap, regions, face culling, plant distance, ends of the fog (2).
-unsafe fn frame(numbers: *const f64, matrix: *const f32, plain: bool) -> Frame {
-    let (n, m) = (sl(numbers, 15), sl(matrix, 16));
+/// mesh, occlusion, milliseconds for chunk work, face culling, plant distance, ends of the fog (2).
+unsafe fn frame(numbers: *const f64, matrix: *const f32, plain: bool, variant: &Variant) -> Frame {
+    let (n, m) = (sl(numbers, 13), sl(matrix, 16));
     let style = Style {
-        gap: n[9] as i64,
+        gap: variant.gap_for(plain) as i64,
         exact: plain,
-        regions: n[10] != 0.0,
-        face_culling: n[11] != 0.0,
-        detail: n[12] as i32,
-        fog_edge: n[13] as f32,
-        fog_around: n[14] as f32,
+        regions: variant.regions,
+        face_culling: n[9] != 0.0,
+        detail: n[10] as i32,
+        fog_edge: n[11] as f32,
+        fog_around: n[12] as f32,
     };
     Frame {
         view: View::new([n[0], n[1], n[2]], n[3] as i32),
@@ -171,7 +189,7 @@ pub unsafe extern "C" fn thorium_land_update(
 ) {
     guard((), || {
         let Some((g, land)) = land() else { return };
-        let frame = frame(numbers, matrix, land.is_plain());
+        let frame = frame(numbers, matrix, land.is_plain(), &tuner().variant);
         let mut back = Vec::new();
         let batch = land.update(g, frame, (&mut back, most.max(0) as usize));
         let rows: Vec<[i32; 5]> = batch.slots.iter().take(most.max(0) as usize).map(|&slot| land.candidate(slot)).collect();
@@ -208,13 +226,18 @@ pub unsafe extern "C" fn thorium_land_look(sprites: *mut i32, entities: *mut i32
     })
 }
 
-const DRAW_INTS: usize = 27;
+const DRAW_INTS: usize = 24;
+/// How many faces at a time a renderer gets that wants them bit by bit.
+const PIECE: usize = 4096;
 
 /// Draws one pass. The order of the numbers is FrameBlock.java's.
 #[no_mangle]
 pub unsafe extern "C" fn thorium_land_draw(ints: *const i32, floats: *const f32) -> i32 {
     guard(-1, || {
         let Some((g, land)) = land() else { return 0 };
+        let start = Instant::now();
+        let variant = tuner().variant;
+        g.hand_over = land.is_plain() && variant.in_pieces(g.on_processor);
         let (p, f) = (sl(ints, DRAW_INTS), sl(floats, 17));
         let stretch = |at: usize| Stretch { buffer: p[at] as u32, from: p[at + 1] as isize, bytes: p[at + 2] as isize };
         let target = Target { color: p[1] as u32, depth: p[2] as u32, width: p[3], height: p[4] };
@@ -225,17 +248,26 @@ pub unsafe extern "C" fn thorium_land_draw(ints: *const i32, floats: *const f32)
             fog: stretch(6),
             projection: stretch(9),
             lightmap: p[16] as u32,
-            sampling: Sampling { fast: p[17], smooth: p[18] != 0, anisotropy: p[19], simple_mip: p[20] != 0 },
-            water_mask: p[21].max(0) as u32,
-            piece_quads: p[22].max(0) as usize,
-            time: p[23],
+            sampling: Sampling {
+                fast: if p[17] == 0 { 0 } else { 1 + (variant.sampling == variant::Sampling::NearestMip) as i32 },
+                smooth: p[18] != 0,
+                anisotropy: if variant.sampling == variant::Sampling::Normal { p[19] } else { 1 },
+                simple_mip: variant.sampling == variant::Sampling::SimpleMip,
+            },
+            water_mask: p[20].max(0) as u32,
+            piece_quads: if g.hand_over { PIECE } else { 0 },
+            time: p[21],
             view: std::array::from_fn(|i| f[i]),
             fade_ms: f[16],
             ..Pass::default()
         };
         let atlas = Atlas { texture: p[12] as u32, width: p[13], height: p[14], levels: p[15] };
-        let moment = Moment { target, sky: pass.sky, view: pass.view, tick: p[25], variant: p[26], ..Moment::default() };
-        land.draw(g, pass, atlas, (p[24] != 0).then_some(moment))
+        let moment = Moment { target, sky: pass.sky, view: pass.view, tick: p[23], variant, ..Moment::default() };
+        // Not while the ways of drawing are compared: the kept picture costs the same in all of them.
+        let keep = p[22] != 0 && !tuner().running();
+        let result = land.draw(g, pass, atlas, keep.then_some(moment));
+        tuner().draw_nanos += start.elapsed().as_nanos() as i64;
+        result
     })
 }
 
@@ -252,6 +284,97 @@ pub unsafe extern "C" fn thorium_land_stats(out: *mut i64) {
 #[no_mangle]
 pub unsafe extern "C" fn thorium_land_notes(out: *mut u8, cap: i32) -> i32 {
     guard(0, || gpu::get().map_or(0, |g| copy_str(&g.take_notes(), out, cap)))
+}
+
+// ------------------------------------------------------------------ the tuner
+
+/// Draws the land the way an earlier tuning found.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_tuner_restore(text: *const u8, length: i32) {
+    guard((), || {
+        let text = String::from_utf8_lossy(sl(text, length.max(0) as usize));
+        tuner().set(Variant::decode(&text));
+        tuner().rebuild = false;
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_tuner_start(now: i64) {
+    guard((), || tuner().start(now))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_tuner_stop() {
+    guard((), || tuner().stop())
+}
+
+/// Called after every frame. `held` is whether the game is paused or in the background, `hides` whether the player wants
+/// hidden things left out; `card_ms` is how long the card takes for the land, below 0 if that isn't known. Returns bits:
+/// 1 it is tuning, 2 the world has to be built again; and above them, unless 0, one more than the [`Way`] to hide things
+/// from now on.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_tuner_frame(now: i64, held: i32, hides: i32, card_ms: f64) -> i32 {
+    guard(0, || {
+        let tuner = tuner();
+        if tuner.running() {
+            let all_built = land().is_some_and(|(_, land)| land.all_built());
+            let card_ms = (card_ms >= 0.0).then_some(card_ms);
+            tuner.frame(Tick { now, held: held != 0, all_built, card_ms }, hides != 0);
+        }
+        let way = match tuner.way.take() {
+            None => 0,
+            Some(Way::Card) => 1,
+            Some(Way::Processor) => 2,
+            Some(Way::Off) => 3,
+        };
+        tuner.running() as i32 | (std::mem::take(&mut tuner.rebuild) as i32) << 1 | way << 2
+    })
+}
+
+/// 0 what to tell the player now, 1 the way the land is drawn for the config file, 2 the same in words, 3 what the last
+/// tuning measured.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_tuner_text(which: i32, out: *mut u8, cap: i32) -> i32 {
+    guard(0, || {
+        let tuner = tuner();
+        let text = match which {
+            0 => std::mem::take(&mut tuner.lines).join("\n"),
+            1 => tuner.variant.encode(),
+            2 => tuner.variant.describe(),
+            _ => tuner.last_table.join("\n"),
+        };
+        copy_str(&text, out, cap)
+    })
+}
+
+// ------------------------------------------------------------------ the clouds
+
+/// Follows the camera, which looks along (x, y, z) at clouds that begin `bottom` above it; `half_angle` is from the
+/// middle of the screen to its corner. Returns whether the clouds must be built again.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_clouds_follow(x: f64, y: f64, z: f64, bottom: f64, half_angle: f64) -> i32 {
+    guard(1, || clouds().0.follow([x, y, z], bottom, half_angle) as i32)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn thorium_clouds_may_show(x: i32, z: i32) -> i32 {
+    guard(1, || clouds().0.may_show(x, z) as i32)
+}
+
+/// Writes the faces of the clouds; returns how many bytes. The numbers are the width and height of Minecraft's map of
+/// them, the camera's cell (x, z), how many cells around it to draw, the direction and flags of the flat side it sees,
+/// whether there are walls, and the room in `out`.
+#[no_mangle]
+pub unsafe extern "C" fn thorium_clouds_build(cells: *const i64, numbers: *const i32, out: *mut u8) -> i32 {
+    guard(0, || {
+        let &[width, height, x, z, radius, face, walls, cap] = sl(numbers, 8) else { return 0 };
+        let map = Map { cells: sl(cells, (width * height).max(0) as usize), width, height };
+        let (cone, clouds) = clouds();
+        let faces = clouds.build(&map, Spot { x, z, radius, face, walls: walls != 0 }, cone);
+        let fit = faces.len().min(cap.max(0) as usize) / FACE_BYTES * FACE_BYTES;
+        sl_mut(out, fit).copy_from_slice(&faces[..fit]);
+        fit as i32
+    })
 }
 
 // ------------------------------------------------------------------ the builders, on any thread

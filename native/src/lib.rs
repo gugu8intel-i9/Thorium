@@ -2,6 +2,7 @@
 //! Every exported function is safe to call with the arguments NativeCore.java / Gpu.java pass.
 
 mod api;
+pub mod clouds;
 pub mod cull;
 pub mod gpu;
 pub mod graph;
@@ -12,11 +13,11 @@ pub mod raster;
 pub mod scene;
 pub mod shaders;
 pub mod threads;
+pub mod tune;
 
 use std::slice;
-use std::sync::atomic::Ordering;
 
-const ABI_VERSION: i32 = 14;
+const ABI_VERSION: i32 = 15;
 
 /// Runs `f`, turning a Rust panic into `fallback` instead of tearing down the game.
 fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
@@ -51,11 +52,6 @@ pub extern "C" fn thorium_abi_version() -> i32 {
 }
 
 // ------------------------------------------------------------------ CPU kernels
-
-#[no_mangle]
-pub extern "C" fn thorium_set_merge_faces(merge: i32) {
-    kernels::MERGE_FACES.store(merge != 0, Ordering::Relaxed);
-}
 
 #[no_mangle]
 pub extern "C" fn thorium_lz4_bound(n: i32) -> i32 {
@@ -151,8 +147,8 @@ pub unsafe extern "C" fn thorium_gpu_profiler_begin_frame(out: *mut f64) -> i32 
 
 /// Hands queued work to the driver now (glFlush).
 #[no_mangle]
-pub unsafe extern "C" fn thorium_gpu_flush() {
-    if let Some(g) = gpu::get() {
+pub unsafe extern "C" fn thorium_gpu_part_done() {
+    if let Some(g) = gpu::get().filter(|g| g.hand_over) {
         (g.gl.glFlush)();
     }
 }
@@ -177,13 +173,7 @@ pub unsafe extern "C" fn thorium_gpu_get_integers(pname: i32, out: *mut i32, cou
 
 #[no_mangle]
 pub unsafe extern "C" fn thorium_gpu_renderer(out: *mut u8, cap: i32) -> i32 {
-    let Some(g) = gpu::get() else { return 0 };
-    let p = (g.gl.glGetString)(gpu::gl::RENDERER);
-    if p.is_null() {
-        return 0;
-    }
-    let s = std::ffi::CStr::from_ptr(p as *const std::ffi::c_char).to_string_lossy();
-    copy_str(&s, out, cap)
+    gpu::get().map_or(0, |g| copy_str(&g.renderer(), out, cap))
 }
 
 // ------------------------------------------------------------------ macOS VSync

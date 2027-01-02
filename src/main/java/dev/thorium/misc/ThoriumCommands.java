@@ -8,6 +8,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import dev.thorium.Thorium;
 import dev.thorium.gpu.MacCheck;
+import dev.thorium.nativebridge.Tuning;
 import dev.thorium.net.LatencyProbe;
 import dev.thorium.render.TerrainPipeline;
 import dev.thorium.render.TerrainTuner;
@@ -90,12 +91,12 @@ public final class ThoriumCommands {
     if (pipeline == null) {
       return "vanilla terrain";
     }
-    return "tier " + pipeline.tier() + ", " + pipeline.variant().describe();
+    return "tier " + pipeline.tier() + ", " + Tuning.read(Tuning.Text.WORDS);
   }
 
   private static int tune(CommandContext<FabricClientCommandSource> context) {
     if (!TerrainTuner.INSTANCE.start(line -> reply(context, line))) {
-      List<String> table = TerrainTuner.INSTANCE.lastTable();
+      List<String> table = TerrainTuner.lastTable();
       if (table.isEmpty()) {
         reply(context, "Thorium: can't tune right now.");
       }

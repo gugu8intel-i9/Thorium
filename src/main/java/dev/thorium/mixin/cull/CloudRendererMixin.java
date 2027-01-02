@@ -1,8 +1,7 @@
 package dev.thorium.mixin.cull;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import dev.thorium.cull.CloudMesher;
-import dev.thorium.cull.CloudView;
+import dev.thorium.cull.Clouds;
 import java.nio.ByteBuffer;
 import net.minecraft.client.renderer.CloudRenderer;
 import net.minecraft.world.phys.Vec3;
@@ -26,8 +25,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 class CloudRendererMixin {
   @Shadow private boolean needsRebuild;
   @Shadow private CloudRenderer.TextureData texture;
-  @Unique private final CloudView thoriumView = new CloudView();
-  @Unique private final CloudMesher thoriumMesher = new CloudMesher();
 
   @Inject(
       method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
@@ -37,7 +34,7 @@ class CloudRendererMixin {
       CallbackInfo unusedCi,
       @Local(argsOnly = true, ordinal = 0) float bottomY,
       @Local(argsOnly = true) Vec3 camera) {
-    this.needsRebuild = this.thoriumView.update((float) (bottomY - camera.y)) || this.needsRebuild;
+    this.needsRebuild = Clouds.follow((float) (bottomY - camera.y)) || this.needsRebuild;
   }
 
   @ModifyConstant(
@@ -46,7 +43,7 @@ class CloudRendererMixin {
       require = 1)
   @SuppressWarnings("unused") // Mixin calls it, and wants it private.
   private static int thoriumRoomForFaces(int unusedBytes) {
-    return CloudMesher.FACE_BYTES;
+    return Clouds.FACE_BYTES;
   }
 
   @ModifyConstant(
@@ -54,7 +51,7 @@ class CloudRendererMixin {
       constant = @Constant(intValue = 3),
       require = 1)
   int thoriumCountFaces(int unusedBytes) {
-    return CloudMesher.FACE_BYTES;
+    return Clouds.FACE_BYTES;
   }
 
   @Inject(method = "encodeFace", at = @At("TAIL"), require = 1)
@@ -72,20 +69,20 @@ class CloudRendererMixin {
       int radius,
       CallbackInfo ci) {
     CloudRenderer.TextureData clouds = this.texture;
-    CloudMesher.Seen seen = extrude ? thoriumSeen(position) : CloudMesher.Seen.FLAT;
-    if (clouds != null && seen != null) {
-      CloudMesher.Spot spot = new CloudMesher.Spot(centerX, centerZ, radius, seen);
-      this.thoriumMesher.build(faces, clouds, spot, this.thoriumView);
+    Clouds.Seen seen = extrude ? thoriumSeen(position) : Clouds.Seen.FLAT;
+    if (clouds != null
+        && seen != null
+        && Clouds.build(faces, clouds, new Clouds.Spot(centerX, centerZ, radius, seen))) {
       ci.cancel();
     }
   }
 
   /** Nothing when the camera is inside the clouds. */
   @Unique
-  private static CloudMesher.@Nullable Seen thoriumSeen(Object position) {
+  private static Clouds.@Nullable Seen thoriumSeen(Object position) {
     return switch (((Enum<?>) position).name()) {
-      case "ABOVE_CLOUDS" -> CloudMesher.Seen.FROM_ABOVE;
-      case "BELOW_CLOUDS" -> CloudMesher.Seen.FROM_BELOW;
+      case "ABOVE_CLOUDS" -> Clouds.Seen.FROM_ABOVE;
+      case "BELOW_CLOUDS" -> Clouds.Seen.FROM_BELOW;
       default -> null;
     };
   }
@@ -95,7 +92,7 @@ class CloudRendererMixin {
       CallbackInfo ci,
       @Local(argsOnly = true, ordinal = 2) int x,
       @Local(argsOnly = true, ordinal = 4) int z) {
-    if (!this.thoriumView.mayShow(x, z)) {
+    if (!Clouds.mayShow(x, z)) {
       ci.cancel();
     }
   }
