@@ -20,7 +20,8 @@ final class Kind {
 
   private static final int FREE_UNIT_BYTES =
       ThoriumMesh.FREE_INTS * Integer.BYTES / UNITS_PER_FREE_QUAD;
-  private static final int VERTEX_BYTES = 32;
+  private static final int FACE_VERTEX_BYTES = 16;
+  private static final int FREE_VERTEX_BYTES = 24;
   private static final int CORNERS = 4;
   private static final String[] NAMES = {
     "grid solid", "grid cutout", "free solid", "free cutout", "translucent"
@@ -42,7 +43,7 @@ final class Kind {
 
   /** What a unit takes as plain vertices, which tier C draws from. */
   static int vertexUnitBytes(int kind) {
-    return isGrid(kind) ? CORNERS * VERTEX_BYTES : CORNERS * VERTEX_BYTES / UNITS_PER_FREE_QUAD;
+    return CORNERS * (isGrid(kind) ? FACE_VERTEX_BYTES : FREE_VERTEX_BYTES / UNITS_PER_FREE_QUAD);
   }
 
   static int[] data(ThoriumMesh mesh, int kind) {

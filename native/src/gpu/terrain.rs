@@ -41,19 +41,19 @@ const I_RANGE_START: usize = 41;
 const I_RANGE_COUNT: usize = 46;
 const I_SEGMENT_FIRST: usize = 51;
 const I_SEGMENT_COUNT: usize = 56;
-const I_UNIT_FACES: usize = 62;
 const I_ATTRIBUTES: usize = 63;
 const I_VERTEX_BUFFER: usize = 64;
 const I_PIECE_QUADS: usize = 69;
 const I_SKY: usize = 70;
 const I_WATER_MASK: usize = 71;
+const I_TILES: usize = 62;
+const I_TILE_SIZE: usize = 72;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Key {
     stage: u8, // 0 grid, 1 free, 2 plain vertices, 3 plain block-face vertices
     cutout: u8, // 0 none, 1 = 0.5, 2 = 0.1
     two_sided: bool,
-    unit_faces: bool,
     fast: bool,
     sample_lod: bool,
     sky_fog: bool,
@@ -70,7 +70,7 @@ struct Program {
     fade: GLint,
     atlas_size: GLint,
     pixel_size: GLint,
-    sample_mode: GLint,
+    tile_size: GLint,
 }
 
 pub struct Terrain {
@@ -80,10 +80,9 @@ pub struct Terrain {
     shared_indices: GLuint,
     commands: GLuint,
     command_bytes: isize,
-    sampler_fast: GLuint,
-    sampler_smooth: GLuint,
+    /// For the atlas, by I_FAST, and the same again for the tiles, which repeat.
+    atlas_samplers: [GLuint; 6],
     sampler_lightmap: GLuint,
-    sampler_nearest_mip: GLuint,
     anisotropy: i32,
     fbo: GLuint,
     fbo_color: GLuint,
@@ -118,14 +117,16 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
     (gl.glBindBuffer)(COPY_WRITE_BUFFER, buffers[0]);
     (gl.glBufferData)(COPY_WRITE_BUFFER, (indices.len() * 4) as isize, indices.as_ptr() as *const c_void, STATIC_DRAW);
     (gl.glBindBuffer)(COPY_WRITE_BUFFER, 0);
-    let mut samplers = [0u32; 4];
-    (gl.glGenSamplers)(4, samplers.as_mut_ptr());
-    let filters = [(NEAREST_MIPMAP_LINEAR, NEAREST), (LINEAR_MIPMAP_LINEAR, LINEAR), (LINEAR, LINEAR), (NEAREST_MIPMAP_NEAREST, NEAREST)];
-    for (s, (min, mag)) in samplers.iter().zip(filters) {
+    let mut samplers = [0u32; 7];
+    (gl.glGenSamplers)(7, samplers.as_mut_ptr());
+    let filters = [(LINEAR_MIPMAP_LINEAR, LINEAR), (NEAREST_MIPMAP_LINEAR, NEAREST), (NEAREST_MIPMAP_NEAREST, NEAREST)];
+    for (i, s) in samplers.iter().enumerate() {
+        let (min, mag) = if i < 6 { filters[i % 3] } else { (LINEAR, LINEAR) };
+        let wrap = if (3..6).contains(&i) { REPEAT } else { CLAMP_TO_EDGE };
         (gl.glSamplerParameteri)(*s, TEXTURE_MIN_FILTER, min);
         (gl.glSamplerParameteri)(*s, TEXTURE_MAG_FILTER, mag);
-        (gl.glSamplerParameteri)(*s, TEXTURE_WRAP_S, CLAMP_TO_EDGE);
-        (gl.glSamplerParameteri)(*s, TEXTURE_WRAP_T, CLAMP_TO_EDGE);
+        (gl.glSamplerParameteri)(*s, TEXTURE_WRAP_S, wrap);
+        (gl.glSamplerParameteri)(*s, TEXTURE_WRAP_T, wrap);
     }
     let mut fbo = 0;
     (gl.glGenFramebuffers)(1, &mut fbo);
@@ -138,10 +139,8 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
         shared_indices: buffers[0],
         commands: buffers[1],
         command_bytes: 0,
-        sampler_fast: samplers[0],
-        sampler_smooth: samplers[1],
-        sampler_lightmap: samplers[2],
-        sampler_nearest_mip: samplers[3],
+        atlas_samplers: std::array::from_fn(|i| samplers[i]),
+        sampler_lightmap: samplers[6],
         anisotropy: 1,
         fbo,
         fbo_color: 0,
@@ -159,7 +158,7 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
     });
     // Build the common programs now so a broken driver shows up at start, not mid-frame.
     for stage in [0u8, 1, 2, 3] {
-        if program(g, Key { stage, cutout: 0, two_sided: false, unit_faces: false, fast: true, sample_lod: false, sky_fog: false, water_mask: false, rgss: false }).is_none() {
+        if program(g, Key { stage, cutout: 0, two_sided: false, fast: true, sample_lod: false, sky_fog: false, water_mask: false, rgss: false }).is_none() {
             return -1;
         }
     }
@@ -169,7 +168,7 @@ pub unsafe fn create(g: &mut Gpu) -> i32 {
         for fast in [false, true] {
             let list = [(3u8, 0u8, false, false), (3, 1, false, false), (2, 0, false, false), (2, 1, false, false), (2, 2, true, false), (2, 2, true, true)];
             for (stage, cutout, two_sided, water_mask) in list {
-                program(g, Key { stage, cutout, two_sided, unit_faces: false, fast, sample_lod: false, sky_fog, water_mask, rgss: !fast });
+                program(g, Key { stage, cutout, two_sided, fast, sample_lod: false, sky_fog, water_mask, rgss: !fast });
             }
         }
     }
@@ -187,8 +186,8 @@ pub unsafe fn destroy(g: &mut Gpu) {
     let buffers = [t.shared_indices, t.commands];
     (gl.glDeleteBuffers)(2, buffers.as_ptr());
     (gl.glDeleteBuffers)(4, t.streams.as_ptr());
-    let samplers = [t.sampler_fast, t.sampler_smooth, t.sampler_lightmap, t.sampler_nearest_mip];
-    (gl.glDeleteSamplers)(4, samplers.as_ptr());
+    (gl.glDeleteSamplers)(6, t.atlas_samplers.as_ptr());
+    (gl.glDeleteSamplers)(1, &t.sampler_lightmap);
     (gl.glDeleteFramebuffers)(1, &t.fbo);
 }
 
@@ -198,9 +197,6 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
         let mut defines = String::new();
         if key.stage == 0 || key.stage == 3 {
             defines.push_str("#define GRID\n");
-        }
-        if key.unit_faces && (key.stage == 0 || key.stage == 3) {
-            defines.push_str("#define UNIT_FACES\n");
         }
         match key.cutout {
             1 => defines.push_str("#define ALPHA_CUTOUT 0.5\n"),
@@ -231,25 +227,20 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
             2 => shaders::ATTR_VSH,
             _ => shaders::ATTR_GRID_VSH,
         };
+        let extra = if key.stage >= 2 { shaders::ATTR_COMMON } else { "" };
         let vs = format!(
-            "#version 330 core\n{defines}#define THORIUM_VERTEX\n{}{}{}",
+            "#version 330 core\n{defines}#define THORIUM_VERTEX\n{}{}{extra}{body}",
             shaders::COMMON,
             shaders::VERTEX_COMMON,
-            body
         );
-        let mut fs = format!("#version 330 core\n{defines}{}{}", shaders::COMMON, shaders::TERRAIN_FSH);
-        if std::env::var("THORIUM_DEBUG_FS").is_ok() {
-            // Experiment: colour only, no texture, fog or cut-out.
-            let inputs = if (key.stage == 0 || key.stage == 3) && !key.unit_faces { "in vec2 vFaceUv; flat in vec4 vSprite;" } else { "in vec2 vUv;" };
-            fs = format!("#version 330 core\n{inputs} in vec4 vColor; in float vFog;{} out vec4 fragColor; void main() {{ fragColor = vColor; }}", if key.two_sided { " flat in int vTwoSided;" } else { "" });
-        }
+        let fs = format!("#version 330 core\n{defines}{}{}", shaders::COMMON, shaders::TERRAIN_FSH);
         let name = ["grid", "free", "plain", "plain faces"][key.stage as usize];
         let built = match g.compile(name, &vs, &fs) {
             None => None,
             Some(id) => {
                 let gl = &g.gl;
                 (gl.glUseProgram)(id);
-                for (n, unit) in [("uAtlas", 0), ("uLightmap", 1), ("uQuads", 2), ("uPageTable", 3), ("uMaterials", 4), ("uSky", 5), ("uWaterMask", 6)] {
+                for (n, unit) in [("uAtlas", 0), ("uTiles", 0), ("uLightmap", 1), ("uQuads", 2), ("uPageTable", 3), ("uMaterials", 4), ("uSky", 5), ("uWaterMask", 6)] {
                     let loc = g.uniform(id, n);
                     if loc >= 0 {
                         (gl.glUniform1i)(loc, unit);
@@ -270,7 +261,7 @@ unsafe fn program(g: &mut Gpu, key: Key) -> Option<&Program> {
                     fade: g.uniform(id, "uFadeDuration"),
                     atlas_size: g.uniform(id, "uAtlasSize"),
                     pixel_size: g.uniform(id, "uPixelSize"),
-                    sample_mode: g.uniform(id, "uSampleMode"),
+                    tile_size: g.uniform(id, "uTileSize"),
                 })
             }
         };
@@ -310,7 +301,6 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         return -1;
     }
     let fast = p[I_FAST] != 0;
-    let unit_faces = p[I_UNIT_FACES] != 0;
     let kinds: &[usize] = if translucent { &[4] } else { &[0, 1, 2, 3] };
 
     // Build any programs this pass needs before touching state.
@@ -328,7 +318,7 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
                 (false, true) => 0,
                 (false, false) => 1,
             };
-            (kind, Key { stage, cutout, two_sided: tier_c && kind == 4, unit_faces: unit_faces && (stage == 0 || stage == 3), fast, sample_lod: p[I_SAMPLE_MODE] == 1, sky_fog: p[I_SKY] > 0, water_mask: kind == 4 && p[I_WATER_MASK] > 0, rgss: !fast && p[I_RGSS] != 0 })
+            (kind, Key { stage, cutout, two_sided: tier_c && kind == 4, fast, sample_lod: p[I_SAMPLE_MODE] == 1, sky_fog: p[I_SKY] > 0, water_mask: kind == 4 && p[I_WATER_MASK] > 0, rgss: !fast && p[I_RGSS] != 0 })
         })
         .collect();
     for &(_, k) in &keys {
@@ -388,20 +378,17 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
 
     let anisotropy = p[I_ANISOTROPY].max(1);
     // I_FAST: 0 smooth filtering in the shader, 1 hardware nearest texels with blended mip levels, 2 nearest mip level.
-    let atlas_sampler = match p[I_FAST] {
-        0 => t.sampler_smooth,
-        2 => t.sampler_nearest_mip,
-        _ => t.sampler_fast,
-    };
+    let filter = p[I_FAST].clamp(0, 2) as usize;
     if anisotropy != t.anisotropy {
-        for s in [t.sampler_fast, t.sampler_smooth, t.sampler_nearest_mip] {
+        for s in t.atlas_samplers {
             (gl.glSamplerParameterf)(s, TEXTURE_MAX_ANISOTROPY, anisotropy as f32);
         }
         t.anisotropy = anisotropy;
     }
     (gl.glActiveTexture)(TEXTURE0);
     (gl.glBindTexture)(TEXTURE_2D, p[I_ATLAS] as u32);
-    (gl.glBindSampler)(0, atlas_sampler);
+    let atlas_samplers = [t.atlas_samplers[filter], t.atlas_samplers[filter + 3]];
+    (gl.glBindTexture)(TEXTURE_2D_ARRAY, p[I_TILES] as u32);
     (gl.glActiveTexture)(TEXTURE0 + 1);
     (gl.glBindTexture)(TEXTURE_2D, p[I_LIGHTMAP] as u32);
     (gl.glBindSampler)(1, t.sampler_lightmap);
@@ -466,8 +453,9 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
         (gl.glUniform1f)(prog.fade, f[19]);
         (gl.glUniform2f)(prog.atlas_size, p[I_ATLAS_W] as f32, p[I_ATLAS_H] as f32);
         (gl.glUniform2f)(prog.pixel_size, 1.0 / p[I_ATLAS_W] as f32, 1.0 / p[I_ATLAS_H] as f32);
-        (gl.glUniform1i)(prog.sample_mode, p[I_SAMPLE_MODE]);
+        (gl.glUniform1f)(prog.tile_size, p[I_TILE_SIZE] as f32);
 
+        (gl.glBindSampler)(0, atlas_samplers[(kind <= 1) as usize]);
         let elements = if kind == 4 { p[I_INDEX_BUFFER] as u32 } else { g.terrain.as_ref().unwrap().shared_indices };
         (gl.glBindBuffer)(ELEMENT_ARRAY_BUFFER, elements);
         if tier_c {
@@ -482,10 +470,14 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
             }
             (gl.glBindBuffer)(ARRAY_BUFFER, vbo);
             (gl.glEnableVertexAttribArray)(0);
-            (gl.glEnableVertexAttribArray)(1);
-            // Block faces and free quads differ in what the second half holds; see mirror.rs.
-            (gl.glVertexAttribIPointer)(0, 4, UNSIGNED_INT, 32, std::ptr::null());
-            (gl.glVertexAttribIPointer)(1, 4, INT, 32, 16 as *const c_void);
+            if kind <= 1 {
+                (gl.glDisableVertexAttribArray)(1);
+                (gl.glVertexAttribIPointer)(0, 4, UNSIGNED_INT, 16, std::ptr::null());
+            } else {
+                (gl.glEnableVertexAttribArray)(1);
+                (gl.glVertexAttribIPointer)(0, 4, UNSIGNED_INT, 24, std::ptr::null());
+                (gl.glVertexAttribIPointer)(1, 2, UNSIGNED_INT, 24, 16 as *const c_void);
+            }
         } else {
             (gl.glEnable)(CULL_FACE);
             (gl.glActiveTexture)(TEXTURE0 + 2);
@@ -580,6 +572,8 @@ pub unsafe fn render(g: &mut Gpu, p: &[i32], f: &[f32], commands: *const i32, co
     }
 
     let tr = Instant::now();
+    (g.gl.glActiveTexture)(TEXTURE0);
+    (g.gl.glBindTexture)(TEXTURE_2D_ARRAY, 0);
     saved.restore(g, units, !tier_c);
     g.timings[0] += state_ms + ms_since(tr);
     g.timings[2] += draw_ms;

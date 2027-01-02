@@ -7,19 +7,16 @@ import java.util.Arrays;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 
-/**
- * What the numbers in the quads stand for, a texture's place in the atlas and a colour, for the
- * shaders to look up.
- */
+/** What the numbers in the quads stand for, a colour and a tile, for the shaders to look up. */
 final class MaterialTable {
-  private static final int FLOATS = 8;
-  private static final int RECT = 4;
-  private static final int ALPHA = 7;
+  private static final int FLOATS = 4;
+  private static final int TILE = 3;
   private static final int BYTES = FLOATS * Float.BYTES;
   private static final long FIRST = 4096L;
   private static final float FULL = 255.0F;
   private final GpuArena arena =
       new GpuArena("Thorium material table", BYTES, FIRST, GL30.GL_RGBA32F);
+  private final TileStack tiles = new TileStack();
   private float[] entries = new float[0];
   private MaterialRegistry registry;
   private SpriteRegistry sprites;
@@ -29,7 +26,11 @@ final class MaterialTable {
     return this.arena.texture();
   }
 
-  /** All entries so far, eight floats each, for turning quads into vertices. */
+  TileStack tiles() {
+    return this.tiles;
+  }
+
+  /** All entries so far, four floats each, for turning quads into vertices. */
   float[] entries() {
     return this.entries;
   }
@@ -37,6 +38,7 @@ final class MaterialTable {
   void use(MaterialRegistry newMaterials, SpriteRegistry newSprites) {
     this.registry = newMaterials;
     this.sprites = newSprites;
+    this.tiles.use(newSprites);
     this.uploaded = 0;
   }
 
@@ -50,15 +52,13 @@ final class MaterialTable {
       this.entries = Arrays.copyOf(this.entries, Math.max(count * FLOATS, this.entries.length * 2));
     }
     int[] added = this.registry.entries(this.uploaded, count);
-    float[] rects = this.sprites.snapshotRects();
     for (int i = 0; i < count - this.uploaded; i++) {
       int at = (this.uploaded + i) * FLOATS;
       int rgb = added[i * 2 + 1];
-      System.arraycopy(rects, added[i * 2] * RECT, this.entries, at, RECT);
-      this.entries[at + RECT] = (rgb >> 16 & 0xFF) / FULL;
-      this.entries[at + RECT + 1] = (rgb >> 8 & 0xFF) / FULL;
-      this.entries[at + RECT + 2] = (rgb & 0xFF) / FULL;
-      this.entries[at + ALPHA] = 1.0F;
+      this.entries[at] = (rgb >> 16 & 0xFF) / FULL;
+      this.entries[at + 1] = (rgb >> 8 & 0xFF) / FULL;
+      this.entries[at + 2] = (rgb & 0xFF) / FULL;
+      this.entries[at + TILE] = Math.max(0, this.sprites.tile(added[i * 2]));
     }
     int length = (count - this.uploaded) * FLOATS;
     ByteBuffer data = MemoryUtil.memAlloc(length * Float.BYTES);

@@ -146,6 +146,18 @@ final class DrawCommands {
     return MemoryUtil.memAddress0(this.commands);
   }
 
+  /** All commands of this frame, to compare with the next. */
+  int[] copy() {
+    int[] copy = new int[this.ints()];
+    this.commands.get(0, copy);
+    return copy;
+  }
+
+  boolean same(int[] before) {
+    return before.length == this.ints()
+        && this.commands.slice(0, before.length).equals(IntBuffer.wrap(before));
+  }
+
   /** Where a kind's commands begin, and how many there are. */
   int start(int of) {
     return this.start[of];

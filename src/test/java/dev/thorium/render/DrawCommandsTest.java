@@ -2,6 +2,8 @@ package dev.thorium.render;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -63,5 +65,15 @@ class DrawCommandsTest {
     this.commands.clear(0);
     assertEquals(0, this.commands.size());
     assertArrayEquals(new long[Kind.COUNT], this.commands.quads());
+  }
+
+  @Test
+  void knowsWhetherDrawsAreTheSameAsBefore() {
+    this.draw(0, Kind.GRID_SOLID, 0, 5);
+    int[] before = this.commands.copy();
+    this.draw(0, Kind.GRID_SOLID, 0, 5);
+    assertTrue(this.commands.same(before));
+    this.draw(0, Kind.GRID_SOLID, 0, 6);
+    assertFalse(this.commands.same(before));
   }
 }

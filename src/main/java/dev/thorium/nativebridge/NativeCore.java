@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 /** The Rust core, when it loads and works; everything it does has a Java version too. */
 public final class NativeCore {
-  private static final int ABI_VERSION = 12;
+  private static final int ABI_VERSION = 13;
   @Nullable private static NativeCore instance;
   private static boolean tried;
   private final NativeCulling culling = new NativeCulling();

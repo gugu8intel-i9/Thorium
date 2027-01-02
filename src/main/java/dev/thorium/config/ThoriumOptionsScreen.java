@@ -93,6 +93,7 @@ public final class ThoriumOptionsScreen extends OptionsSubScreen {
     this.list.addSmall(
         slider("unfocusedFps", fps, c.unfocusedFps, v -> c.unfocusedFps = v),
         toggle("smoothFrames", c.smoothFrames, v -> c.smoothFrames = v),
+        toggle("keepStillLand", c.keepStillLand, v -> c.keepStillLand = v),
         toggle("noErrorContext", c.noErrorContext, v -> c.noErrorContext = v));
   }
 

@@ -17,6 +17,8 @@ The starting values suit most computers.
 
 **Smooth Frames**, in the full list, puts drawing before chunk loading when the processor is busy, so there are fewer stutters. It starts on, and changing it needs a restart.
 
+**Keep Still Land**, also in the full list, shows the finished land again between game ticks while you stand still, instead of drawing it again. It looks the same. It starts on.
+
 ## For more FPS
 
 Try these in order, and check your FPS after each one:

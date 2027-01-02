@@ -193,9 +193,12 @@ final class ModelEncoder {
 
   /**
    * Which of the eight ways to turn or mirror the whole texture this quad uses, or -1 if it isn't a
-   * whole block face.
+   * whole block face or its texture has no tile.
    */
-  private static int transform(BakedQuad quad, TextureAtlasSprite sprite, int dir) {
+  private int transform(BakedQuad quad, TextureAtlasSprite sprite, int dir) {
+    if (this.sprites.tile(this.spriteId(sprite)) == SpriteRegistry.NO_TILE) {
+      return -1;
+    }
     int corners = 0;
     int transforms = ALL_TRANSFORMS;
     for (int k = 0; k < CornerLighting.CORNERS; k++) {

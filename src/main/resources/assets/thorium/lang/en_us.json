@@ -27,6 +27,8 @@
 	"thorium.options.unfocusedFps.tooltip": "FPS cap while the game window is not focused.",
 	"thorium.options.entityFaceCulling": "Fast Entity Models",
 	"thorium.options.entityFaceCulling.tooltip": "Skips the sides of mobs and chests that face away from you. Looks the same.",
+	"thorium.options.keepStillLand": "Keep Still Land",
+	"thorium.options.keepStillLand.tooltip": "While you stand still, shows a kept picture of the land between game ticks instead of drawing it again. Looks the same.",
 	"thorium.options.smoothFrames": "Smooth Frames",
 	"thorium.options.smoothFrames.tooltip": "When the processor is busy, drawing goes before loading chunks and Java's own work. Needs a restart.",
 	"thorium.options.noErrorContext": "Skip GL Error Checks",

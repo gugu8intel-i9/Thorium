@@ -111,18 +111,13 @@ uniform mat4 uView;
 "#;
 
 pub const GRID_VSH: &str = r#"// Grid quads: block-aligned faces, possibly merged, pulled from the quad buffer (one 16-byte texel per quad).
-// The quad names a material; texture rectangle and colour come from the material table in VRAM.
+// The quad names a material; its tile and colour come from the material table in VRAM.
 uniform samplerBuffer uMaterials;
 
 const float AO_BRIGHTNESS[4] = float[](0.45, 0.6, 0.8, 1.0);
 
-#ifdef UNIT_FACES
-// One quad per block face: the atlas position is exact per corner, so the fragment stage is a plain lookup.
-out vec2 vUv;
-#else
 out vec2 vFaceUv;
-flat out vec4 vSprite;
-#endif
+flat out float vTile;
 out vec4 vColor;
 out float vFog;
 
@@ -149,12 +144,8 @@ void main() {
         // Padding quad: collapse to a point outside the view so it produces no fragments.
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         vColor = vec4(0.0);
-#ifdef UNIT_FACES
-        vUv = vec2(0.0);
-#else
         vFaceUv = vec2(0.0);
-        vSprite = vec4(0.0);
-#endif
+        vTile = 0.0;
         vFog = 1.0;
 #ifdef SKY_FOG
         vBack = 0.0;
@@ -178,18 +169,13 @@ void main() {
 
     uint lightPair = corner < 2 ? a.z : a.w;
     uint light = (corner & 1) == 0 ? (lightPair & 0xFFFFu) : (lightPair >> 16);
-    int material = int(a.y & 0xFFFFFFu) * 2;
+    int material = int(a.y & 0xFFFFFFu);
     float ao = AO_BRIGHTNESS[(a.y >> (24u + 2u * uint(corner))) & 3u];
-    vec3 color = texelFetch(uMaterials, material + 1).rgb * ao;
-    vColor = vec4(color, 1.0) * sampleLightmap(ivec2(int(light & 255u), int(light >> 8)));
-#ifdef UNIT_FACES
-    vec4 sprite = texelFetch(uMaterials, material);
-    vUv = sprite.xy + spriteTransform(int((h >> 23) & 7u), canonical(dir, local - block)) * (sprite.zw - sprite.xy);
-#else
-    // The sprite's rotation is folded into the face coordinates here (it is affine), so pixels only need fract().
+    vec4 look = texelFetch(uMaterials, material);
+    vColor = vec4(look.rgb * ao, 1.0) * sampleLightmap(ivec2(int(light & 255u), int(light >> 8)));
+    // The texture's rotation is folded into the face coordinates here; the tile repeats by itself.
     vFaceUv = spriteTransform(int((h >> 23) & 7u), canonical(dir, local));
-    vSprite = texelFetch(uMaterials, material);
-#endif
+    vTile = look.a;
     vFog = fogKeep(pos, section.w);
 }
 "#;
@@ -245,10 +231,20 @@ void main() {
 }
 "#;
 
-pub const ATTR_VSH: &str = r#"// Tier C: plain vertex arrays (see VertexMirror.java). Apple's older drivers run vertex pulling on the
-// processor; ordinary vertex attributes run on the graphics card.
-layout(location = 0) in uvec4 aVertex;   // free-quad texel: position, light, colour, atlas position
-layout(location = 1) in ivec4 aSection;  // section origin (blocks) and fade start
+pub const ATTR_COMMON: &str = r#"// Tier C: plain vertex arrays (see mirror.rs). Apple's older drivers run vertex pulling on the processor;
+// ordinary vertex attributes run on the graphics card.
+
+// Where a section is from the camera's block. Its x and z are kept modulo 128 sections: the nearest one is meant.
+vec3 sectionOffset(uint s) {
+    ivec3 camera = uCameraBlock >> 4;
+    ivec2 flat2 = ((ivec2(int(s & 127u), int((s >> 7) & 127u)) - camera.xz + 64) & 127) - 64;
+    ivec3 sections = ivec3(flat2.x, (int(s << 10) >> 24) - camera.y, flat2.y);
+    return vec3(sections * 16 - (uCameraBlock & 15));
+}
+"#;
+
+pub const ATTR_VSH: &str = r#"layout(location = 0) in uvec4 aVertex;   // free-quad texel: position, light, colour, atlas position
+layout(location = 1) in uvec2 aSection;  // section, fade start
 
 out vec2 vUv;
 out vec4 vColor;
@@ -257,7 +253,7 @@ flat out int vTwoSided;
 
 void main() {
     vec3 local = vec3(float(aVertex.x & 0xFFFFu), float(aVertex.x >> 16), float(aVertex.y & 0xFFFFu)) * (1.0 / 2048.0) - 8.0;
-    vec3 pos = vec3(aSection.xyz - uCameraBlock) - uCameraFrac + local;
+    vec3 pos = sectionOffset(aSection.x) - uCameraFrac + local;
     gl_Position = uView * vec4(pos, 1.0); // uView: projection x view, combined on the CPU
     uint light = aVertex.y >> 16;
     vColor = unpackArgb(aVertex.z) * sampleLightmap(ivec2(int(light & 255u), int(light >> 8)));
@@ -267,24 +263,30 @@ void main() {
         vColor.a = 1.0;
     }
     vUv = vec2(float(aVertex.w & 0xFFFFu), float(aVertex.w >> 16)) / 65535.0;
-    vFog = fogKeep(pos, aSection.w);
+    vFog = fogKeep(pos, int(aSection.y));
 }
 "#;
 
-pub const TERRAIN_FSH: &str = r#"// Fragment stage for both quad kinds. GRID repeats the sprite across merged faces without
-// letting mip selection jump at the seams between repeats.
+pub const TERRAIN_FSH: &str = r#"// Fragment stage for both quad kinds. Block faces (GRID) look their texture up in a stack of tiles that repeat by
+// themselves; the rest use Minecraft's atlas.
+#ifdef GRID
+uniform sampler2DArray uTiles;
+uniform float uTileSize;
+in vec2 vFaceUv;
+flat in float vTile;
+#define TEXELS (vFaceUv * uTileSize)
+#define LOOK_TEXEL(at, lod) textureLod(uTiles, vec3((at) / uTileSize, vTile), lod)
+#define LOOK_GRAD(at, dx, dy) textureGrad(uTiles, vec3((at) / uTileSize, vTile), (dx) / uTileSize, (dy) / uTileSize)
+#define LOOK_PLAIN texture(uTiles, vec3(vFaceUv, vTile))
+#else
 uniform sampler2D uAtlas;
 uniform vec2 uAtlasSize;
 uniform vec2 uPixelSize; // 1 / uAtlasSize
-// 1 = sample at an explicit mip level instead of with gradients (cheaper on some older GPUs; no anisotropy).
-uniform int uSampleMode;
-
-#if defined(GRID) && !defined(UNIT_FACES)
-#define MERGED_GRID
-in vec2 vFaceUv;
-flat in vec4 vSprite;
-#else
 in vec2 vUv;
+#define TEXELS (vUv * uAtlasSize)
+#define LOOK_TEXEL(at, lod) textureLod(uAtlas, (at) * uPixelSize, lod)
+#define LOOK_GRAD(at, dx, dy) textureGrad(uAtlas, (at) * uPixelSize, (dx) * uPixelSize, (dy) * uPixelSize)
+#define LOOK_PLAIN texture(uAtlas, vUv)
 #endif
 in vec4 vColor;
 in float vFog;
@@ -302,74 +304,37 @@ out vec4 fragColor;
 flat in int vTwoSided;
 #endif
 
-vec4 sampleGrad(vec2 uv, vec2 du, vec2 dv) {
+// The texel under `at`, with its edges one pixel soft. inverseSize: 1 / texels per pixel, each way.
+vec2 sharp(vec2 at, vec2 inverseSize) {
+    vec2 center = floor(at + 0.5);
+    return center - 0.5 + clamp((at - center) * inverseSize + 0.5, 0.0, 1.0);
+}
+
+float level(float squared) {
+    return max(0.0, 0.5 * log2(max(squared, 1e-10)));
+}
+
+vec4 sampleSharp(vec2 at, vec2 dx, vec2 dy) {
+    vec2 texel = dx * dx + dy * dy;
+    vec2 edge = sharp(at, inversesqrt(max(texel, vec2(1e-10))));
 #ifdef SAMPLE_LOD
-    {
-        vec2 texels = uAtlasSize;
-        float rho = max(length(du * texels), length(dv * texels));
-        return textureLod(uAtlas, uv, max(0.0, log2(max(rho, 1e-8))));
-    }
+    return LOOK_TEXEL(edge, level(max(dot(dx, dx), dot(dy, dy))));
 #else
-    return textureGrad(uAtlas, uv, du, dv);
+    return LOOK_GRAD(edge, dx, dy);
 #endif
 }
 
-vec4 sampleNearest(vec2 uv, vec2 pixelSize, vec2 du, vec2 dv) {
-    vec2 texelScreenSize = sqrt(du * du + dv * dv);
-    vec2 uvTexelCoords = uv / pixelSize;
-    vec2 texelCenter = round(uvTexelCoords) - 0.5;
-    vec2 texelOffset = uvTexelCoords - texelCenter;
-    texelOffset = (texelOffset - 0.5) * pixelSize / max(texelScreenSize, vec2(1e-8)) + 0.5;
-    texelOffset = clamp(texelOffset, 0.0, 1.0);
-    return sampleGrad((texelCenter + texelOffset) * pixelSize, du, dv);
-}
-
-// Everything is compared as squares: old cards do one root, division or logarithm at a time, and this needs three
-// where the plain way needs sixteen. Same picture.
-vec4 sampleRgss(vec2 uv, vec2 du, vec2 dv) {
-    float scale = max(uAtlasSize.x, uAtlasSize.y);
-    scale *= scale;
-    vec2 texelScreen = du * du + dv * dv;
-    float size = max(texelScreen.x, texelScreen.y) * scale; // texels per pixel, squared
-    float duTexels = dot(du, du) * scale;
-    float dvTexels = dot(dv, dv) * scale;
-    // Each pixel only pays for the lookups it shows: one up close, two in the distance, both only in the narrow
-    // band between.
-    vec4 near = vec4(0.0);
-    if (size < 4.0) {
-        vec2 texel = uv * uAtlasSize;
-        vec2 center = round(texel) - 0.5;
-        vec2 offset = (texel - center - 0.5) * inversesqrt(max(texelScreen * uAtlasSize * uAtlasSize, vec2(1e-10))) + 0.5;
-        float lod = max(0.0, 0.5 * log2(max(max(duTexels, dvTexels), 1e-10)));
-        near = textureLod(uAtlas, (center + clamp(offset, 0.0, 1.0)) * uPixelSize, lod);
-        if (size <= 1.0) {
-            return near;
-        }
+// Looks like Minecraft's RGSS, which blends a sharp lookup for near texels with four for far ones, but blends the
+// places to look at instead: one lookup for each pixel.
+vec4 sampleRgss(vec2 at, vec2 dx, vec2 dy) {
+    vec2 texel = dx * dx + dy * dy;
+    float size = max(texel.x, texel.y); // texels per pixel, squared
+    vec2 near = sharp(at, inversesqrt(max(texel, vec2(1e-10))));
+    if (size <= 1.0) {
+        return LOOK_TEXEL(near, 0.0);
     }
-    float area = duTexels * dvTexels;
-    vec4 far;
-    if (area >= 16.0) {
-        // The four points lie within a fifth of a texel of the middle at this size and cancel out: one shows the same.
-        far = textureLod(uAtlas, uv, 0.25 * log2(area));
-    } else {
-        // The sampler blends the two mip levels itself, so one lookup per sample point is enough. Two points facing
-        // each other stand in for Minecraft's four: the difference is at most an eighth of a texel, as above.
-        float mip = max(0.0, 0.25 * log2(max(area, 1e-10)));
-        far = textureLod(uAtlas, uv + vec2(0.125, 0.375) * uPixelSize, mip);
-        far += textureLod(uAtlas, uv + vec2(-0.125, -0.375) * uPixelSize, mip);
-        far *= 0.5;
-    }
-    if (size >= 4.0) {
-        return far;
-    }
-    float t = sqrt(size) - 1.0;
-    return mix(near, far, t * t * (3.0 - 2.0 * t));
-}
-
-float linearFog(float d, float start, float end) {
-    if (d <= start) return 0.0;
-    if (d >= end) return 1.0;
-    return (d - start) / (end - start);
+    float far = smoothstep(1.0, 2.0, sqrt(size));
+    return LOOK_TEXEL(mix(near, at, far), 0.25 * log2(max(dot(dx, dx) * dot(dy, dy), 1.0)));
 }
 
 void main() {
@@ -378,40 +343,22 @@ void main() {
         discard;
     }
 #endif
-#ifdef MERGED_GRID
-    vec2 size = vSprite.zw - vSprite.xy;
-    vec2 uv = vSprite.xy + fract(vFaceUv) * size;
-    vec2 du = dFdx(vFaceUv) * size;
-    vec2 dv = dFdy(vFaceUv) * size;
-#else
-    vec2 uv = vUv;
-    vec2 du = dFdx(uv);
-    vec2 dv = dFdy(uv);
-#endif
 #ifdef FAST_SAMPLING
-    // Hardware filtering (nearest texels, blended mip levels): one fetch instead of the filtering math below.
-#if defined(MERGED_GRID) && !defined(SAMPLE_LOD)
-    // The repeat is chosen once for each 2x2 block of pixels, at its middle, so the coordinates run on smoothly
-    // inside the block and the GPU picks the right mip level itself: a plain lookup, much cheaper than one with
-    // gradients. The clamp keeps pixels just past the repeat's edge inside the sprite.
-    vec2 toMiddle = 0.5 - mod(floor(gl_FragCoord.xy), 2.0);
-    vec2 tile = floor(vFaceUv + dFdx(vFaceUv) * toMiddle.x + dFdy(vFaceUv) * toMiddle.y);
-    vec4 color = texture(uAtlas, vSprite.xy + clamp(vFaceUv - tile, 0.001, 0.999) * size) * vColor;
-#elif defined(MERGED_GRID)
-    vec4 color = sampleGrad(uv, du, dv) * vColor;
-#else
-    // Per-vertex coordinates: the GPU's own derivatives are exact, so the plain lookup is enough.
+    // Hardware filtering (nearest texels, blended mip levels): one plain lookup.
 #ifdef SAMPLE_LOD
-    vec4 color = sampleGrad(uv, du, dv) * vColor;
+    vec2 at = TEXELS;
+    vec2 dx = dFdx(at);
+    vec2 dy = dFdy(at);
+    vec4 color = LOOK_TEXEL(at, level(max(dot(dx, dx), dot(dy, dy)))) * vColor;
 #else
-    vec4 color = texture(uAtlas, uv) * vColor;
-#endif
+    vec4 color = LOOK_PLAIN * vColor;
 #endif
 #else
+    vec2 at = TEXELS;
 #ifdef RGSS
-    vec4 color = sampleRgss(uv, du, dv) * vColor;
+    vec4 color = sampleRgss(at, dFdx(at), dFdy(at)) * vColor;
 #else
-    vec4 color = sampleNearest(uv, uPixelSize, du, dv) * vColor;
+    vec4 color = sampleSharp(at, dFdx(at), dFdy(at)) * vColor;
 #endif
 #endif
 #ifdef ALPHA_CUTOUT
@@ -465,40 +412,25 @@ void main() {
 }
 "#;
 
-pub const ATTR_GRID_VSH: &str = r#"// Tier C block faces as plain vertices (32 bytes). Merged faces repeat their texture: the fragment stage
-// tiles the sprite with fract() of the face position, like the pulled grid path.
-layout(location = 0) in uvec4 aVertex;   // position | light, colour, face position | transform, sprite min
-layout(location = 1) in ivec4 aPacked;   // section x | y << 22, section z, fade start, sprite max
+pub const ATTR_GRID_VSH: &str = r#"// Tier C block faces as plain vertices, 16 bytes each (see mirror.rs).
+layout(location = 0) in uvec4 aVertex;
 
-#ifdef UNIT_FACES
-out vec2 vUv;
-#else
 out vec2 vFaceUv;
-flat out vec4 vSprite;
-#endif
+flat out float vTile;
 out vec4 vColor;
 out float vFog;
 
 void main() {
     uint p = aVertex.x;
     vec3 local = vec3(float(p & 31u), float((p >> 5) & 31u), float((p >> 10) & 31u));
-    ivec3 origin = ivec3((aPacked.x << 10) >> 6, (aPacked.x >> 22) << 4, (aPacked.y << 10) >> 6);
-    uint spriteMax = uint(aPacked.w);
-    vec3 pos = vec3(origin - uCameraBlock) - uCameraFrac + local;
+    vec3 pos = sectionOffset(aVertex.z) - uCameraFrac + local;
     gl_Position = uView * vec4(pos, 1.0); // uView: projection x view, combined on the CPU
-    uint light = p >> 16;
-    vColor = unpackArgb(aVertex.y) * sampleLightmap(ivec2(int(light & 255u), int(light >> 8)));
-    int face = int(aVertex.z);
-    vec2 faceUv = vec2(float((face << 24) >> 24), float((face << 16) >> 24));
-    vec4 sprite = vec4(float(aVertex.w & 0xFFFFu), float(aVertex.w >> 16), float(spriteMax & 0xFFFFu), float(spriteMax >> 16)) / 65535.0;
-    // faceUv already has the sprite's rotation applied (done once when the vertices were built).
-#ifdef UNIT_FACES
-    // One block face: the corner's atlas position is exact, so the fragment stage does a plain lookup.
-    vUv = sprite.xy + faceUv * (sprite.zw - sprite.xy);
-#else
-    vFaceUv = faceUv;
-    vSprite = sprite;
-#endif
-    vFog = fogKeep(pos, aPacked.z);
+    uint light = p >> 15;
+    vColor = vec4(unpackArgb(aVertex.y).rgb, 1.0) * sampleLightmap(ivec2(int(light & 255u), int((light >> 8) & 255u)));
+    vFaceUv = vec2(float(int(aVertex.y << 2) >> 26), float(int(aVertex.z << 4) >> 26));
+    vTile = float(aVertex.w & 0xFFFu);
+    // The fade start, in 16 ms, as far as 24 bits hold it.
+    int start = int((aVertex.z >> 28) | ((aVertex.w >> 12) << 4));
+    vFog = fogKeep(pos, uTime - ((((uTime >> 4) - start) & 0xFFFFFF) << 4));
 }
 "#;

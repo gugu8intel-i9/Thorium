@@ -50,13 +50,14 @@ final class FrameBlock {
   private static final int FIRST_SEGMENT = 51;
   private static final int SEGMENT_COUNT = 56;
   private static final int FLAT = 61;
-  private static final int SINGLE_BLOCK_FACES = 62;
+  private static final int TILES = 62;
   private static final int PLAIN_VERTICES = 63;
   private static final int VERTEX_BUFFERS = 64;
   private static final int PIECE_QUADS = 69;
   private static final int SKY = 70;
   private static final int WATER_MASK = 71;
-  private static final int INTS = 72;
+  private static final int TILE_SIZE = 72;
+  private static final int INTS = 73;
   private static final int MATRIX_FLOATS = 16;
   private static final int FADE = 19;
   private static final int FLOATS = 20;
@@ -126,7 +127,10 @@ final class FrameBlock {
             .getTextureManager()
             .getTexture(SpriteAnimation.BLOCK_ATLAS)
             .textureView()
-            .texture());
+            .texture(),
+        materials.tiles());
+    this.set(TILES, materials.tiles().texture());
+    this.set(TILE_SIZE, materials.tiles().size());
     this.set(LIGHTMAP, GlIds.texture(Minecraft.getInstance().gameRenderer.lightmap().texture()));
     Options options = Minecraft.getInstance().options;
     this.set(MATERIALS, materials.texture());
@@ -145,10 +149,11 @@ final class FrameBlock {
     this.set(SIMPLE_MIP, sampling == TerrainVariant.SIMPLE_MIP);
   }
 
-  private void atlas(GpuTexture texture) {
+  private void atlas(GpuTexture texture, TileStack tiles) {
     this.set(ATLAS, GlIds.texture(texture));
     this.set(ATLAS_WIDTH, texture.getWidth(0));
     this.set(ATLAS_HEIGHT, texture.getHeight(0));
+    tiles.sync(texture);
   }
 
   /** How to draw; {@code inPieces} hands each kind to the driver bit by bit. */
@@ -156,7 +161,6 @@ final class FrameBlock {
     this.set(TIER, tier.code());
     this.set(DUMMY_ATTRIBUTE, variant.dummyAttribute());
     this.set(FLAT, variant.flatFor(tier));
-    this.set(SINGLE_BLOCK_FACES, !variant.mergesFaces() && ThoriumConfig.get().lodDistance <= 0);
     this.set(FACE_CULLING, ThoriumConfig.get().faceCulling);
     this.set(PIECE_QUADS, inPieces ? QUADS_IN_A_PIECE : 0);
   }

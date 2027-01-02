@@ -13,10 +13,13 @@ import dev.thorium.misc.PartCosts;
 import dev.thorium.world.ThoriumSection;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.LongStream;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -31,6 +34,7 @@ public final class TerrainPipeline {
   private final TerrainStorage storage;
   private final DrawPlanner planner = new DrawPlanner();
   private final FrameBlock block = new FrameBlock();
+  private final KeptLand kept = new KeptLand();
 
   /** Mesa's llvmpipe and the like: the drawing runs on the processor. */
   private final boolean softwareRenderer;
@@ -246,6 +250,14 @@ public final class TerrainPipeline {
     if (fog == null || projectionBuffer == null) {
       return;
     }
+    // One matrix for everything: Minecraft's projection as it wrote it this frame, walking sway
+    // included, or the camera's when that copy is missing.
+    Matrix4f written = ProjectionCapture.get(projectionBuffer.buffer());
+    this.combined.set(written != null ? written : this.projection).mul(this.view);
+    boolean keeping = !translucent && this.standsStill();
+    if (keeping && this.kept.show(this.scene(target), this.planner.commands)) {
+      return;
+    }
     GpuProfiler.SECTIONS.begin(translucent ? FramePart.WATER : FramePart.TERRAIN);
     boolean inPieces = this.tier == DrawTier.C && this.variant.piecesFor(this.softwareRenderer);
     GpuProfiler.SECTIONS.handOverEachPart(inPieces);
@@ -255,13 +267,31 @@ public final class TerrainPipeline {
     this.block.pass(translucent, this.waterMask);
     this.block.buffers(this.storage);
     this.block.commands(this.planner.commands, this.listedByGpu);
-    // One matrix for everything: Minecraft's projection as it wrote it this frame, walking sway
-    // included, or the camera's when that copy is missing.
-    Matrix4f written = ProjectionCapture.get(projectionBuffer.buffer());
-    this.combined.set(written != null ? written : this.projection).mul(this.view);
     this.block.camera(this.camera, this.combined);
     this.draw();
     GpuProfiler.SECTIONS.end();
+    if (keeping) {
+      this.kept.keep(target);
+    }
+  }
+
+  /** Whether the land could look the same as in the frame before: nothing fades in or is tried. */
+  private boolean standsStill() {
+    double fadeSeconds = Minecraft.getInstance().options.chunkSectionFadeInTime().get();
+    double fadeMs = fadeSeconds * Duration.ofSeconds(1).toMillis();
+    return ThoriumConfig.get().keepStillLand
+        && !this.listedByGpu
+        && !PartCosts.INSTANCE.running()
+        && !TerrainTuner.INSTANCE.running()
+        && Util.getMillis() - this.storage.lastUpload() > fadeMs;
+  }
+
+  private KeptLand.Scene scene(DrawTarget target) {
+    return new KeptLand.Scene(
+        target,
+        new Matrix4f(this.combined),
+        this.camera,
+        new KeptLand.Moment(SpriteAnimation.ticks(), this.storage.uploads(), this.variant));
   }
 
   private void draw() {

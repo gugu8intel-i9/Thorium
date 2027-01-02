@@ -33,6 +33,8 @@ public final class TerrainStorage {
   private final IntList freeSlots = new IntArrayList();
   private int nextSlot;
   private long ramBytes;
+  private long uploads;
+  private long lastUpload;
   private int evictedCount;
   private long evictedTotal;
   private long restoredTotal;
@@ -87,6 +89,21 @@ public final class TerrainStorage {
     return this.restoredTotal;
   }
 
+  /** Counts the meshes sent to the graphics card. */
+  long uploads() {
+    return this.uploads;
+  }
+
+  /** When the last mesh began to fade in, in Minecraft's milliseconds. */
+  long lastUpload() {
+    return this.lastUpload;
+  }
+
+  /** Which textures whole block faces can repeat. */
+  public SpriteRegistry.Tiles tileLimits() {
+    return TileStack.limits();
+  }
+
   /** Takes the textures and colours of a new world. */
   public void useMaterials(MaterialRegistry registry, SpriteRegistry sprites) {
     this.materials.use(registry, sprites);
@@ -99,6 +116,7 @@ public final class TerrainStorage {
       return;
     }
     section.fadeStart = fadeStart;
+    this.lastUpload = Math.max(this.lastUpload, fadeStart);
     section.translucentCentroids = mesh.translucentCentroids;
     for (int layer = 0; layer < mesh.free.length; layer++) {
       section.freeQuads[layer] = mesh.freeQuads(layer);
@@ -193,6 +211,7 @@ public final class TerrainStorage {
         }
       }
     }
+    this.uploads++;
     for (int kind = 0; kind < Kind.COUNT; kind++) {
       if (section.kindOffset[kind] >= 0L) {
         this.arenas.upload(section, kind);

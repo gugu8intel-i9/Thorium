@@ -132,7 +132,7 @@ public final class ThoriumWorld {
             Minecraft.getInstance().getBlockColors(),
             models.getFluidStateModelSet(),
             options.ambientOcclusion().get());
-    SpriteRegistry sprites = new SpriteRegistry();
+    SpriteRegistry sprites = new SpriteRegistry(storage.tileLimits());
     MaterialRegistry materials = new MaterialRegistry();
     storage.useMaterials(materials, sprites);
     return new ThoriumMesher(looks, new ThoriumMesher.Registries(sprites, materials));

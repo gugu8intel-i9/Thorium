@@ -76,6 +76,11 @@ public final class SpriteAnimation {
     return frame;
   }
 
+  /** Counts the game ticks. */
+  static int ticks() {
+    return tick;
+  }
+
   /** Whether this texture may be redrawn on this tick. */
   public static boolean due(Seen sprite) {
     if (frame - sprite.thoriumLastSeen() <= 1 || (tick + sprite.hashCode()) % IDLE_TICKS == 0) {
