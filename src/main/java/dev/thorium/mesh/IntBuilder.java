@@ -12,12 +12,6 @@ final class IntBuilder {
     this.data = new int[START];
   }
 
-  /** Starts full, with these. */
-  IntBuilder(int... values) {
-    this.data = values;
-    this.size = values.length;
-  }
-
   void add(int value) {
     if (this.size == this.data.length) {
       this.data = Arrays.copyOf(this.data, this.size * 2);
@@ -38,9 +32,5 @@ final class IntBuilder {
 
   void clear() {
     this.size = 0;
-  }
-
-  int[] toArray() {
-    return Arrays.copyOf(this.data, this.size);
   }
 }

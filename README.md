@@ -46,11 +46,14 @@ The jar lands in `build/libs/`. It packs the compiled Rust core from `native/pre
 
 - `src/main/` - the mod (Java); `client/` in it is the menu, HUD and extras
 - `src/installer/` - what runs when the jar is double-clicked
-- `native/src/` - the Rust core: mesh building, culling, OpenGL drawing, shaders
+- `native/src/` - the Rust core: everything about the land (chunks, meshes, what is hidden, graphics memory, drawing),
+  clouds, finding the fastest settings, smaller copies of textures
 - `tools/benchbed/` - the test mod used to measure frame rate
 
 ## What it does besides terrain
 
+- Starts faster: block shapes are worked out on all cores, classes are loaded ahead of time, updates for old worlds are
+  prepared only when an old world is opened, and the loading screen doesn't fade
 - Clouds: only those near the view go to the graphics card, merged into larger faces
 - Animated block textures: those in view update as usual, the rest five times a second
 - Skips the dark screen edges (vignette) while they are too faint to see

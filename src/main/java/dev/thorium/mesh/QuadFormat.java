@@ -1,72 +1,8 @@
 package dev.thorium.mesh;
 
-/** How faces are packed into ints for the shaders. */
-public final class QuadFormat {
-  public static final int GRID_SKIP = 1 << 27;
-
+/** Where on a texture a place on a block face is, and the eight ways textures are turned. */
+final class QuadFormat {
   private QuadFormat() {}
-
-  /** The first word of a grid quad, from {@link #place}, {@link #size} and {@link #texture}. */
-  static int gridHeader(int place, int dir, int size, int texture) {
-    return place | dir << 12 | size << 15 | texture << 23;
-  }
-
-  /** Each from 0 to 15. */
-  public static int place(int x, int y, int z) {
-    return x | y << 4 | z << 8;
-  }
-
-  static int size(int width, int height) {
-    return (width - 1) | (height - 1) << 4;
-  }
-
-  static int texture(int transform, boolean flip) {
-    return transform | (flip ? 8 : 0);
-  }
-
-  static int headerX(int h) {
-    return h & 15;
-  }
-
-  static int headerY(int h) {
-    return h >> 4 & 15;
-  }
-
-  static int headerZ(int h) {
-    return h >> 8 & 15;
-  }
-
-  static int headerDir(int h) {
-    return h >> 12 & 7;
-  }
-
-  static int headerWidth(int h) {
-    return (h >> 15 & 15) + 1;
-  }
-
-  static int headerHeight(int h) {
-    return (h >> 19 & 15) + 1;
-  }
-
-  static int headerTransform(int h) {
-    return h >> 23 & 7;
-  }
-
-  static boolean headerFlip(int h) {
-    return (h >> 26 & 1) != 0;
-  }
-
-  static int encodePosition(float p) {
-    return Math.clamp((long) Math.round((p + 8.0F) * 2048.0F), 0, 65535);
-  }
-
-  static float decodePosition(int packed) {
-    return (packed & 65535) / 2048.0F - 8.0F;
-  }
-
-  static int encodeUnorm(float value) {
-    return Math.clamp((long) Math.round(value * 65535.0F), 0, 65535);
-  }
 
   static float transformU(int t, float s, float tt) {
     return switch (t) {

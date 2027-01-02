@@ -16,7 +16,7 @@ The jar packs the compiled Rust core from `native/prebuilt/`. After changing any
 |---|---|
 | `src/main/` | The mod, in Java. `client/` is the menu, HUD and extras |
 | `src/installer/` | What runs when the jar is double-clicked |
-| `native/src/` | The Rust core: building chunks, finding what is hidden, drawing |
+| `native/src/` | The Rust core: the land, from building chunks to drawing it, the clouds and the auto-tune |
 | `tools/benchbed/` | The test mod used to measure frame rate |
 | `wiki/` | These pages. Change them there, not on the wiki itself |
 

@@ -10,7 +10,6 @@ final class Dir {
   static final int[] DX = new int[] {0, 0, 0, 0, -1, 1};
   static final int[] DY = new int[] {-1, 1, 0, 0, 0, 0};
   static final int[] DZ = new int[] {0, 0, -1, 1, 0, 0};
-  static final int[] OPPOSITE = new int[] {1, 0, 3, 2, 5, 4};
   static final int[][] U =
       new int[][] {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}, {1, 0, 0}, {0, 0, 1}, {0, 1, 0}};
   static final int[][] V =
@@ -18,10 +17,6 @@ final class Dir {
 
   static int axis(int dir) {
     return dir < 2 ? 1 : (dir < 4 ? 2 : 0);
-  }
-
-  static boolean positive(int dir) {
-    return (dir & 1) == 1;
   }
 
   /** The axis, 0 to 2, that one of the directions in {@link #U} and {@link #V} runs along. */
