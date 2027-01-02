@@ -4,8 +4,9 @@ For Minecraft 26.4 and 26.4.1.
 - double-click it (needs Java) to add a "Thorium" entry to the Minecraft launcher, or
 - put it in your `mods` folder, with Fabric Loader and Fabric API.
 
-**New in 8.7.0**
-- Mac and older graphics cards: the land takes half the room in graphics memory, and each face reads a small repeating picture of its block instead of one huge sheet.
-- Smooth textures need one look at the picture for each pixel instead of up to five.
-- While you stand still, the finished land is shown again between game ticks instead of being drawn again. Switch it off with "Keep Still Land" in the full settings list.
-- On the test machine at 1920 x 1080, against 8.6.0: about 17% more FPS over land, 28% while flying, 21% over water. It was not tested on a Mac.
+**New in 8.8.0**
+- Minecraft starts faster with Thorium: 10.6 seconds to the title screen on the test machine, against 15.6 without the mod and 15.6 with 8.7.0 (average of three starts each).
+- Everything about the land now runs in the Rust core: chunks, meshes, what is hidden, graphics memory and drawing. The clouds and the auto-tune moved there too. It looks the same, and the frame rate is the same or slightly better.
+- Auto-tune no longer waits 40 seconds after rebuilding the world on newer graphics cards.
+- "GPU Culling" and "Native Core" are gone from the settings: the Rust core is always used.
+- Not tested on a Mac.
